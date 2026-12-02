@@ -2,10 +2,11 @@
 
 An unofficial native PC port of the original Xbox release of *The Urbz: Sims in the City* (USA),
 produced by statically recompiling the game's x86 XBE with the
-[XboxXBERecomp SDK](https://github.com/TGP482/XboxXBERecomp) (vendored in `sdk/`). It builds for
-**Windows** (Direct3D 12 + XAudio2) and for **Linux** (Vulkan + SDL3), from the same recompiled
-code. On this branch it also builds natively for **macOS on Apple Silicon** (Vulkan on Metal
-through MoltenVK, SDL3), see "Run it on macOS".
+[XboxXBERecomp SDK](https://github.com/TGP482/XboxXBERecomp) (vendored in `sdk/`). Its targets are
+**Windows** (Direct3D 12 + XAudio2) and **Linux** (Vulkan + SDL3), from the same recompiled
+code. This branch also builds natively for **macOS on Apple Silicon** (Vulkan on Metal
+through MoltenVK, SDL3), see "Run it on macOS". Only the macOS build of this branch is compiled
+and tested.
 
 This repository contains **no game code and no game assets**. It holds tooling, configuration and
 host-side glue only. You must supply your own legally acquired copy of the disc.
@@ -103,8 +104,9 @@ exits 0 and the binary was made from your XBE. `scene`: the game boots, is walke
 pad pulses from the boot movies into the Create-an-Urb room, and the frame there is a lit 3D
 scene. `pad`: START from a virtual SDL gamepad opens the main menu.
 
-Measured on an M2 Pro with macOS 27.2: the boot movies, the title, the menus and the
-Create-an-Urb room (585 draws per frame) run at the 60 fps cap.
+Measured on an M2 Pro with macOS 27.2: in the menus a capture of every 120th frame arrived every
+2.0 s, which is 60 frames per second. In the Create-an-Urb room (585 draws per frame) a capture
+of every 60th frame arrived every 1.05 to 1.1 s, and writing a capture takes part of that time.
 
 This branch sits on the SDK branch `port/tgp482-main`, which is TGP482's current `main` plus the
 macOS and Linux platform code. Compared with the `master` branch of this repository:
@@ -115,7 +117,7 @@ macOS and Linux platform code. Compared with the `master` branch of this reposit
 - Texture packs and texture dumps are off outside Windows.
 - Not tested on macOS: play past the Create-an-Urb room, saving, co-op over the network, and a
   real gamepad.
-- The Windows and Linux builds of this branch are not tested.
+- The Windows and Linux builds of this branch are not compiled or tested.
 
 ## Controls
 

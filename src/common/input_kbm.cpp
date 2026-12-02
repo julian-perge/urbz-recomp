@@ -243,7 +243,7 @@ bool PlatformFocused() { return app::platform::HasFocus(); }
 
 bool WatchMouse(void*, SDL_Event* e);
 
-// the snapshot: the keys straight from SDL, the mouse from the window thread's sample
+// the snapshot: the keys straight from SDL, the mouse from what the event watch stored
 bool Collect(State& state) {
     static std::once_flag watching;
     std::call_once(watching, [] { SDL_AddEventWatch(&WatchMouse, nullptr); });

@@ -37,7 +37,10 @@ MIN_LIT_FRACTION = 0.50  # share of pixels with luma above 24
 MIN_COLOURS = 1000
 
 DRAW_RE = re.compile(r"^\d+ draw ", re.M)
-TRAP_RE = re.compile(r"signal \d+ on guest thread|failed to start|could not reserve")
+TRAP_RE = re.compile(r"guest trap|signal \d+ on guest thread|failed to start|could not reserve")
+OTHER_PAD_RE = re.compile(r"input: controller \d+ plugged in: (?!XBE virtual pad)(.*)")
+# Switches from the caller's shell that would press buttons on their own.
+SCRUBBED = ("URBZ_AUTOSTART", "URBZ_STEP", "XBE_VIRTUAL_PAD", "XBE_VK_DEBUG")
 
 
 def say(text):
@@ -47,6 +50,9 @@ def say(text):
 class Game:
     def __init__(self, binary, stage, env):
         self.stage = Path(stage).resolve()
+        allowed = (Path(__file__).resolve().parent.parent / "out" / "check").resolve()
+        if self.stage == allowed or not self.stage.is_relative_to(allowed):
+            raise SystemExit(f"refusing to wipe a stage folder that is not inside {allowed}: {self.stage}")
         if self.stage.exists():
             shutil.rmtree(self.stage)
         (self.stage / "cap").mkdir(parents=True)
@@ -56,7 +62,8 @@ class Game:
         (self.stage / "settings.toml").write_text(
             'display_mode = "windowed"\nwidth = 1280\nheight = 960\nfps_cap = 60\nvsync = true\n')
         self.log = self.stage / "run.log"
-        full = dict(os.environ, XBE_MUTE="1", XBE_CAPTURE_DIR=str(self.stage / "cap"), XBE_CAPTURE_EVERY="60")
+        full = {k: v for k, v in os.environ.items() if k not in SCRUBBED}
+        full.update(XBE_MUTE="1", XBE_CAPTURE_DIR=str(self.stage / "cap"), XBE_CAPTURE_EVERY="60")
         full.update(env)
         self.out = open(self.log, "w")
         self.proc = subprocess.Popen([str(self.stage / binary.name)], cwd=self.stage, env=full,
@@ -225,14 +232,26 @@ def pad(args):
             say("FAIL: the main menu opened before the virtual gamepad pressed START")
             return 1
 
+        if other := OTHER_PAD_RE.search(game.text()):
+            say(f"FAIL: another controller is plugged in ({other.group(1).strip()}), so START can come from it")
+            return 1
+        # The title must hold with no input, or the menu could open by itself.
+        time.sleep(8)
+        if game.draws() >= MENU_MIN_DRAWS:
+            say("FAIL: the main menu opened with no input")
+            return 1
+        sent = []
+
         def start():
-            if not send("start"):
-                say("  the runtime did not log the START state")
+            sent.append(send("start"))
             time.sleep(0.3)
             send("")
 
         if not game.wait_draws(lambda d: d >= MENU_MIN_DRAWS, 30, start):
             say("FAIL: START from the virtual gamepad did not open the main menu")
+            return 1
+        if not any(sent):
+            say("FAIL: the runtime logged no START state of the virtual gamepad")
             return 1
         say(f"PASS: START from the virtual gamepad opened the main menu ({game.draws()} draws)")
         return 0
