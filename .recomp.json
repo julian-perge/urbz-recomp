@@ -11,7 +11,7 @@
   },
   "project": "The Urbz: Sims in the City Recompiled",
   "status": "in-progress",
-  "targets": ["Windows", "Linux"],
+  "targets": ["Windows", "Linux", "macOS"],
   "toolchain": "XboxXBERecomp",
   "approach": "Static recompilation of the retail XBE to C++; XDK HLE on a Direct3D 12 renderer with XAudio2 on Windows, and a Vulkan renderer with SDL3 on Linux",
   "maintainers": [
