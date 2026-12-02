@@ -5,8 +5,7 @@ produced by statically recompiling the game's x86 XBE with the
 [XboxXBERecomp SDK](https://github.com/TGP482/XboxXBERecomp) (vendored in `sdk/`). Its targets are
 **Windows** (Direct3D 12 + XAudio2) and **Linux** (Vulkan + SDL3), from the same recompiled
 code. This branch also builds natively for **macOS on Apple Silicon** (Vulkan on Metal
-through MoltenVK, SDL3), see "Run it on macOS". Only the macOS build of this branch is compiled
-and tested.
+through MoltenVK, SDL3), see "Run it on macOS". Only the macOS build of this branch is tested.
 
 This repository contains **no game code and no game assets**. It holds tooling, configuration and
 host-side glue only. You must supply your own legally acquired copy of the disc.
@@ -117,7 +116,8 @@ macOS and Linux platform code. Compared with the `master` branch of this reposit
 - Texture packs and texture dumps are off outside Windows.
 - Not tested on macOS: play past the Create-an-Urb room, saving, co-op over the network, and a
   real gamepad.
-- The Windows and Linux builds of this branch are not compiled or tested.
+- The Linux build of this branch compiles and links in a Fedora arm64 container. It was not run. The
+  Windows build is not compiled.
 
 ## Controls
 
