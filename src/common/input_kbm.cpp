@@ -41,9 +41,9 @@
 //   the window's messages report in atomics, and its focus messages say whether the window has
 //   the keyboard. Keys are virtual-key codes, which follow the keyboard layout.
 //   Linux: the SDL3 host's event loop feeds ImGui and calls no message hook, so the keys come
-//   from SDL_GetKeyboardState, which SDL allows on any thread, and the mouse from the sample
-//   kbm::NoteMouse caches on the window thread, the one thread SDL_GetMouseState may be called
-//   on. Focus is app::platform::HasFocus(). Keys are SDL scancodes, places on the keyboard named
+//   from SDL_GetKeyboardState, which SDL allows on any thread, and the mouse from the events an
+//   SDL event watch sees, because SDL_GetMouseState may only be called on the window thread.
+//   Focus is app::platform::HasFocus(). Keys are SDL scancodes, places on the keyboard named
 //   for a US layout: on a QWERTY keyboard the two platforms read the same keys, on any other
 //   Linux keeps the places and Windows the letters.
 // The wheel is the one input that arrives as events rather than state: a window message on
@@ -226,8 +226,8 @@ bool Collect(State& state) {
 
 #else
 
-// the window thread's latest mouse sample (NoteMouse, below), read here on the guest's polling
-// threads: SDL_GetMouseState may only be called on the window thread, so nothing here calls it
+// the pointer and buttons from the latest mouse event (WatchMouse, below), read here on the guest's
+// polling threads: SDL_GetMouseState may only be called on the window thread, so nothing here calls it
 std::atomic<float> g_mouse_x{0.0f}, g_mouse_y{0.0f};  // SDL window coordinates
 std::atomic<bool> g_mouse_rmb{false};                 // right mouse button: the camera stick
 std::atomic<bool> g_mouse_mmb{false};                 // middle mouse button: right stick click
@@ -241,8 +241,12 @@ float g_anchor_x = 0.0f, g_anchor_y = 0.0f;  // where the drag started
 
 bool PlatformFocused() { return app::platform::HasFocus(); }
 
+bool WatchMouse(void*, SDL_Event* e);
+
 // the snapshot: the keys straight from SDL, the mouse from the window thread's sample
 bool Collect(State& state) {
+    static std::once_flag watching;
+    std::call_once(watching, [] { SDL_AddEventWatch(&WatchMouse, nullptr); });
     const bool* keys = SDL_GetKeyboardState(nullptr);
     if (!keys) return false;
     // alt is the window's: a key pressed with it is a shortcut (alt-enter switches the SDL host to
@@ -358,13 +362,23 @@ bool Message(void* hwnd, uint32_t msg, uintptr_t wp, intptr_t lp, intptr_t* resu
 
 void NoteWheel(int notches) { PulseWheel(notches); }
 
-// the window thread, each pass of its event loop: publishes the sample Collect reads
-void NoteMouse(float x, float y, bool right, bool middle) {
-    g_mouse_x.store(x, std::memory_order_relaxed);
-    g_mouse_y.store(y, std::memory_order_relaxed);
-    g_mouse_rmb.store(right, std::memory_order_relaxed);
-    g_mouse_mmb.store(middle, std::memory_order_relaxed);
+namespace {
+
+// SDL calls this on the thread that pumps events, for every event before the host's loop sees it.
+bool WatchMouse(void*, SDL_Event* e) {
+    if (e->type == SDL_EVENT_MOUSE_MOTION) {
+        g_mouse_x.store(e->motion.x, std::memory_order_relaxed);
+        g_mouse_y.store(e->motion.y, std::memory_order_relaxed);
+    } else if (e->type == SDL_EVENT_MOUSE_BUTTON_DOWN || e->type == SDL_EVENT_MOUSE_BUTTON_UP) {
+        g_mouse_x.store(e->button.x, std::memory_order_relaxed);
+        g_mouse_y.store(e->button.y, std::memory_order_relaxed);
+        if (e->button.button == SDL_BUTTON_RIGHT) g_mouse_rmb.store(e->button.down, std::memory_order_relaxed);
+        if (e->button.button == SDL_BUTTON_MIDDLE) g_mouse_mmb.store(e->button.down, std::memory_order_relaxed);
+    }
+    return true;
 }
+
+}  // namespace
 
 #endif
 
