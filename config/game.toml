@@ -8,6 +8,7 @@ xdk = 5849
 out = "generated/game"
 partitions = 64
 code_sections = [".text", "D3D", "XGRPH", "DSOUND", "XMV", "XPP"]
+library = "Urbz.dll"  # <exe>.dll, which the executable delay loads
 
 # extra entry points
 [functions]
@@ -84,12 +85,15 @@ D3DDevice_FlushVertexCache                           = 0
 D3DDevice_GetBackBuffer2                             = 0x24B410
 D3DDevice_GetDepthStencilSurface2                    = 0x24B790
 D3DDevice_GetRenderTarget2                           = 0
+D3DDevice_GetTile                                    = 0
 D3DDevice_GetVertexShaderFunction                    = 0
+# Named by hand: the scan has no signature for it. src/game/hooks.cpp replaces it.
 D3DDevice_InsertCallback                             = 0x24E320
 D3DDevice_InsertFence                                = 0x24AF10
 D3DDevice_IsFencePending                             = 0x24E300
 D3DDevice_LightEnable                                = 0
 D3DDevice_LoadVertexShader                           = 0x24D000
+D3DDevice_LoadVertexShaderProgram                    = 0
 D3DDevice_MakeSpace                                  = 0x24E820
 D3DDevice_PersistDisplay                             = 0
 D3DDevice_Release                                    = 0x24ADA0
@@ -99,14 +103,8 @@ D3DDevice_SetGammaRamp                               = 0x24ABB0
 D3DDevice_SetIndices                                 = 0
 D3DDevice_SetLight                                   = 0
 D3DDevice_SetMaterial                                = 0
-# 0x24BB90 is SetPalette, not SwitchTexture: it is stdcall(stage, header), stores the
-# header at CDevice+0xF98+stage*4 (CDevice_Palettes in sdk/xdk/5849/layout.toml, whose
-# comment names SetPalette as the storer), refcounts it, and pushes (stage<<6)+0x41B20
-# with the header's data address - the console uploads palettes through the texture
-# unit's method space (0x1B20+64*stage), which is what suggests SwitchTexture. The
-# SDK's SwitchTexture host is fastcall(method, data, format) and rewrites the bound
-# texture header; this function takes no method or format. Callers (e.g. 0x1E80FE)
-# invoke it only for format-0x0B (P8) textures, passing texture+0x58 (embedded palette).
+# Named by hand: the scan has no signature for it. 0x24BB90 is stdcall(stage, header) and stores the header at
+# CDevice_Palettes, which is the shape of the SDK's SetPalette.
 D3DDevice_SetPalette                                 = 0x24BB90
 D3DDevice_SetPixelShader                             = 0x24D550
 D3DDevice_SetPixelShaderConstant                     = 0x24D750
@@ -142,6 +140,7 @@ D3DDevice_SetRenderState_YuvEnable                   = 0x250450
 D3DDevice_SetRenderState_ZEnable                     = 0x2502B0
 D3DDevice_SetRenderStateNotInline                    = 0x24F090
 D3DDevice_SetRenderTarget                            = 0x24B190
+D3DDevice_SetRenderTargetFast                        = 0
 D3DDevice_SetScissors                                = 0x24BD70
 D3DDevice_SetScreenSpaceOffset                       = 0x24C070
 D3DDevice_SetShaderConstantMode                      = 0x24D100
@@ -153,11 +152,14 @@ D3DDevice_SetTextureState_BorderColor                = 0x24FA50
 D3DDevice_SetTextureState_BumpEnv                    = 0x24F9E0
 D3DDevice_SetTextureState_ColorKeyColor              = 0x24FA90
 D3DDevice_SetTextureState_TexCoordIndex              = 0x24F8D0
+# Named by hand, as in the config for the old SDK base: the scan does not find it.
 D3DDevice_SetTile                                    = 0x24BC90
 D3DDevice_SetTransform                               = 0x24AC40
 D3DDevice_SetVertexShader                            = 0x24D370
 D3DDevice_SetVertexShaderConstant1                   = 0x24CD40
-D3DDevice_SetVertexShaderConstant1Fast               = 0x24CF30
+# 0x24CF30 takes a count on the stack and calls SetVertexShaderConstantNotInlineFast, so it is not the SDK's
+# two-register Constant1Fast. It stays guest code.
+D3DDevice_SetVertexShaderConstant1Fast               = 0
 D3DDevice_SetVertexShaderConstant4                   = 0x24CDA0
 D3DDevice_SetVertexShaderConstantNotInlineFast       = 0x24CE50
 D3DDevice_SetViewport                                = 0x24B7B0
@@ -196,13 +198,14 @@ IDirectSound_SynchPlayback                           = 0x27FBB5
 IDirectSoundBuffer_GetCurrentPosition                = 0
 IDirectSoundBuffer_GetStatus                         = 0x27FCA1
 IDirectSoundBuffer_Lock                              = 0
-IDirectSoundBuffer_Play                              = 0x27FC05
 IDirectSoundBuffer_Pause                             = 0x27FC65
+IDirectSoundBuffer_Play                              = 0x27FC05
 IDirectSoundBuffer_PlayEx                            = 0x27FC29
 IDirectSoundBuffer_Release                           = 0x27ED40
 IDirectSoundBuffer_SetAllParameters                  = 0
 IDirectSoundBuffer_SetBufferData                     = 0x280869
 IDirectSoundBuffer_SetCurrentPosition                = 0
+IDirectSoundBuffer_SetEG                             = 0
 IDirectSoundBuffer_SetFilter                         = 0
 IDirectSoundBuffer_SetFormat                         = 0x28084D
 IDirectSoundBuffer_SetFrequency                      = 0x280223

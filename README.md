@@ -2,9 +2,10 @@
 
 An unofficial native PC port of the original Xbox release of *The Urbz: Sims in the City* (USA),
 produced by statically recompiling the game's x86 XBE with the
-[XboxXBERecomp SDK](https://github.com/TGP482/XboxXBERecomp) (vendored in `sdk/`). It builds for
-**Windows** (Direct3D 12 + XAudio2) and for **Linux** (Vulkan + SDL3), from the same recompiled
-code.
+[XboxXBERecomp SDK](https://github.com/TGP482/XboxXBERecomp) (vendored in `sdk/`). Its targets are
+**Windows** (Direct3D 12 + XAudio2) and **Linux** (Vulkan + SDL3), from the same recompiled
+code. This branch also builds natively for **macOS on Apple Silicon** (Vulkan on Metal
+through MoltenVK, SDL3), see "Run it on macOS". Only the macOS build of this branch is tested.
 
 This repository contains **no game code and no game assets**. It holds tooling, configuration and
 host-side glue only. You must supply your own legally acquired copy of the disc.
@@ -82,6 +83,41 @@ for testing.
 If it says the game is missing, the `assets` folder has no image or extracted `default.xbe` in it.
 The exe only runs the XBE it was recompiled from - SHA-1 `5712b6a3...`, USA retail; any other build
 is offered as a warning you have to confirm, and will not run properly if you take it.
+
+## Run it on macOS
+
+There is no macOS download. Build it from source on an Apple Silicon Mac:
+
+1. Install the tools: the Xcode command line tools, and
+   `brew install cmake ninja vulkan-loader vulkan-headers molten-vk glslang`.
+2. Put `default.xbe`, `DATA` and `movies` from your disc in `assets/`
+   (`python3 tools/xiso_extract.py extract "<your>.iso" assets`).
+3. Run `./build.sh`. It takes the `macos-release` preset and builds a Mach-O arm64 `Urbz`
+   into `out/build/macos-release`.
+4. Start the game with `./out/build/macos-release/Urbz`.
+
+The build is native arm64. It uses no Wine, no Rosetta and no virtual machine.
+
+`tools/check_macos.sh` proves three things on the machine it runs on. `build`: `./build.sh`
+exits 0 and the binary was made from your XBE. `scene`: the game boots, is walked with scripted
+pad pulses from the boot movies into the Create-an-Urb room, and the frame there is a lit 3D
+scene. `pad`: START from a virtual SDL gamepad opens the main menu.
+
+Measured on an M2 Pro with macOS 27.2: in the menus a capture of every 120th frame arrived every
+2.0 s, which is 60 frames per second. In the Create-an-Urb room (585 draws per frame) a capture
+of every 60th frame arrived every 1.05 to 1.1 s, and writing a capture takes part of that time.
+
+This branch sits on the SDK branch `port/tgp482-main`, which is TGP482's current `main` plus the
+macOS and Linux platform code. Compared with the `master` branch of this repository:
+
+- The F1 panel has no aspect ratio, ultrawide and HDR rows, because TGP482's `main` has no such
+  settings.
+- Point sprites are not drawn on macOS, because MoltenVK has no geometry shaders.
+- Texture packs and texture dumps are off outside Windows.
+- Not tested on macOS: play past the Create-an-Urb room, saving, co-op over the network, and a
+  real gamepad.
+- The Linux build of this branch compiles and links in a Fedora arm64 container. It was not run. The
+  Windows build is not compiled.
 
 ## Controls
 
@@ -189,6 +225,8 @@ Linux, and `release.sh` also picks up a cross-built `Urbz.exe` when one is there
    ./build.sh
    ```
    Same three steps against the `linux-release` preset, into `out/build/linux-release/Urbz`.
+
+   macOS (Apple Silicon): `./build.sh` takes the `macos-release` preset, see "Run it on macOS".
 
    The first build is long either way: it compiles one C++ function per guest function. The
    recompiler's output is platform-neutral, so `generated/` is shared between the two targets.

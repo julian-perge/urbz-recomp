@@ -1,4 +1,4 @@
 [submodule "sdk"]
 	path = sdk
-	url = https://github.com/abilliontokens/XboxXBERecomp.git
-	branch = urbz-port-fixes
+	url = https://github.com/julian-perge/XboxXBERecomp.git
+	branch = port/tgp482-main
