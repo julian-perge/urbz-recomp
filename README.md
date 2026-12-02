@@ -242,6 +242,16 @@ Linux, and `release.sh` also picks up a cross-built `Urbz.exe` when one is there
    `host-tools` builds `xbe_recomp` for this machine (the cross build runs it rather than building
    it for Windows); the exe lands in `out/build/windows-cross/Urbz.exe` and `./release.sh` zips it.
 
+6. Publish a release of this fork from the Mac with
+   `tools/release/release.sh <tag> --windows-zip <zip>`, e.g. `v0.6.0-jp.1`. The Windows zip
+   comes from `release.bat` on a Windows PC. The script builds and plays the macOS build with
+   `tools/check_macos.sh all`, builds the Linux package in an amd64 container on the podman
+   machine, makes `Urbz-macos-arm64.zip`, and checks all three packages against the lists in
+   `tools/release/`. Only when every check passes does it tag, push the tag and publish a GitHub
+   release with notes generated from the merged pull requests. `--no-publish` stops after the
+   checks. The Windows lists (`windows-files.txt`, `windows-imports.txt`) are written from the
+   first zip with `--no-publish --record`; review and commit them before a release.
+
 ## Working on the port
 
 - Never edit anything in `generated/`; it is rewritten on every recompile.

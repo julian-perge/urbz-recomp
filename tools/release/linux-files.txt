@@ -1,0 +1,9 @@
+Urbz-linux-x64/
+Urbz-linux-x64/assets/
+Urbz-linux-x64/assets/PUT_YOUR_GAME_HERE.txt
+Urbz-linux-x64/lib/
+Urbz-linux-x64/lib/libSPIRV-Tools-opt.so
+Urbz-linux-x64/lib/libSPIRV-Tools.so
+Urbz-linux-x64/README.md
+Urbz-linux-x64/THIRD_PARTY.txt
+Urbz-linux-x64/Urbz
