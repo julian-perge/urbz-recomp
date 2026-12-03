@@ -10,6 +10,7 @@ repository root.
 | Disc image read | 44 files, partition base 0x00000000, `docs/iso-extract.md` |
 | XBE identified | title `0x45410060`, retail, XDK 5849, SHA-1 `5712b6a3e2eaaacfcae228cf6154ade499a0033c` |
 | XDK signature set | `sdk/xdk/5849` present: `layout.toml` + `signatures.toml` - no new signature set needed |
+| RTTI | None. Ghidra 12.2 with ghidra-xbe (2026-12-02) finds no `.?AV`, `.?AU` or `type_info` bytes in the XBE, and a control search finds `SaveMeta.xbx`. Class names will not come from RTTI, as in Bustin' Out |
 | `config/game.toml` | written by `xbe_symbols`: 130 of 238 XDK functions and 11 of 12 data symbols located |
 | Recompilation | 15,942 functions, 910,100 instructions, 64 partitions |
 | Native build | `out/build/release/Urbz.exe`, 16,132,096 bytes, clang 23.1.3 + lld + ninja |
