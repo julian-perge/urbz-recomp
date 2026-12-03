@@ -1,7 +1,0 @@
-Urbz-macos-arm64/
-Urbz-macos-arm64/assets/
-Urbz-macos-arm64/assets/PUT_YOUR_GAME_HERE.txt
-Urbz-macos-arm64/READ_ME_FIRST.txt
-Urbz-macos-arm64/README.md
-Urbz-macos-arm64/THIRD_PARTY.txt
-Urbz-macos-arm64/Urbz
