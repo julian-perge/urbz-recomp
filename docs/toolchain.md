@@ -103,26 +103,27 @@ system copy and breaks on the machines it is for.
 
 ## Windows target, cross-compiled from Linux
 
-This is how the released `Urbz.exe` is built. `clang-cl` and `lld-link` (the LLVM 23.1.3 above)
-against Microsoft's CRT and Windows SDK as downloaded by
-[xwin](https://github.com/Jake-Shadle/xwin), through `cmake/windows-cross.cmake` and the
-`windows-cross` preset. Observed: xwin 0.10.0, MSVC CRT 14.44.17.14, Windows SDK 10.0.26100.
+Cross-compiled on Linux with the `windows-cross` preset: `clang` and `lld-link` against Microsoft's MSVC CRT and Windows SDK as downloaded by [xwin](https://github.com/Jake-Shadle/xwin), through `cmake/windows-cross.cmake`. Observed versions on 2026-12-03 in WSL2 Ubuntu 26.04: clang 22.1.2, xwin 0.10.0, MSVC CRT 14.44.17.14, Windows SDK 10.0.26100.
 
 ```
 $ cargo install xwin --locked
 $ xwin --accept-license --arch x86_64 --cache-dir ~/.cache/xwin \
       splat --use-winsysroot-style --preserve-ms-arch-notation --output ~/.cache/xwin/sysroot
-$ cmake --preset host-tools    && cmake --build --preset host-tools
 $ cmake --preset windows-cross && cmake --build --preset windows-cross
+$ ./release.sh windows
 ```
 
-`host-tools` builds `xbe_recomp` and `xbe_symbols` for this machine; the cross build runs that
-binary to recompile the XBE instead of building it for Windows (`XBE_HOST_TOOLS_DIR`). `XWIN_DIR`
-(cache or environment) points at another xwin output; it must be the `/winsysroot` layout above,
-and it holds only the release CRT, so a Debug cross build does not link. The exe lands in
-`out/build/windows-cross/Urbz.exe` (PE32+ GUI, x86-64) and links the DLL CRT
-(`VCRUNTIME140.dll`, `MSVCP140.dll`, `api-ms-win-crt-*`) exactly as the native build does, so a
-clean Windows needs the Visual C++ 2015-2022 redistributable.
+The build needs clang, lld, the LLVM tools, cmake, ninja, git, zstd and the C++ library of the host (`g++`). `./release.sh windows` needs `7z`. The toolchain file takes LLVM from the folder that holds `lld-link`: the first on `PATH`, else the newest `/usr/lib/llvm-<version>/bin`. `sdk/tools/windows-cross/Containerfile` is an image with all the tools and the sysroot:
+
+```
+$ podman build -t xbe-windows-cross sdk/tools/windows-cross
+$ podman run --rm -v "$PWD":/work xbe-windows-cross \
+      sh -c "cmake --preset windows-cross && cmake --build --preset windows-cross && ./release.sh windows"
+```
+
+The SDK (`sdk/cmake/XbeWindowsCross.cmake`) does the parts that a Windows PC does with its own toolchain. It builds `xbe_recomp` for Linux and runs that one on the XBE, and it still builds `xbe_recomp.exe` for the compiler folder. It makes `code.lib` with `llvm-lib`. It downloads `clang.exe` and `lld-link.exe` from LLVM's Windows release (23.1.7) and the three Visual C++ runtime DLLs from a package of the Visual Studio installer, each with a pinned SHA-256. `XWIN_DIR` (environment or cache) points the toolchain at another xwin output. It must be the `/winsysroot` layout above, and it holds only the release CRT, so a Debug build of the cross preset does not link.
+
+`./release.sh windows` writes `Urbz.zip` with the same files as the zip that `release.bat` makes (`tools/release/windows-files.txt`). `tools/release/release.sh <tag> --windows-zip Urbz.zip --no-publish` checks it.
 
 ## One Release preset, two meanings - fixed
 

@@ -188,12 +188,12 @@ sdk/           XboxXBERecomp SDK checkout (recompiler, runtime, XDK HLE, D3D12 a
 src/common/    host-side code: game_info.cpp defines app::kGame, input_kbm.cpp the keyboard pad
 src/game/      hooks and overrides for recompiled functions (src/game is excluded from the host glob)
 tools/         xiso_extract.py (XDVDFS reader), xbe_info.py (XBE reader), env.bat (toolchain PATH)
-cmake/         windows-cross.cmake - clang-cl/lld-link toolchain for cross-building the exe on Linux
+cmake/         windows-cross.cmake - clang/lld-link toolchain for cross-building the Windows release on Linux
 generated/     recompiler output (never committed)
 ```
 
 `build.bat` / `release.bat` build and package on Windows; `build.sh` / `release.sh` do the same on
-Linux, and `release.sh` also picks up a cross-built `Urbz.exe` when one is there.
+Linux, and `release.sh` also packs a cross-built Windows release when one is there.
 
 ## Build it from source
 
@@ -233,18 +233,20 @@ Linux, and `release.sh` also picks up a cross-built `Urbz.exe` when one is there
 
 5. Package a release with `release.bat` (Windows) or `./release.sh` (Linux).
 
-   The Windows exe can also be cross-built from Linux, which is how the released one is made:
-   install [xwin](https://github.com/Jake-Shadle/xwin) and splat an MSVC/Windows SDK cache, then
+   The Windows release can also be cross-built from Linux: install
+   [xwin](https://github.com/Jake-Shadle/xwin) and splat an MSVC/Windows SDK cache, then
    ```
-   cmake --preset host-tools    && cmake --build --preset host-tools
    cmake --preset windows-cross && cmake --build --preset windows-cross
+   ./release.sh windows
    ```
-   `host-tools` builds `xbe_recomp` for this machine (the cross build runs it rather than building
-   it for Windows); the exe lands in `out/build/windows-cross/Urbz.exe` and `./release.sh` zips it.
+   The build lands in `out/build/windows-cross`, and `./release.sh windows` packs it into
+   `Urbz.zip` with the same files as the zip of `release.bat`. `docs/toolchain.md` has the
+   tools it needs and a container image for them.
 
 6. Publish a release of this fork with
    `tools/release/release.sh <tag> --windows-zip <zip>`, e.g. `v0.6.0-jp.1`. The zip comes from
-   `release.bat` on a Windows PC and carries no translated game code: the exe builds it from the
+   `release.bat` on a Windows PC, or from `./release.sh windows` on Linux after a build of the
+   `windows-cross` preset. It carries no translated game code: the exe builds it from the
    player's disc at first start. The script checks the zip against the lists in
    `tools/release/` (file list, the XBE SHA-1 in the exe, DLL imports, no game files), then tags,
    pushes the tag and publishes a GitHub release with only that zip. `--no-publish` stops after the
