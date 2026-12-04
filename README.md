@@ -79,7 +79,9 @@ it, `XBE_D3D12_DEBUG=1` the Direct3D 12 debug layer (Windows), and `XBE_BIND_SCA
 tune and trace the input binding scale. `XBE_MUTE=1` starts the game with audio silenced.
 `XBE_NO_SHADER_CACHE=1` keeps the Vulkan renderer from reading or writing `shadercache/`.
 `XBE_STATE_VERIFY=1` logs any draw state that changed without being marked for the render thread,
-and `XBE_NO_STATE_DIRTY=1` compares all of it on every draw instead of the marked part. The
+and `XBE_NO_STATE_DIRTY=1` compares all of it on every draw instead of the marked part.
+`XBE_NO_DRAW_REUSE=1` makes the Vulkan and Direct3D 12 renderers set all the state of every draw
+again, as before a draw reused what the last one set. The
 `URBZ_*` environment variables (`URBZ_NO_STEP`, `URBZ_NO_ZOOM`, `URBZ_NO_REPEAT`, `URBZ_NO_UIGATE`,
 `URBZ_NO_IDLECAM`, `URBZ_NO_BINDINGS`, `URBZ_NO_SHOTCAM`, `URBZ_AUTOSTART`, `URBZ_STEP`, set in
 `src/game/hooks.cpp` and `src/common/game_info.cpp`) disable individual frame-rate and input fixes
@@ -240,7 +242,10 @@ release when one is there.
    ```
    `build.bat` configures the `release` preset, builds `xbe_symbols`, writes `config/game.toml`
    from the XBE and the SDK's XDK 5849 signatures, then recompiles the XBE and builds `Urbz.exe`
-   into `out/build/release`.
+   into `out/build/release`. `tools/check_windows.sh`, run from MSYS2 or Git Bash, proves the
+   build on that PC: `build` tests that the exe was made from your XBE, `city vulkan` and
+   `city d3d12` walk a new game through Create-an-Urb into the city and test the frame it
+   presents, and `perf` reads the frame times there.
 
    **Windows with MinGW** (the same Direct3D 12 / XAudio2 game, built with nothing from Visual
    Studio). In the MSYS2 UCRT64 shell:

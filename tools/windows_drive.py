@@ -1,0 +1,664 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.13"
+# dependencies = ["numpy", "pillow", "pycaw"]
+# ///
+"""Drive the native Windows build for tools/check_windows.sh and judge what it shows.
+
+  windows_drive.py city --bin EXE --stage DIR --evidence DIR --renderer vulkan|d3d12|d3d11
+                        [--env NAME=VALUE ...]
+  windows_drive.py perf --bin EXE --stage DIR --evidence DIR --renderer R
+                        [--label NAME] [--settle S] [--seconds S] [--uncapped] [--draws N]
+                        [--env NAME=VALUE ...]
+  windows_drive.py frame FILE
+
+city walks a fresh game from the boot movies through Create-an-Urb into the city with scripted
+pad pulses (URBZ_STEP) and tests the frame it presents there. The game is its own camera:
+XBE_CAPTURE_EVERY writes a folder for a frame (final.bmp, the picture it presents, and frame.txt,
+one line per draw). The walk ends on the rooftop where the game starts: the Urb stands there and
+the game waits for the player, so every frame from then on draws the same scene, in every run.
+
+perf does the same walk and then reads the perf lines the game logs once a second with XBE_PERF.
+The game takes no frame capture while it is measured, because a capture costs frame time: the file
+pause in the capture folder stops them.
+--env passes a switch to the game, to compare two code paths of one build.
+--draws N fails a run whose draw count per frame is more than 1 percent away from N, so that two
+runs that are compared drew the same frames. The rooftop has 801.
+
+Each run uses a fresh stage folder inside out/check. The sound is off: the PC's output is muted
+until the game's log shows that it read XBE_MUTE.
+"""
+import argparse
+import ctypes
+import ctypes.wintypes as wt
+import json
+import os
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import time
+import _winapi
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+GAME_LOG = "urbz.log"
+STEP_SWITCH = "URBZ_STEP"
+SCRUBBED = ("URBZ_AUTOSTART", "URBZ_STEP")
+
+# A frame counts as a picture, not a black or flat screen, when all three hold.
+MIN_LIT_FRACTION = 0.50   # share of pixels with luma above 24
+MIN_MEAN_LUMA = 20.0
+MIN_COLOURS = 1000
+# Draw calls per frame, measured on this build: a movie is 1, the title 19, the main menu 54, the new
+# game dialog 214, the Gender page of Create-an-Urb 585 to 618, its Hair page 353 to 376 and the rooftop in the
+# city 801.
+MOVIE_MAX_DRAWS = 6
+TITLE_MAX_DRAWS = 30
+MENU_MIN_DRAWS = 40
+DIALOG_MIN_DRAWS = 150
+ROOM_MIN_DRAWS = 550
+HAIR_MAX_DRAWS = 450
+CITY_MIN_DRAWS = 700
+
+DRAW_RE = re.compile(r"^\d+ draw ", re.M)
+TRAP_RE = re.compile(r"guest trap|unhandled exception|failed to start|could not reserve")
+
+
+def say(text):
+    print(text, flush=True)
+
+
+def load(path):
+    return np.asarray(Image.open(path).convert("RGB")).astype(int)
+
+
+def frame_stats(img):
+    luma = img[:, :, 0] * 0.299 + img[:, :, 1] * 0.587 + img[:, :, 2] * 0.114
+    packed = (img[::2, ::2, 0] << 16) | (img[::2, ::2, 1] << 8) | img[::2, ::2, 2]
+    return {
+        "lit": float((luma > 24).mean()),
+        "mean": float(luma.mean()),
+        "colours": int(len(np.unique(packed))),
+        "size": f"{img.shape[1]}x{img.shape[0]}",
+    }
+
+
+def picture_verdict(img):
+    """(True, text) when the frame is a picture, (False, reason) when it is black or flat."""
+    s = frame_stats(img)
+    text = f"{s['size']}, lit {s['lit']:.2f}, mean luma {s['mean']:.1f}, {s['colours']} colours"
+    if s["lit"] < MIN_LIT_FRACTION:
+        return False, f"black frame ({text}; lit must be at least {MIN_LIT_FRACTION})"
+    if s["mean"] < MIN_MEAN_LUMA:
+        return False, f"dark frame ({text}; mean luma must be at least {MIN_MEAN_LUMA})"
+    if s["colours"] < MIN_COLOURS:
+        return False, f"flat frame ({text}; needs at least {MIN_COLOURS} colours)"
+    return True, text
+
+
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+EnumWindowsProc = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
+user32.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
+WM_CLOSE = 0x0010
+ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED = 0x80000000, 0x1, 0x2
+
+
+class Mute:
+    """Mutes the default output device and puts its mute state back."""
+
+    def __enter__(self):
+        self.volume = None
+        try:
+            from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+            dev = AudioUtilities.GetSpeakers()
+            try:
+                self.volume = dev.EndpointVolume
+            except AttributeError:
+                from comtypes import CLSCTX_ALL
+                self.volume = ctypes.cast(dev.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None),
+                                          ctypes.POINTER(IAudioEndpointVolume))
+            self.was = self.volume.GetMute()
+            self.volume.SetMute(1, None)
+        except Exception as e:
+            # a PC with no output device plays no sound either
+            if self.volume is not None or ("0x80070490" not in repr(e) and "Element not found" not in repr(e)):
+                raise
+        return self
+
+    def __exit__(self, *_):
+        if self.volume is not None:
+            self.volume.SetMute(self.was, None)
+
+
+def junction(target, link):
+    _winapi.CreateJunction(str(target), str(link))
+
+
+def wipe(stage):
+    """Deletes a stage folder. Its links to the game files and the shader cache go first, as links."""
+    for name in ("assets", "shadercache"):
+        link = stage / name
+        if os.path.isjunction(link):
+            os.rmdir(link)
+    if (stage / "assets").exists() or (stage / "shadercache").exists():
+        raise SystemExit(f"refusing to delete {stage}: assets or shadercache in it is a real folder")
+    shutil.rmtree(stage, ignore_errors=True)
+
+
+class Game:
+    """One run of the built game in a stage folder.
+
+    The hard disk of the run is empty, so the game has no save. settings are lines for settings.toml
+    after the renderer and the window size.
+    """
+
+    def __init__(self, binary, stage, renderer, extra_env, settings="fps_cap = 60\nvsync = true\n"):
+        self.binary = Path(binary).resolve()
+        self.stage = Path(stage).resolve()
+        repo = Path(__file__).resolve().parent.parent
+        allowed = (repo / "out" / "check").resolve()
+        if self.stage == allowed or not self.stage.is_relative_to(allowed):
+            raise SystemExit(f"refusing to wipe a stage folder that is not inside {allowed}: {self.stage}")
+        self.proc = None
+        self.seen = set()
+        self.last_press = 0.0
+        self.exe = self.stage / self.binary.name
+        wipe(self.stage)
+        self.stage.mkdir(parents=True)
+        shutil.copy2(self.binary, self.exe)
+        code = self.binary.with_suffix(".dll")
+        if not code.exists():
+            raise SystemExit(f"FAIL: no game code at {code}: run build.bat")
+        for dll in self.binary.parent.glob("*.dll"):
+            if dll != code:
+                shutil.copy2(dll, self.stage)
+        # After the executable, with the time of the copy: the game takes build.bat's DLL as current only when it
+        # is the newer of the two, and the stage has no compiler folder to build another.
+        shutil.copy(code, self.stage)
+        junction((repo / "assets").resolve(), self.stage / "assets")
+        cache = self.binary.parent / "shadercache"
+        cache.mkdir(exist_ok=True)
+        junction(cache, self.stage / "shadercache")
+        (self.stage / "settings.toml").write_text(
+            f'renderer = "{renderer}"\ndisplay_mode = "windowed"\nwidth = 1280\nheight = 960\n{settings}')
+        self.step = self.stage / "step.txt"
+        self.step.write_text("NONE")
+        self.cap = self.stage / "cap"
+        self.cap.mkdir()
+        self.log = self.stage / "logs" / GAME_LOG
+        # Switches from the caller's shell that would press buttons or change what the game draws and logs.
+        env = {k: v for k, v in os.environ.items() if k not in SCRUBBED and not k.startswith("XBE_")}
+        env.update({"XBE_MUTE": "1", "XBE_CAPTURE_DIR": str(self.cap), "XBE_CAPTURE_EVERY": "60",
+                    STEP_SWITCH: str(self.step)})
+        env.update(extra_env)
+        # The owner can be away: keep the display awake so the game keeps presenting.
+        kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
+        with Mute():
+            self.proc = subprocess.Popen([str(self.exe)], cwd=self.stage, env=env, stdout=subprocess.DEVNULL,
+                                         stderr=subprocess.DEVNULL)
+            self.started = time.time()
+            say(f"launched {self.exe} (pid {self.proc.pid}), log {self.log}")
+            end = time.time() + 60
+            while time.time() < end and self.alive() and "XBE_MUTE" not in self.text():
+                time.sleep(0.2)
+            if "XBE_MUTE" not in self.text():
+                self.stop()
+                raise SystemExit("FAIL: the game did not log that its sound is off (XBE_MUTE)")
+
+    def alive(self):
+        return self.proc.poll() is None
+
+    def text(self):
+        try:
+            return self.log.read_text(errors="replace")
+        except OSError:
+            return ""
+
+    def lines(self):
+        return self.text().splitlines()
+
+    def trapped(self):
+        for line in self.lines():
+            if TRAP_RE.search(line):
+                return line
+        return None
+
+    def windows(self):
+        """The visible top-level windows of the game."""
+        found = []
+
+        def each(hwnd, _):
+            pid = wt.DWORD()
+            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            if pid.value == self.proc.pid and user32.IsWindowVisible(hwnd):
+                found.append(hwnd)
+            return True
+
+        user32.EnumWindows(EnumWindowsProc(each), 0)
+        return found
+
+    def captures(self):
+        """The capture folders that are completely written, oldest first. Old ones are deleted."""
+        dirs = sorted(d for d in self.cap.iterdir() if d.is_dir())
+        # The game writes final.bmp last, so the newest folder can still be in writing.
+        done = [d for d in dirs[:-1] if (d / "final.bmp").exists()]
+        for old in done[:-12]:
+            shutil.rmtree(old, ignore_errors=True)
+        return done[-12:]
+
+    def draws(self, last=1):
+        """Draw calls of the newest captured frames, one number per frame."""
+        found = []
+        for d in self.captures()[-last:]:
+            try:
+                found.append(len(DRAW_RE.findall((d / "frame.txt").read_text(errors="replace"))))
+            except OSError:
+                pass
+        return found
+
+    def frame(self):
+        """The newest captured picture, or None."""
+        done = self.captures()
+        return done[-1] / "final.bmp" if done else None
+
+    def pause_captures(self, paused):
+        """The game takes no timed capture while its capture folder holds the file pause."""
+        if paused:
+            (self.cap / "pause").write_text("")
+        else:
+            (self.cap / "pause").unlink(missing_ok=True)
+
+    def press(self, token, count=1):
+        """One pulse of a button, or count pulses. The game sends them on its own poll clock."""
+        self.seen = {d.name for d in self.cap.iterdir() if d.is_dir()}
+        self.write_step(token if count == 1 else f"{token}x{count}")
+        time.sleep(0.6 if count == 1 else 0.3 + 0.45 * count)
+        self.write_step("NONE")
+        time.sleep(0.3)
+        self.last_press = time.time()
+
+    def fresh(self, timeout=8.0):
+        """The picture of a frame that the game presented after the last press, or None. Each call gives a
+        later frame."""
+        end = time.time() + timeout
+        while time.time() < end and self.alive():
+            new = [d for d in self.captures() if d.name not in self.seen]
+            if new:
+                self.seen.add(new[-1].name)
+                return load(new[-1] / "final.bmp")
+            time.sleep(0.2)
+        return None
+
+    def wait_draws(self, want, timeout, token=None):
+        """Waits until want(draws) holds for the newest captured frame. Presses token every 3 s while it does not."""
+        end = time.time() + timeout
+        while time.time() < end and self.alive() and not self.trapped():
+            found = self.draws()
+            if found and want(found[-1]):
+                return True
+            if token and time.time() - self.last_press >= 3.0:
+                self.press(token)
+            time.sleep(0.5)
+        return False
+
+    def write_step(self, token):
+        # The game opens the file every 50 ms, and Windows refuses a write while it is open.
+        for _ in range(20):
+            try:
+                self.step.write_text(token)
+                return
+            except OSError:
+                time.sleep(0.02)
+
+    def stop(self):
+        if self.proc is not None and self.alive():
+            for hwnd in self.windows():
+                user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
+            try:
+                self.proc.wait(timeout=8)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait()
+        kernel32.SetThreadExecutionState(ES_CONTINUOUS)
+
+
+# Where the game draws a control in a 640 by 480 frame. It draws the selected control in orange.
+CONTROLS = {
+    "Next Menu": (150, 398, 200, 432),   # the arrows under a Create-an-Urb page
+    "Backspace": (478, 274, 580, 294),   # the first key in the column beside the name keyboard
+    "Enter": (478, 416, 535, 438),       # the last key in that column
+    "Yes": (500, 252, 555, 276),         # in "Are you ready to enter the City with this Urb?"
+}
+# The name keyboard writes the name that it asks for in orange: "Enter your Urb's first name." and then "last name."
+CONTROLS["first name"] = (175, 98, 268, 116)
+CONTROLS["last name"] = (175, 170, 262, 188)
+
+
+def selected(img, control):
+    """True when the control is the selected one."""
+    h, w, _ = img.shape
+    x0, y0, x1, y1 = CONTROLS[control]
+    box = img[y0 * h // 480:y1 * h // 480, x0 * w // 640:x1 * w // 640]
+    return float(((box[:, :, 0] - box[:, :, 2]) > 60).mean()) > 0.08
+
+
+def cutscene(img):
+    """True for a frame with the black bars that the game puts above and below a cutscene."""
+    h = img.shape[0]
+    band = img[h * 30 // 480:h * 95 // 480]
+    return float((band.sum(axis=2) > 72).mean()) < 0.05
+
+
+def look(game, controls, frames=4):
+    """The first of the controls that one of the next frames shows selected, or None. The game fades the selected
+    control between orange and white, so one frame can show none."""
+    for _ in range(frames):
+        img = game.fresh()
+        if img is None:
+            return None
+        for control in controls:
+            if selected(img, control):
+                return control
+    return None
+
+
+def move_to(game, control, token, count):
+    """Moves the cursor to a control: count pulses at once, then single ones until a frame shows it selected."""
+    game.press(token, count)
+    for _ in range(count + 4):
+        if look(game, (control,)):
+            return True
+        game.press(token)
+    return False
+
+
+def save_png(bmp, png):
+    png.parent.mkdir(parents=True, exist_ok=True)
+    Image.open(bmp).convert("RGB").save(png)
+    return picture_verdict(load(png))
+
+
+def count_draws(folder):
+    try:
+        return len(DRAW_RE.findall((folder / "frame.txt").read_text(errors="replace")))
+    except OSError:
+        return 0
+
+
+def walk_to_city(game):
+    """The frame of the rooftop in the city, or None. The walk makes a new game and an Urb with the looks and the
+    names that the game offers."""
+    def stopped():
+        if not game.alive():
+            return f"the game exited with code {game.proc.returncode}"
+        if line := game.trapped():
+            return f"the game log reports a crash: {line.strip()}"
+        return None
+
+    def fail(text):
+        say(f"FAIL: {stopped() or text}")
+        if path := game.frame():
+            shutil.copy2(path, game.stage / "walk_fail.bmp")
+        return None
+
+    def note(text):
+        say(f"  [{time.time() - game.started:6.1f} s] {text}")
+
+    if not game.wait_draws(lambda d: MOVIE_MAX_DRAWS < d <= TITLE_MAX_DRAWS, 90, "START"):
+        return fail("the title screen did not appear")
+    note("title screen")
+    time.sleep(7)  # the title takes input a few seconds after it appears
+    if not game.wait_draws(lambda d: d >= MENU_MIN_DRAWS, 30, "START"):
+        return fail("START did not open the main menu")
+    note("main menu")
+    time.sleep(2)
+    game.press("A")  # 1 Player
+    if not game.wait_draws(lambda d: d >= DIALOG_MIN_DRAWS, 30):
+        return fail("the new game dialog did not open")
+    time.sleep(3)
+    game.press("A")  # new game
+    time.sleep(4)
+    game.press("UP")  # the confirm dialog starts on No
+    game.press("A")
+    time.sleep(6)
+    # Add an Urb, Create Urb, the first style: one A each.
+    if not game.wait_draws(lambda d: d >= ROOM_MIN_DRAWS, 90, "A"):
+        return fail(f"the Create-an-Urb room did not load (last frame had {game.draws()} draws)")
+    note("Create-an-Urb room")
+    time.sleep(3)
+    # A press can be lost, so each page is left only when a frame shows the next one. The Hair page has no room
+    # behind it, so it has fewer draws than the Gender page.
+    arrived = {"Gender": lambda: game.wait_draws(lambda d: d < HAIR_MAX_DRAWS, 8),
+               "Hair": lambda: look(game, ("first name",), frames=6) is not None}
+    for page, rows in (("Gender", 3), ("Hair", 6)):
+        for _ in range(3):
+            if not move_to(game, "Next Menu", "DOWN", rows):
+                return fail(f"the cursor did not reach Next Menu on the {page} page")
+            game.press("A")
+            if arrived[page]():
+                break
+        else:
+            return fail(f"Next Menu did not leave the {page} page")
+        note(f"{page} page done")
+    if not move_to(game, "Backspace", "RIGHT", 10) or not move_to(game, "Enter", "DOWN", 4):
+        return fail("the cursor did not reach Enter on the name keyboard")
+    # The cursor stays on Enter for the last name, so A takes the first name, then the last name.
+    for _ in range(6):
+        game.press("A")
+        shown = look(game, ("Yes", "last name", "first name"))
+        if shown == "Yes":
+            break
+        if shown is None:
+            return fail("the name keyboard is gone and the game did not ask to enter the city")
+    else:
+        return fail("the game did not ask to enter the city")
+    note("names done")
+    game.press("A")  # Yes
+    end = time.time() + 120
+    while time.time() < end:
+        if stopped():
+            return fail("")
+        recent = game.draws(5)
+        # The game shows the district in a cutscene first, which also holds still for some seconds.
+        if (len(recent) == 5 and min(recent) >= CITY_MIN_DRAWS and max(recent) - min(recent) <= 0.02 * min(recent)
+                and not cutscene(load(game.frame()))):
+            say(f"PASS: the Urb stands in the city, {recent} draws in the last 5 captured frames")
+            return game.frame()
+        time.sleep(0.5)
+    return fail(f"the city did not load and hold still in 120 s (last frames had {game.draws(5)} draws)")
+
+
+def switches(args):
+    """The --env switches as a dict."""
+    return dict(pair.partition("=")[::2] for pair in args.env or [])
+
+
+def city(args):
+    evidence = Path(args.evidence).resolve()
+    shot = evidence / f"city-{args.renderer}.png"
+    shot.unlink(missing_ok=True)
+    game = Game(args.bin, args.stage, args.renderer, switches(args))
+    try:
+        path = walk_to_city(game)
+        if path is None:
+            return 1
+        ok, text = save_png(path, shot)
+        if not ok:
+            say(f"FAIL: the frame in the city is not a picture: {text}")
+            return 1
+        say(f"PASS: the frame in the city is a picture ({text})")
+        say(f"PASS: wrote {shot}")
+        if not draws_with(game, args.renderer):
+            say(f"FAIL: the game log does not show that it draws with {args.renderer}")
+            return 1
+        say(f"PASS: the game draws with {args.renderer}")
+        return 0
+    finally:
+        game.stop()
+        if game.log.exists():
+            shutil.copy2(game.log, evidence / f"city-{args.renderer}.log")
+
+
+PERF_FRAME_RE = re.compile(
+    r"\[\s*(?P<t>[\d.]+)\] perf: (?P<fps>[\d.]+) fps (?P<frame>[\d.]+) ms/frame \| host (?P<host>[\d.]+) "
+    r"\(draw (?P<draw>[\d.]+): assemble (?P<assemble>[\d.]+) bind (?P<bind>[\d.]+) \[check (?P<check>[\d.]+), "
+    r"upload (?P<upload>[\d.]+)\] compile (?P<compile>[\d.]+); clear (?P<clear>[\d.]+) copy (?P<copy>[\d.]+) "
+    r"sync (?P<sync>[\d.]+) present (?P<present>[\d.]+) \[swap (?P<swap>[\d.]+) wait (?P<gpu_wait>[\d.]+)\]\)")
+PERF_TITLE_RE = re.compile(
+    r"perf: title thread per frame: recording (?P<recording>[\d.]+) ms \(state (?P<state>[\d.]+)\), "
+    r"waiting (?P<waiting>[\d.]+) ms .* next frame (?P<next_frame>[\d.]+)\)")
+PERF_COUNT_RE = re.compile(
+    r"perf: per frame (?P<draws>\d+) draws .* \| (?P<shaders>\d+) shaders (?P<psos>\d+) psos this second")
+
+
+def perf_samples(lines):
+    """One dict for each second the game logged: the three perf lines of that second together."""
+    samples, cur = [], None
+    for line in lines:
+        if m := PERF_FRAME_RE.search(line):
+            cur = {k: float(v) for k, v in m.groupdict().items()}
+        elif cur is not None and (m := PERF_TITLE_RE.search(line)):
+            cur.update({k: float(v) for k, v in m.groupdict().items()})
+        elif cur is not None and "recording" in cur and (m := PERF_COUNT_RE.search(line)):
+            cur.update({k: float(v) for k, v in m.groupdict().items()})
+            samples.append(cur)
+            cur = None
+    return samples
+
+
+CAPTURED_RE = re.compile(r"\[\s*([\d.]+)\] \w+: frame captured to")
+PERF_COLUMNS = ("frame", "recording", "state", "waiting", "host", "draw", "assemble", "bind", "present", "draws")
+
+
+def perf(args):
+    evidence = Path(args.evidence).resolve()
+    evidence.mkdir(parents=True, exist_ok=True)
+    extra = {"XBE_PERF": "1", **switches(args)}
+    settings = "fps_cap = 0\nvsync = false\n" if args.uncapped else "fps_cap = 60\nvsync = true\n"
+    game = Game(args.bin, args.stage, args.renderer, extra, settings=settings)
+    try:
+        if walk_to_city(game) is None:
+            return 1
+        game.pause_captures(True)
+        start = len(perf_samples(game.lines())) + args.settle
+        end = start + args.seconds
+        say(f"measuring perf seconds {start} to {end - 1}")
+        while len(perf_samples(game.lines())) < end:
+            if not game.alive() or game.trapped():
+                say("FAIL: the game stopped or crashed while it was measured")
+                return 1
+            time.sleep(1.0)
+        samples = perf_samples(game.lines())
+        window = samples[start:end]
+        pressed_at = game.last_press - game.started
+        old = set(game.captures())
+        game.pause_captures(False)
+        shown = time.time() + 30
+        while time.time() < shown and not set(game.captures()) - old:
+            time.sleep(0.5)
+        new = sorted(set(game.captures()) - old)
+        folder = new[-1] if new else None
+    finally:
+        game.stop()
+        if game.log.exists():
+            shutil.copy2(game.log, evidence / f"perf-{args.label}.log")
+    if not draws_with(game, args.renderer):
+        say(f"FAIL: the game log does not show that it draws with {args.renderer}")
+        return 1
+    result = {"label": args.label, "renderer": args.renderer, "uncapped": args.uncapped, "env": extra,
+              "first_second": start, "settle": args.settle, "seconds": args.seconds,
+              "frames": round(sum(s["fps"] for s in window)), "samples": window}
+    failed = False
+    if any(s["draws"] < CITY_MIN_DRAWS for s in window):
+        say("FAIL: a measured second is not in the city")
+        failed = True
+    counts = sorted(s["draws"] for s in window)
+    if counts[-1] - counts[0] > 0.02 * counts[0]:
+        say(f"FAIL: the scene did not hold still: {counts[0]:.0f} to {counts[-1]:.0f} draws per frame")
+        failed = True
+    middle = statistics.median(counts)
+    if args.draws and abs(middle - args.draws) > 0.01 * args.draws:
+        say(f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: another run to compare with drew other frames")
+        failed = True
+    built = sum(s["shaders"] + s["psos"] for s in window)
+    if built:
+        say(f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds: use a longer --settle")
+        failed = True
+    if samples[start]["t"] <= pressed_at:
+        say("FAIL: the walk still pressed buttons in the measured seconds: use a longer --settle")
+        failed = True
+    # A second holds the frames before its perf line, so a capture up to a second before the first line counts.
+    captured = [float(m.group(1)) for m in CAPTURED_RE.finditer(game.text())]
+    if any(samples[start]["t"] - 1.5 <= t <= samples[end - 1]["t"] for t in captured):
+        say("FAIL: the game took a frame capture in the measured seconds: use a longer --settle")
+        failed = True
+    if folder is None:
+        say("FAIL: no frame capture after the measurement")
+        failed = True
+    else:
+        ok, text = save_png(folder / "final.bmp", evidence / f"perf-{args.label}.png")
+        draws = count_draws(folder)
+        result["end_frame_draws"] = draws
+        if not ok or draws < CITY_MIN_DRAWS:
+            say(f"FAIL: the frame after the measurement is not the city ({text}, {draws} draws)")
+            failed = True
+    stats = {}
+    for name in sorted(window[0]):
+        values = [s[name] for s in window]
+        stats[name] = {"median": statistics.median(values), "mean": statistics.fmean(values),
+                       "min": min(values), "max": max(values)}
+    result["stats"] = stats
+    (evidence / f"perf-{args.label}.json").write_text(json.dumps(result, indent=1))
+    say(f"perf {args.label}: {args.renderer}, {len(window)} s, {result['frames']} frames, "
+        f"{stats['fps']['median']:.1f} fps median")
+    say("  per frame, ms    " + " ".join(f"{c:>9}" for c in PERF_COLUMNS))
+    for row in ("median", "min", "max"):
+        say(f"  {row:<16} " + " ".join(f"{stats[c][row]:9.2f}" for c in PERF_COLUMNS))
+    say(f"{'FAIL' if failed else 'PASS'}: perf {args.label}, wrote {evidence / f'perf-{args.label}.json'}")
+    return 1 if failed else 0
+
+
+# A line that only this renderer logs when it starts.
+RENDERER_LINES = {"vulkan": "Vulkan device:", "d3d12": "D3D12 adapter:", "d3d11": "D3D11 adapter:"}
+
+
+def draws_with(game, renderer):
+    """True when the log shows that this renderer started and that no other one took its place."""
+    text = game.text()
+    return RENDERER_LINES[renderer] in text and not re.search(r"\] (error: )?Renderer: ", text)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sub = ap.add_subparsers(dest="mode", required=True)
+    for mode in ("city", "perf"):
+        p = sub.add_parser(mode)
+        p.add_argument("--bin", required=True)
+        p.add_argument("--stage", required=True)
+        p.add_argument("--evidence", required=True)
+        p.add_argument("--renderer", required=True, choices=sorted(RENDERER_LINES))
+        p.add_argument("--env", action="append")
+        if mode == "perf":
+            p.add_argument("--label", default="run")
+            p.add_argument("--settle", type=int, default=5)
+            p.add_argument("--seconds", type=int, default=30)
+            p.add_argument("--uncapped", action="store_true")
+            p.add_argument("--draws", type=int, default=0)
+    f = sub.add_parser("frame")
+    f.add_argument("file")
+    args = ap.parse_args()
+    if args.mode == "frame":
+        ok, text = picture_verdict(load(args.file))
+        say(f"{'picture' if ok else 'NOT a picture'} ({text})")
+        return 0 if ok else 1
+    Path(args.evidence).mkdir(parents=True, exist_ok=True)
+    return {"city": city, "perf": perf}[args.mode](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
