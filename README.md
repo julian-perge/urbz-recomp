@@ -132,8 +132,10 @@ of every 60th frame arrived every 1.05 to 1.1 s, and writing a capture takes par
 This branch sits on the SDK branch `port/tgp482-main`, which is TGP482's current `main` plus the
 macOS and Linux platform code. Compared with the `master` branch of this repository:
 
-- The F1 panel has no aspect ratio, ultrawide and HDR rows, because TGP482's `main` has no such
-  settings.
+- The F1 panel has no aspect ratio, ultrawide and HDR rows yet (#20). `settings.toml` has the
+  `aspect_ratio`, `ultrawide`, `hdr`, `hdr_paper_white` and `hdr_peak` keys again
+  (julian-perge/XboxXBERecomp#26): the picture is 16:9, or 4:3 for `aspect_ratio = "4:3"`, with black
+  bars where the window has another shape, and `hdr` works in the Direct3D 12 renderer on Windows.
 - Point sprites are not drawn on macOS, because MoltenVK has no geometry shaders.
 - Texture packs and texture dumps are off outside Windows.
 - Not tested on macOS: play past the Create-an-Urb room, saving, co-op over the network, and a
