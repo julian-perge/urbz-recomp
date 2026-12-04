@@ -5,7 +5,8 @@ produced by statically recompiling the game's x86 XBE with the
 [XboxXBERecomp SDK](https://github.com/TGP482/XboxXBERecomp) (vendored in `sdk/`). Its targets are
 **Windows** (Direct3D 12 + XAudio2) and **Linux** (Vulkan + SDL3), from the same recompiled
 code. This branch also builds natively for **macOS on Apple Silicon** (Vulkan on Metal
-through MoltenVK, SDL3), see "Run it on macOS". Only the macOS build of this branch is tested.
+through MoltenVK, SDL3), see "Run it on macOS". The macOS build of this branch is tested, and the
+Linux build is run to the title screen in a container.
 
 This repository contains **no game code and no game assets**. It holds tooling, configuration and
 host-side glue only. You must supply your own legally acquired copy of the disc.
@@ -36,7 +37,8 @@ Same deal: you supply the game.
    [Releases](https://github.com/abilliontokens/urbz-recomp/releases/latest) and unpack it
    (`tar --zstd -xf Urbz-linux-x64.tar.zst`).
 2. Put your disc image in the `assets` folder beside `Urbz`, exactly as on Windows.
-3. Run `./Urbz`.
+3. Run `./Urbz`. The first start translates and compiles the game's code from your disc with the
+   `clang` in the `compiler` folder, behind a progress window. That happens once.
 
 You need an x86-64 machine with a Vulkan 1.3 driver and the Vulkan loader (`vulkan-icd-loader`,
 `libvulkan1`); glslang travels in `lib/` beside the binary, SDL3 and Dear ImGui are linked in.
@@ -86,22 +88,37 @@ is offered as a warning you have to confirm, and will not run properly if you ta
 
 ## Run it on macOS
 
-There is no macOS download. Build it from source on an Apple Silicon Mac:
+`./release.sh macos` packs `Urbz-macos-arm64.zip`, which holds the executable and a `compiler`
+folder and none of the game's translated code. Its `READ_ME_FIRST.txt` has the steps: install
+`vulkan-loader` and `molten-vk` from Homebrew, clear the download flag with `xattr`, and put the
+game in `assets`. The first start then translates and compiles the game's code from your disc
+with Apple's Command Line Tools, behind a progress window, into `Urbz.dylib`.
+
+To build it from source on an Apple Silicon Mac:
 
 1. Install the tools: the Xcode command line tools, and
-   `brew install cmake ninja vulkan-loader vulkan-headers molten-vk glslang`.
+   `brew install cmake ninja vulkan-loader vulkan-headers molten-vk`.
 2. Put `default.xbe`, `DATA` and `movies` from your disc in `assets/`
    (`python3 tools/xiso_extract.py extract "<your>.iso" assets`).
 3. Run `./build.sh`. It takes the `macos-release` preset and builds a Mach-O arm64 `Urbz`
-   into `out/build/macos-release`.
+   into `out/build/macos-release`, with the game's translated code as `Urbz.dylib` beside it.
 4. Start the game with `./out/build/macos-release/Urbz`.
 
 The build is native arm64. It uses no Wine, no Rosetta and no virtual machine.
 
-`tools/check_macos.sh` proves three things on the machine it runs on. `build`: `./build.sh`
-exits 0 and the binary was made from your XBE. `scene`: the game boots, is walked with scripted
-pad pulses from the boot movies into the Create-an-Urb room, and the frame there is a lit 3D
-scene. `pad`: START from a virtual SDL gamepad opens the main menu.
+`tools/check_macos.sh` proves these things on the machine it runs on. `build`: `./build.sh`
+exits 0 and the binary was made from your XBE, holds no `sub_` symbol of the translated code,
+loads no library from Homebrew and is built for macOS 12. `scene`: the game boots, is walked
+with scripted pad pulses from the boot movies into the Create-an-Urb room, and the frame there
+is a lit 3D scene. `pad`: START from a virtual SDL gamepad opens the main menu. `firststart`:
+the executable with the `compiler` folder and no library builds the library behind its progress
+window, starts on A from the gamepad, reaches the Create-an-Urb room, and builds nothing on the
+second start. `interrupt`: a quit and a kill in the middle of that build each keep the compiled
+files, and the next start carries on. A `default.xbe` of another release makes the game ask and
+build nothing. `tools`: with the Mac's compiler hidden from it, the game asks macOS for the
+Command Line Tools, waits in its window, and builds once they are there. `package`: the zip of
+`./release.sh macos` holds no game files and no game code. Unpacked, it names the `xattr`
+command while macOS still marks it as a download, and passes `firststart`.
 
 Measured on an M2 Pro with macOS 27.2: in the menus a capture of every 120th frame arrived every
 2.0 s, which is 60 frames per second. In the Create-an-Urb room (585 draws per frame) a capture
@@ -116,8 +133,9 @@ macOS and Linux platform code. Compared with the `master` branch of this reposit
 - Texture packs and texture dumps are off outside Windows.
 - Not tested on macOS: play past the Create-an-Urb room, saving, co-op over the network, and a
   real gamepad.
-- The Linux build of this branch compiles and links in a Fedora arm64 container. It was not run. The
-  Windows build is not compiled.
+- The Linux build of this branch builds its game code at first start and reaches the title screen
+  in a Fedora arm64 container with a software Vulkan driver. Play on Linux is not tested. The
+  Windows build is compiled only as the `windows-cross` build.
 
 ## Controls
 
@@ -224,14 +242,18 @@ Linux, and `release.sh` also packs a cross-built Windows release when one is the
    ```
    ./build.sh
    ```
-   Same three steps against the `linux-release` preset, into `out/build/linux-release/Urbz`.
+   Same three steps against the `linux-release` preset, into `out/build/linux-release/Urbz`,
+   with the game's translated code as `Urbz.so` beside it.
 
    macOS (Apple Silicon): `./build.sh` takes the `macos-release` preset, see "Run it on macOS".
 
    The first build is long either way: it compiles one C++ function per guest function. The
    recompiler's output is platform-neutral, so `generated/` is shared between the two targets.
 
-5. Package a release with `release.bat` (Windows) or `./release.sh` (Linux).
+5. Package a release with `release.bat` (Windows), `./release.sh` (Linux) or `./release.sh macos`.
+   No package holds the translated code. Each carries the `compiler` folder, and the first start
+   builds the code from the player's disc: with `clang` and `ld.lld` of LLVM's release on Windows
+   and Linux, and with Apple's Command Line Tools on macOS.
 
    The Windows release can also be cross-built from Linux: install
    [xwin](https://github.com/Jake-Shadle/xwin) and splat an MSVC/Windows SDK cache, then
@@ -244,14 +266,16 @@ Linux, and `release.sh` also packs a cross-built Windows release when one is the
    tools it needs and a container image for them.
 
 6. Publish a release of this fork with
-   `tools/release/release.sh <tag> --windows-zip <zip>`, e.g. `v0.6.0-jp.1`. The zip comes from
-   `release.bat` on a Windows PC, or from `./release.sh windows` on Linux after a build of the
-   `windows-cross` preset. It carries no translated game code: the exe builds it from the
-   player's disc at first start. The script checks the zip against the lists in
-   `tools/release/` (file list, the XBE SHA-1 in the exe, DLL imports, no game files), then tags,
-   pushes the tag and publishes a GitHub release with only that zip. `--no-publish` stops after the
-   checks, and `--record` writes the lists from a new zip for review. The macOS and Linux builds
-   link the translated code into the executable, so they are not released (TGP482/XboxXBERecomp#39).
+   `tools/release/release.sh <tag> --windows-zip <zip>`, e.g. `v0.6.0-jp.1`, on a Mac. The zip
+   comes from `release.bat` on a Windows PC, or from `./release.sh windows` on Linux after a build
+   of the `windows-cross` preset. The script runs `tools/check_macos.sh all`, packs the macOS zip,
+   and builds and packs the Linux tarball in an amd64 container on the podman machine
+   (`tools/release/Containerfile.linux`). No package carries translated game code. The script
+   checks each package against the lists in `tools/release/` (file list, the XBE SHA-1 in the
+   executable, the libraries it loads, no game files), and checks that the macOS and Linux
+   executables hold no `sub_` symbol and are below 16 MB. Then it tags, pushes the tag and
+   publishes a GitHub release with the three packages. `--no-publish` stops after the checks, and
+   `--record` writes the lists from new packages for review.
 
 ## Working on the port
 
