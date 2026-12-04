@@ -10,6 +10,9 @@
   windows_drive.py perf --bin EXE --stage DIR --evidence DIR --renderer R
                         [--label NAME] [--settle S] [--seconds S] [--uncapped] [--draws N]
                         [--env NAME=VALUE ...]
+  windows_drive.py ab   --bin EXE --stage DIR --evidence DIR --renderer R
+                        [--label NAME] [--seconds S] [--windows N] [--still]
+                        [--switch no_state_dirty|no_draw_reuse ...]
   windows_drive.py frame FILE
 
 city walks a fresh game from the boot movies through Create-an-Urb into the city with scripted
@@ -23,7 +26,19 @@ The game takes no frame capture while it is measured, because a capture costs fr
 pause in the capture folder stops them.
 --env passes a switch to the game, to compare two code paths of one build.
 --draws N fails a run whose draw count per frame is more than 1 percent away from N, so that two
-runs that are compared drew the same frames. The rooftop has 801.
+runs that are compared drew the same scene. The rooftop has 801. The people on the rooftop move,
+so two runs do not draw the same frames.
+
+ab compares the code from before the two speed-ups of XboxXBERecomp#28 with the code that has
+them. It does the same walk. Then a file in the capture folder turns the old code on and off while
+the game runs (no_state_dirty, no_draw_reuse), for --seconds each time and --windows times each
+way, and ab gives the median of each code. Without --switch it is both files in Vulkan and
+no_state_dirty alone in the other renderers, which reused the state of the draw before already.
+It takes a frame capture before and after.
+With --still the walk goes on: A starts the talk with the guitar player, and after that talk START
+opens the pause menu, which stops everything on the rooftop (741 to 744 draws per frame). Then
+both codes draw the same frames, and --still fails the run when the two captures differ in more
+than 2 percent of their pixels or in one line of their draw lists.
 
 Each run uses a fresh stage folder inside out/check. The sound is off: the PC's output is muted
 until the game's log shows that it read XBE_MUTE.
@@ -305,6 +320,17 @@ class Game:
                 self.press(token)
             time.sleep(0.5)
         return False
+
+    def fresh_frame(self, timeout=10.0):
+        """The folder of a frame capture that the game finished after this call, or None."""
+        seen = set(self.captures())
+        end = time.time() + timeout
+        while time.time() < end and self.alive():
+            new = sorted(set(self.captures()) - seen)
+            if new:
+                return new[-1]
+            time.sleep(0.2)
+        return None
 
     def write_step(self, token):
         # The game opens the file every 50 ms, and Windows refuses a write while it is open.
@@ -623,6 +649,143 @@ def perf(args):
     return 1 if failed else 0
 
 
+SWITCH_RE = re.compile(r"perf: from here XBE_NO_STATE_DIRTY is (on|off) and XBE_NO_DRAW_REUSE is (on|off)")
+DRAW_LINE_RE = re.compile(r"\d+ (draw|clear) ")
+STILL_MAX_CHANGE = 0.02
+
+
+def draw_list(folder):
+    """The clear and draw lines of a captured frame. A line names the target, the shaders, the textures, the vertex
+    count and the render states of one draw, so two frames with the same list ask the same work of the renderer."""
+    text = (folder / "frame.txt").read_text(errors="replace")
+    return [line.rstrip() for line in text.splitlines() if DRAW_LINE_RE.match(line)]
+
+
+def pause_in_city(game):
+    """True when the pause menu is open over the rooftop. The game opens no pause menu before the talk with the guitar
+    player ends. A starts that talk and moves it on, so the walk presses START and then A until two frames in a row
+    are the same picture."""
+    game.press("A")
+    for _ in range(20):
+        time.sleep(3.0)
+        game.press("START")
+        time.sleep(2.0)
+        one = game.fresh_frame()
+        two = game.fresh_frame() if one else None
+        if two is None:
+            break
+        img = load(two / "final.bmp")
+        moved = float((np.abs(img - load(one / "final.bmp")).sum(axis=2) > 0).mean())
+        if (not cutscene(img) and count_draws(two) >= CITY_MIN_DRAWS and moved <= STILL_MAX_CHANGE
+                and draw_list(one) == draw_list(two)):
+            say(f"the pause menu is open over the rooftop, {count_draws(two)} draws per frame")
+            return True
+        game.press("A")
+    say("FAIL: the pause menu did not open over the rooftop")
+    return False
+
+
+def ab(args):
+    """The old code and the new code in one run of the game, in turns, on one scene. The files no_state_dirty and
+    no_draw_reuse in the capture folder turn the old code on while the game runs. With --still the game is paused first,
+    which stops the people on the rooftop, and the check fails when the frame after the measurement is not the frame
+    before it. Then both codes drew the same frames."""
+    # Only the Vulkan renderer set all the state of every draw before the change. Direct3D 12 reused it already.
+    args.switch = args.switch or ["no_state_dirty"] + (["no_draw_reuse"] if args.renderer == "vulkan" else [])
+    evidence = Path(args.evidence).resolve()
+    evidence.mkdir(parents=True, exist_ok=True)
+    game = Game(args.bin, args.stage, args.renderer, {"XBE_PERF": "1"})
+    windows = []
+    first = last = None
+    try:
+        if walk_to_city(game) is None:
+            return 1
+        if args.still and not pause_in_city(game):
+            return 1
+        first = game.fresh_frame()
+        if first is None:
+            say("FAIL: no frame capture before the measurement")
+            return 1
+        game.pause_captures(True)
+        for turn in range(2 * args.windows):
+            old = turn % 2 == 0
+            mark = len(game.lines())
+            for name in args.switch:
+                if old:
+                    (game.cap / name).write_text("")
+                else:
+                    (game.cap / name).unlink(missing_ok=True)
+            # The game looks for the files once a second and logs each change. The seconds after that line ran one way.
+            end = time.time() + 10
+            while not any(SWITCH_RE.search(line) for line in game.lines()[mark:]):
+                if time.time() > end or not game.alive():
+                    say("FAIL: the game did not log that it changed the switches: its SDK is older than this mode")
+                    return 1
+                time.sleep(0.2)
+            mark += next(i for i, line in enumerate(game.lines()[mark:]) if SWITCH_RE.search(line))
+            while len(perf_samples(game.lines()[mark:])) < 1 + args.seconds:
+                if not game.alive() or game.trapped():
+                    say("FAIL: the game stopped or crashed while it was measured")
+                    return 1
+                time.sleep(0.5)
+            windows.append(("old" if old else "new", perf_samples(game.lines()[mark:])[1:1 + args.seconds]))
+        for name in args.switch:
+            (game.cap / name).unlink(missing_ok=True)
+        game.pause_captures(False)
+        last = game.fresh_frame(30.0)
+    finally:
+        game.stop()
+        if game.log.exists():
+            shutil.copy2(game.log, evidence / f"ab-{args.label}.log")
+    failed = False
+    if not draws_with(game, args.renderer):
+        say(f"FAIL: the game log does not show that it draws with {args.renderer}")
+        failed = True
+    every = [s for _, samples in windows for s in samples]
+    counts = sorted(s["draws"] for s in every)
+    if counts[0] < CITY_MIN_DRAWS or counts[-1] - counts[0] > 0.02 * counts[0]:
+        say(f"FAIL: the scene did not hold: {counts[0]:.0f} to {counts[-1]:.0f} draws per frame")
+        failed = True
+    built = sum(s["shaders"] + s["psos"] for s in every)
+    if built:
+        say(f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds")
+        failed = True
+    result = {"label": args.label, "renderer": args.renderer, "switches": args.switch, "seconds": args.seconds,
+              "draws": [counts[0], counts[-1]],
+              "windows": [{"code": code, "samples": samples} for code, samples in windows]}
+    if last is None:
+        say("FAIL: no frame capture after the measurement")
+        failed = True
+    else:
+        save_png(first / "final.bmp", evidence / f"ab-{args.label}-first.png")
+        ok, text = save_png(last / "final.bmp", evidence / f"ab-{args.label}-last.png")
+        moved = float((np.abs(load(last / "final.bmp") - load(first / "final.bmp")).sum(axis=2) > 0).mean())
+        one, two = draw_list(first), draw_list(last)
+        other = sum(a != b for a, b in zip(one, two)) + abs(len(one) - len(two))
+        result["frames"] = {"pixels_changed": moved, "draw_lines": [len(one), len(two)], "draw_lines_changed": other}
+        say(f"the frame after the measurement against the frame before it: {moved:.4f} of the pixels changed, "
+            f"{other} of {len(one)} draw lines changed")
+        if not ok or len(two) < CITY_MIN_DRAWS:
+            say(f"FAIL: the frame after the measurement is not the city ({text}, {len(two)} draws and clears)")
+            failed = True
+        if args.still and (moved > STILL_MAX_CHANGE or other):
+            say("FAIL: --still: the scene moved while it was measured")
+            failed = True
+    stats = {}
+    for code in ("old", "new"):
+        samples = [s for c, part in windows if c == code for s in part]
+        stats[code] = {name: statistics.median(s[name] for s in samples) for name in sorted(samples[0])}
+    result["median"] = stats
+    (evidence / f"ab-{args.label}.json").write_text(json.dumps(result, indent=1))
+    say(f"ab {args.label}: {args.renderer}, {' and '.join(args.switch)}, "
+        f"{args.windows} windows of {args.seconds} s for each code")
+    say("  per frame, ms    " + " ".join(f"{c:>9}" for c in PERF_COLUMNS))
+    for code in ("old", "new"):
+        say(f"  {code + ' code, median':<16} " + " ".join(f"{stats[code][c]:9.2f}" for c in PERF_COLUMNS))
+    say(f"{'FAIL' if failed else 'PASS'}: ab {args.label}, wrote {evidence / f'ab-{args.label}.json'}")
+    return 1 if failed else 0
+
+
 # A line that only this renderer logs when it starts.
 RENDERER_LINES = {"vulkan": "Vulkan device:", "d3d12": "D3D12 adapter:", "d3d11": "D3D11 adapter:"}
 
@@ -649,6 +812,16 @@ def main():
             p.add_argument("--seconds", type=int, default=30)
             p.add_argument("--uncapped", action="store_true")
             p.add_argument("--draws", type=int, default=0)
+    a = sub.add_parser("ab")
+    a.add_argument("--bin", required=True)
+    a.add_argument("--stage", required=True)
+    a.add_argument("--evidence", required=True)
+    a.add_argument("--renderer", required=True, choices=sorted(RENDERER_LINES))
+    a.add_argument("--switch", action="append", choices=("no_state_dirty", "no_draw_reuse"))
+    a.add_argument("--label", default="run")
+    a.add_argument("--seconds", type=int, default=15)
+    a.add_argument("--windows", type=int, default=2)
+    a.add_argument("--still", action="store_true")
     f = sub.add_parser("frame")
     f.add_argument("file")
     args = ap.parse_args()
@@ -657,7 +830,7 @@ def main():
         say(f"{'picture' if ok else 'NOT a picture'} ({text})")
         return 0 if ok else 1
     Path(args.evidence).mkdir(parents=True, exist_ok=True)
-    return {"city": city, "perf": perf}[args.mode](args)
+    return {"city": city, "perf": perf, "ab": ab}[args.mode](args)
 
 
 if __name__ == "__main__":
