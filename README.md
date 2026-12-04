@@ -273,7 +273,9 @@ Linux, and `release.sh` also packs a cross-built Windows release when one is the
    PC, or from `./release.sh windows` on Linux after a build of the `windows-cross` preset. The
    script runs `tools/check_macos.sh all`, packs the macOS zip, and builds and packs the Linux
    tarball in an amd64 container on the podman machine
-   (`tools/release/Containerfile.linux`). No package carries translated game code. The script
+   (`tools/release/Containerfile.linux`). With `--no-macos`, the script runs on a Linux x64
+   machine instead: it leaves the macOS zip out and builds the Windows zip and the Linux tarball
+   there. No package carries translated game code. The script
    checks each package against the lists in `tools/release/` (file list, the XBE SHA-1 in the
    executable, the libraries it loads, no game files), and checks that the macOS and Linux
    executables hold no `sub_` symbol and are below 16 MB. It also checks that no ELF file of the
