@@ -66,8 +66,12 @@ SHOT_PLAN: list[tuple[str, tuple[str, str] | None]] = [
     ("fps_graph.mp4", None),
 ]
 PLACEHOLDER_STILLS = [
-    "gameplay_city.png", "n31_city1.png", "sw33_startmenu.png",
-    "handplay_ready.png", "gameplay_rooftop.png", "gameplay_city2.png",
+    "gameplay_city.png",
+    "n31_city1.png",
+    "sw33_startmenu.png",
+    "handplay_ready.png",
+    "gameplay_rooftop.png",
+    "gameplay_city2.png",
 ]
 
 
@@ -81,10 +85,13 @@ def esc(path: Path) -> str:
     return str(path).replace("\\", "/").replace(":", "\\:")
 
 
-def drawtext(font: Path, size: int, color: str, text_file: Path,
-             x: str, y: str, extra: str = "") -> str:
-    return (f"drawtext=fontfile='{esc(font)}':textfile='{esc(text_file)}'"
-            f":fontsize={size}:fontcolor={color}:x={x}:y={y}{extra}")
+def drawtext(
+    font: Path, size: int, color: str, text_file: Path, x: str, y: str, extra: str = ""
+) -> str:
+    return (
+        f"drawtext=fontfile='{esc(font)}':textfile='{esc(text_file)}'"
+        f":fontsize={size}:fontcolor={color}:x={x}:y={y}{extra}"
+    )
 
 
 def make_placeholders() -> Path:
@@ -96,14 +103,43 @@ def make_placeholders() -> Path:
         still = ROOT / "out" / name
         clip = dest / (still.stem + ".mp4")
         if not clip.exists():
-            vf = ("scale=1920:1080:force_original_aspect_ratio=increase,"
-                  "crop=1920:1080,zoompan=z='1+0.10*on/360':x='iw/2-(iw/zoom/2)'"
-                  ":y='ih/2-(ih/zoom/2)':d=360:s=1920x1080:fps=60,format=yuv420p")
-            run([str(FFMPEG), "-y", "-loop", "1", "-i", str(still), "-vf", vf,
-                 "-t", "6", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
-                 "-r", "60", str(clip)])
-        manifest.append({"file": clip.name, "what": f"placeholder from {name}",
-                         "best_in": 0.4, "best_out": 5.8, "note": "zoompan proof clip"})
+            vf = (
+                "scale=1920:1080:force_original_aspect_ratio=increase,"
+                "crop=1920:1080,zoompan=z='1+0.10*on/360':x='iw/2-(iw/zoom/2)'"
+                ":y='ih/2-(ih/zoom/2)':d=360:s=1920x1080:fps=60,format=yuv420p"
+            )
+            run(
+                [
+                    str(FFMPEG),
+                    "-y",
+                    "-loop",
+                    "1",
+                    "-i",
+                    str(still),
+                    "-vf",
+                    vf,
+                    "-t",
+                    "6",
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-crf",
+                    "18",
+                    "-r",
+                    "60",
+                    str(clip),
+                ]
+            )
+        manifest.append(
+            {
+                "file": clip.name,
+                "what": f"placeholder from {name}",
+                "best_in": 0.4,
+                "best_out": 5.8,
+                "note": "zoompan proof clip",
+            }
+        )
     mpath = dest / "manifest.json"
     mpath.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     return mpath
@@ -144,9 +180,27 @@ def plan_shots(entries: list[dict]) -> list[dict]:
 def detect_crop(clip: Path, start: float, dur: float) -> str | None:
     """cropdetect over the used window; returns ffmpeg crop w:h:x:y or None."""
     import re
-    r = subprocess.run([str(FFMPEG), "-v", "info", "-ss", f"{start:.3f}", "-t", f"{dur:.3f}",
-                        "-i", str(clip), "-vf", "cropdetect=limit=24:round=2", "-f", "null", "-"],
-                       capture_output=True, text=True)
+
+    r = subprocess.run(
+        [
+            str(FFMPEG),
+            "-v",
+            "info",
+            "-ss",
+            f"{start:.3f}",
+            "-t",
+            f"{dur:.3f}",
+            "-i",
+            str(clip),
+            "-vf",
+            "cropdetect=limit=24:round=2",
+            "-f",
+            "null",
+            "-",
+        ],
+        capture_output=True,
+        text=True,
+    )
     crops = re.findall(r"crop=(\d+:\d+:\d+:\d+)", r.stderr)
     return crops[-1] if crops else None
 
@@ -164,37 +218,45 @@ def render(manifest_path: Path, out_path: Path) -> None:
     work = SCRATCH / "build"
     work.mkdir(parents=True, exist_ok=True)
     txt = {}
+
     def tf(key: str, text: str) -> Path:
         p = work / f"{key}.txt"
         p.write_text(text, encoding="utf-8")
         txt[key] = p
         return p
+
     filters: list[str] = []
     for i, s in enumerate(shots):
         crop = detect_crop(raw_dir / s["file"], float(s["best_in"]), s["dur"])
         s["crop"] = crop
         head = f"crop={crop}," if crop else ""
-        f = (f"[{i}:v]{head}scale=1920:1080:flags=lanczos,"
-             f"setsar=1,fps=60,eq=contrast=1.05:saturation=1.07,"
-             f"format=yuv420p")
+        f = (
+            f"[{i}:v]{head}scale=1920:1080:flags=lanczos,"
+            f"setsar=1,fps=60,eq=contrast=1.05:saturation=1.07,"
+            f"format=yuv420p"
+        )
         lt = s.get("lt")
         if lt:
             kicker, main = lt
             filters.append(
                 f"color=c=black@0.0:s=1920x1080:r=60:d={s['dur']:.3f},format=rgba,"
                 + drawtext(FONT_BOLD, 23, GOLD, tf(f"lt{i}k", kicker), "120", "812")
-                + "," + drawtext(FONT_SEMI, 40, "white", tf(f"lt{i}m", main), "120", "848")
-                + f",fade=t=in:st=0.30:d=0.45:alpha=1,fade=t=out:st={s['dur']-0.55:.3f}:d=0.45:alpha=1[lt{i}]")
+                + ","
+                + drawtext(FONT_SEMI, 40, "white", tf(f"lt{i}m", main), "120", "848")
+                + f",fade=t=in:st=0.30:d=0.45:alpha=1,fade=t=out:st={s['dur'] - 0.55:.3f}:d=0.45:alpha=1[lt{i}]"
+            )
             f += f"[vb{i}];[vb{i}][lt{i}]overlay=0:0,drawbox=x=96:y=818:w=6:h=76:color={GOLD}@0.95:t=fill[v{i}]"
         else:
             f += f"[v{i}]"
         filters.append(f)
+
     def card(key: str, lines, dur: float, ys) -> str:
         parts = [f"color=c=0x0B0E13:s=1920x1080:r=60:d={dur},format=yuv420p"]
         for j, ((text, font, size, color), y) in enumerate(zip(lines, ys)):
             parts.append(drawtext(font, size, color, tf(f"{key}{j}", text), "(w-text_w)/2", str(y)))
-        parts.append(f"fade=t=in:st=0:d=0.6,fade=t=out:st={dur-0.7:.3f}:d=0.7")
+        parts.append(f"fade=t=in:st=0:d=0.6,fade=t=out:st={dur - 0.7:.3f}:d=0.7")
         return ",".join(parts) + f"[{key}v]"
+
     filters.append(card("title", TITLE_LINES, TITLE_DUR, [400, 540, 640]))
     filters.append(card("end", END_LINES, END_DUR, [470, 560, 640]))
     labels = ["[titlev]"] + [f"[v{i}]" for i in range(len(shots))] + ["[endv]"]
@@ -203,35 +265,79 @@ def render(manifest_path: Path, out_path: Path) -> None:
     for k in range(1, len(labels)):
         off = elapsed - XFADE
         out_label = "[xf]" if k == len(labels) - 1 else f"[x{k}]"
-        filters.append(f"{prev}{labels[k]}xfade=transition=fade:duration={XFADE}:offset={off:.3f}{out_label}")
+        filters.append(
+            f"{prev}{labels[k]}xfade=transition=fade:duration={XFADE}:offset={off:.3f}{out_label}"
+        )
         elapsed += durs[k] - XFADE
         prev = out_label
     aidx = len(shots)
-    filters.append(f"[{aidx}:a]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,"
-                   f"afade=t=in:st=0:d=0.8,afade=t=out:st={total-2.6:.3f}:d=2.6[aout]")
+    filters.append(
+        f"[{aidx}:a]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000,"
+        f"afade=t=in:st=0:d=0.8,afade=t=out:st={total - 2.6:.3f}:d=2.6[aout]"
+    )
     script = work / "filtergraph.txt"
     script.write_text(";\n".join(filters) + "\n", encoding="utf-8")
     cmd = [str(FFMPEG), "-y"]
     for s in shots:
-        cmd += ["-ss", f"{float(s['best_in']):.3f}", "-t", f"{s['dur']:.3f}", "-i", str(raw_dir / s["file"])]
-    cmd += ["-ss", f"{INTRO_AUDIO_START:.3f}", "-t", f"{total:.3f}", "-i", str(INTRO_XMV),
-            "-filter_complex", script.read_text(encoding="utf-8"), "-map", "[xf]", "-map", "[aout]",
-            "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-profile:v", "high",
-            "-pix_fmt", "yuv420p", "-r", "60", "-c:a", "aac", "-b:a", "192k",
-            "-movflags", "+faststart", str(out_path)]
+        cmd += [
+            "-ss",
+            f"{float(s['best_in']):.3f}",
+            "-t",
+            f"{s['dur']:.3f}",
+            "-i",
+            str(raw_dir / s["file"]),
+        ]
+    cmd += [
+        "-ss",
+        f"{INTRO_AUDIO_START:.3f}",
+        "-t",
+        f"{total:.3f}",
+        "-i",
+        str(INTRO_XMV),
+        "-filter_complex",
+        script.read_text(encoding="utf-8"),
+        "-map",
+        "[xf]",
+        "-map",
+        "[aout]",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "medium",
+        "-crf",
+        "17",
+        "-profile:v",
+        "high",
+        "-pix_fmt",
+        "yuv420p",
+        "-r",
+        "60",
+        "-c:a",
+        "aac",
+        "-b:a",
+        "192k",
+        "-movflags",
+        "+faststart",
+        str(out_path),
+    ]
     out_path.parent.mkdir(parents=True, exist_ok=True)
     run(cmd)
     print(f"shots={len(shots)} total={total:.2f}s -> {out_path}")
     for i, s in enumerate(shots):
-        print(f"  shot{i+1} {s['file']} in={s['best_in']} dur={s['dur']:.2f} crop={s.get('crop')} lt={s.get('lt')}")
+        print(
+            f"  shot{i + 1} {s['file']} in={s['best_in']} dur={s['dur']:.2f} crop={s.get('crop')} lt={s.get('lt')}"
+        )
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
     ap.add_argument("--out", type=Path, default=DEFAULT_OUT)
-    ap.add_argument("--placeholders", action="store_true",
-                    help="build zoompan proof clips from out/ stills and render from them")
+    ap.add_argument(
+        "--placeholders",
+        action="store_true",
+        help="build zoompan proof clips from out/ stills and render from them",
+    )
     a = ap.parse_args()
     manifest = make_placeholders() if a.placeholders else a.manifest
     render(manifest, a.out)

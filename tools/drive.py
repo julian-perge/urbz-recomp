@@ -24,9 +24,16 @@ REF.mkdir(parents=True, exist_ok=True)
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 
 VK = {
-    "ENTER": 0x0D, "ESC": 0x1B, "SPACE": 0x20, "TAB": 0x09,
-    "LEFT": 0x25, "UP": 0x26, "RIGHT": 0x27, "DOWN": 0x28,
-    "F1": 0x70, "F2": 0x71,
+    "ENTER": 0x0D,
+    "ESC": 0x1B,
+    "SPACE": 0x20,
+    "TAB": 0x09,
+    "LEFT": 0x25,
+    "UP": 0x26,
+    "RIGHT": 0x27,
+    "DOWN": 0x28,
+    "F1": 0x70,
+    "F2": 0x71,
     **{c: ord(c) for c in "WASDQERFZXCV"},
 }
 
@@ -35,13 +42,13 @@ WM_KEYDOWN, WM_KEYUP, WM_CHAR = 0x100, 0x101, 0x102
 
 def launch():
     """Start the game detached so it outlives this call."""
-    return subprocess.Popen([str(RUN / "Urbz.exe")], cwd=str(RUN),
-                            creationflags=0x8 | 0x200)
+    return subprocess.Popen([str(RUN / "Urbz.exe")], cwd=str(RUN), creationflags=0x8 | 0x200)
 
 
 def running():
-    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Urbz.exe"],
-                         capture_output=True, text=True).stdout
+    out = subprocess.run(
+        ["tasklist", "/FI", "IMAGENAME eq Urbz.exe"], capture_output=True, text=True
+    ).stdout
     return "Urbz.exe" in out
 
 
@@ -51,8 +58,11 @@ def kill():
 
 
 def _game_pids():
-    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Urbz.exe", "/FO", "CSV", "/NH"],
-                         capture_output=True, text=True).stdout
+    out = subprocess.run(
+        ["tasklist", "/FI", "IMAGENAME eq Urbz.exe", "/FO", "CSV", "/NH"],
+        capture_output=True,
+        text=True,
+    ).stdout
     pids = set()
     for ln in out.splitlines():
         parts = [p.strip('"') for p in ln.split('","')]
