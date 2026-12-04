@@ -681,11 +681,6 @@ def interrupt(args):
 
 
 def picture_box(setting, width, height):
-    """(x, y, width, height) of the picture in a window for an aspect_ratio setting.
-
-    The SDK presents a 16:9 picture, or a 4:3 one for the setting 4:3 and for auto in a window narrower than 3:2.
-    The picture is as large as the window allows and is in its middle. This game has no wider view.
-    """
     wide = width * 2 >= height * 3 if setting == "auto" else setting != "4:3"
     aspect = 16 / 9 if wide else 4 / 3
     w = min(width, height * aspect)
@@ -694,14 +689,11 @@ def picture_box(setting, width, height):
 
 
 def lit_box(bmp):
-    """(x, y, width, height) of the part of a picture that is not black, or None for a black one."""
     box = Image.open(bmp).convert("L").point(lambda v: 255 if v > 24 else 0).getbbox()
     return (box[0], box[1], box[2] - box[0], box[3] - box[1]) if box else None
 
 
 class Panel:
-    """The F1 settings panel, worked through the file that URBZ_PANEL names."""
-
     def __init__(self, game, path):
         self.game = game
         self.path = path
@@ -709,7 +701,6 @@ class Panel:
         path.write_text("")
 
     def send(self, *commands):
-        """True when the game has logged each command."""
         with open(self.path, "a") as f:
             for c in commands:
                 f.write(c + "\n")
@@ -723,11 +714,9 @@ class Panel:
 
 
 def fresh_present(game, timeout=15):
-    """The window picture of a capture that started after this call, or None."""
     seen = set(game.captures())
     end = time.monotonic() + timeout
     while time.monotonic() < end and game.proc.poll() is None:
-        # The first new capture can hold a frame from before the call, and the newest one can still be in writing.
         new = [d for d in game.captures() if d not in seen]
         if len(new) >= 3 and (new[1] / "present.bmp").exists():
             return new[1] / "present.bmp"
@@ -736,7 +725,6 @@ def fresh_present(game, timeout=15):
 
 
 def measure(game, setting, width, height, png):
-    """True when the picture in the window is where picture_box says. The window picture is saved as png."""
     want = picture_box(setting, width, height)
     got = None
     for _ in range(4):
@@ -749,7 +737,6 @@ def measure(game, setting, width, height, png):
             say(f"FAIL: the window picture is {img.size[0]}x{img.size[1]}, the window was set to {width}x{height}")
             return False
         got = lit_box(bmp)
-        # A picture can have a dark line at an edge, so each side may be 2 pixels inside.
         if got and all(0 <= g - w <= 2 for g, w in zip(got[:2], want[:2])) and \
                 all(0 <= w - g <= 4 for g, w in zip(got[2:], want[2:])):
             say(f"PASS: {width}x{height} window, aspect_ratio {setting}: picture {got[2]}x{got[3]} at x={got[0]} y={got[1]}"
@@ -760,7 +747,6 @@ def measure(game, setting, width, height, png):
 
 
 OLD_KEYS = 'aspect_ratio = "21:9"\nultrawide = false\nhdr = "on"\nhdr_paper_white = 250\nhdr_peak = 600\n'
-# The commands for the panel, in order. Each one is applied, and then the picture in the window is measured.
 DISPLAY_CHANGES = [
     "aspect_ratio=4:3", "aspect_ratio=16:10", "aspect_ratio=16:9", "aspect_ratio=32:9", "ultrawide=1",
     "aspect_ratio=auto",
@@ -781,7 +767,6 @@ def display(args):
     game = Game(args.bin, args.stage, env, settings=WINDOW_SETTINGS.format(width=width, height=height) + OLD_KEYS)
     panel = Panel(game, panel_file)
     try:
-        # The title has a black background. The Create-an-Urb room is lit to the edges of the picture.
         if not walk_to_scene(game, pad, evidence / "scene.png"):
             return 1
         for line in OLD_KEYS.splitlines():
