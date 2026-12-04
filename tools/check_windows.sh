@@ -26,10 +26,10 @@
 #        Options: --still (the walk goes on through the talk with the guitar player and opens
 #        the pause menu, which stops the people on the rooftop, so both codes draw the same
 #        frames, and the check fails when the frame after the measurement is not the frame
-#        before it), --seconds N (the length of a turn, default 15), --windows N (turns for each
-#        code, default 2), --switch no_state_dirty or --switch no_draw_reuse (only that speed-up
-#        changes. The default is both in vulkan and no_state_dirty in d3d12, which reused the
-#        state of the draw before already).
+#        before it), --uncapped (no frame cap and no vsync), --seconds N (the length of a turn,
+#        default 15), --windows N (turns for each code, default 2), --switch no_state_dirty or
+#        --switch no_draw_reuse (only that speed-up changes. The default is both in vulkan and
+#        no_state_dirty in d3d12, which reused the state of the draw before already).
 # all    build, then city in vulkan and in d3d12.
 #
 # Each run mutes the sound (XBE_MUTE). Evidence goes to $URBZ_EVIDENCE_DIR, or out/evidence
