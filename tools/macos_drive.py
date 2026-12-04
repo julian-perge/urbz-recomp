@@ -25,6 +25,14 @@ tools  Hides the compiler of the Mac from the game, as on a Mac without Apple's 
 update  Changes files of the compiler folder after a first start, as a newer release does when it
        is unpacked over the game, and gives them an old date. Checks that the game builds again
        what changed: one file for a new build of the executable, every file for a changed header.
+display  Walks to the Create-an-Urb room and changes the aspect ratio, ultrawide and resolution rows
+       of the F1 panel there (URBZ_PANEL). Checks the place and size of the picture in the window
+       after each change (XBE_CAPTURE_PRESENT), that the panel has no HDR row, that an hdr setting
+       is logged as without effect, and that Save writes the rows to settings.toml and keeps the
+       HDR keys.
+
+URBZ_SETTINGS holds lines that every mode but display adds to the settings.toml of its runs, for
+example URBZ_SETTINGS='aspect_ratio = "21:9"'.
 
 The driver reads the game's own frame captures (XBE_CAPTURE_DIR, XBE_CAPTURE_EVERY). The number of
 draw calls in a captured frame tells the screens apart.
@@ -63,6 +71,9 @@ BAR_FULL = (145, 158, 130)
 BAR_EMPTY = (28, 33, 26)
 
 
+WINDOW_SETTINGS = 'display_mode = "windowed"\nwidth = {width}\nheight = {height}\nfps_cap = 60\nvsync = true\n'
+
+
 def say(text):
     print(text, flush=True)
 
@@ -77,7 +88,8 @@ class Game:
     quarantined gives the staged files the mark that macOS puts on a download.
     """
 
-    def __init__(self, binary, stage, env, code="library", keep=False, log="run.log", xbe=None, quarantined=False):
+    def __init__(self, binary, stage, env, code="library", keep=False, log="run.log", xbe=None, quarantined=False,
+                 settings=None):
         self.stage = Path(stage).resolve()
         allowed = (Path(__file__).resolve().parent.parent / "out" / "check").resolve()
         if self.stage == allowed or not self.stage.is_relative_to(allowed):
@@ -88,7 +100,7 @@ class Game:
         self.stamp = self.exe.with_name(binary.name + "_built.txt")
         self.work = self.stage / "compiler" / "work" / binary.name
         if not keep:
-            self.fill(binary, code, xbe)
+            self.fill(binary, code, xbe, settings)
         if quarantined:
             subprocess.run(["xattr", "-rw", "com.apple.quarantine", "0083;00000000;Safari;",
                             str(self.exe), str(self.stage / "compiler")], check=True)
@@ -100,7 +112,7 @@ class Game:
         self.proc = subprocess.Popen([str(self.exe)], cwd=self.stage, env=full,
                                      stdout=self.out, stderr=subprocess.STDOUT)
 
-    def fill(self, binary, code, xbe):
+    def fill(self, binary, code, xbe, settings):
         """A fresh stage folder: the game looks for its hard disk, logs and settings beside the executable."""
         if self.stage.exists():
             shutil.rmtree(self.stage)
@@ -123,8 +135,9 @@ class Game:
         else:
             (self.stage / "assets").mkdir()
             (self.stage / "assets" / "default.xbe").write_bytes(xbe)
-        (self.stage / "settings.toml").write_text(
-            'display_mode = "windowed"\nwidth = 1280\nheight = 960\nfps_cap = 60\nvsync = true\n')
+        if settings is None:
+            settings = WINDOW_SETTINGS.format(width=1280, height=960) + os.environ.get("URBZ_SETTINGS", "") + "\n"
+        (self.stage / "settings.toml").write_text(settings)
 
     def wait_log(self, pattern, timeout):
         """The first match of the pattern in the log, or None when the game ended or the time ran out."""
@@ -667,9 +680,185 @@ def interrupt(args):
         shutil.rmtree(game.stage, ignore_errors=True)
 
 
+def picture_box(setting, width, height):
+    """(x, y, width, height) of the picture in a window for an aspect_ratio setting.
+
+    The SDK presents a 16:9 picture, or a 4:3 one for the setting 4:3 and for auto in a window narrower than 3:2.
+    The picture is as large as the window allows and is in its middle. This game has no wider view.
+    """
+    wide = width * 2 >= height * 3 if setting == "auto" else setting != "4:3"
+    aspect = 16 / 9 if wide else 4 / 3
+    w = min(width, height * aspect)
+    h = w / aspect
+    return round((width - w) / 2), round((height - h) / 2), round(w), round(h)
+
+
+def lit_box(bmp):
+    """(x, y, width, height) of the part of a picture that is not black, or None for a black one."""
+    box = Image.open(bmp).convert("L").point(lambda v: 255 if v > 24 else 0).getbbox()
+    return (box[0], box[1], box[2] - box[0], box[3] - box[1]) if box else None
+
+
+class Panel:
+    """The F1 settings panel, worked through the file that URBZ_PANEL names."""
+
+    def __init__(self, game, path):
+        self.game = game
+        self.path = path
+        self.sent = 0
+        path.write_text("")
+
+    def send(self, *commands):
+        """True when the game has logged each command."""
+        with open(self.path, "a") as f:
+            for c in commands:
+                f.write(c + "\n")
+        self.sent += len(commands)
+        end = time.monotonic() + 10
+        while time.monotonic() < end:
+            if len(re.findall(r"overlay: panel command ", self.game.text())) >= self.sent:
+                return True
+            time.sleep(0.1)
+        return False
+
+
+def fresh_present(game, timeout=15):
+    """The window picture of a capture that started after this call, or None."""
+    seen = set(game.captures())
+    end = time.monotonic() + timeout
+    while time.monotonic() < end and game.proc.poll() is None:
+        # The first new capture can hold a frame from before the call, and the newest one can still be in writing.
+        new = [d for d in game.captures() if d not in seen]
+        if len(new) >= 3 and (new[1] / "present.bmp").exists():
+            return new[1] / "present.bmp"
+        time.sleep(0.2)
+    return None
+
+
+def measure(game, setting, width, height, png):
+    """True when the picture in the window is where picture_box says. The window picture is saved as png."""
+    want = picture_box(setting, width, height)
+    got = None
+    for _ in range(4):
+        bmp = fresh_present(game)
+        if bmp is None:
+            break
+        img = Image.open(bmp)
+        img.convert("RGB").save(png)
+        if img.size != (width, height):
+            say(f"FAIL: the window picture is {img.size[0]}x{img.size[1]}, the window was set to {width}x{height}")
+            return False
+        got = lit_box(bmp)
+        # A picture can have a dark line at an edge, so each side may be 2 pixels inside.
+        if got and all(0 <= g - w <= 2 for g, w in zip(got[:2], want[:2])) and \
+                all(0 <= w - g <= 4 for g, w in zip(got[2:], want[2:])):
+            say(f"PASS: {width}x{height} window, aspect_ratio {setting}: picture {got[2]}x{got[3]} at x={got[0]} y={got[1]}"
+                f" (expected {want[2]}x{want[3]} at x={want[0]} y={want[1]})")
+            return True
+    say(f"FAIL: {width}x{height} window, aspect_ratio {setting}: picture {got}, expected {want} (x, y, width, height)")
+    return False
+
+
+OLD_KEYS = 'aspect_ratio = "21:9"\nultrawide = false\nhdr = "on"\nhdr_paper_white = 250\nhdr_peak = 600\n'
+# The commands for the panel, in order. Each one is applied, and then the picture in the window is measured.
+DISPLAY_CHANGES = [
+    "aspect_ratio=4:3", "aspect_ratio=16:10", "aspect_ratio=16:9", "aspect_ratio=32:9", "ultrawide=1",
+    "aspect_ratio=auto",
+    "resolution=1680x720", "ultrawide=0", "aspect_ratio=4:3", "aspect_ratio=21:9",
+    "resolution=1280x960", "aspect_ratio=auto", "aspect_ratio=16:9", "aspect_ratio=4:3",
+]
+
+
+def display(args):
+    stage = Path(args.stage).resolve()
+    evidence = Path(args.evidence) / "display"
+    evidence.mkdir(parents=True, exist_ok=True)
+    step = stage.parent / "step.txt"
+    pad = StepPad(step)
+    panel_file = stage.parent / "panel.txt"
+    env = {"URBZ_STEP": str(step), "URBZ_PANEL": str(panel_file), "XBE_CAPTURE_PRESENT": "1"}
+    width, height, setting, ultrawide = 1280, 720, "21:9", "false"
+    game = Game(args.bin, args.stage, env, settings=WINDOW_SETTINGS.format(width=width, height=height) + OLD_KEYS)
+    panel = Panel(game, panel_file)
+    try:
+        # The title has a black background. The Create-an-Urb room is lit to the edges of the picture.
+        if not walk_to_scene(game, pad, evidence / "scene.png"):
+            return 1
+        for line in OLD_KEYS.splitlines():
+            logged = line.replace('"', "'")
+            if logged not in game.text():
+                say(f"FAIL: the log does not show the loaded setting {logged}")
+                return 1
+        say(f"PASS: the game loaded {', '.join(OLD_KEYS.splitlines())}")
+        if not (m := re.search(r"vulkan: hdr = on has no effect.*", game.text())):
+            say("FAIL: the log does not say that hdr = on has no effect")
+            return 1
+        say(f"PASS: log line: {m.group(0)}")
+        if not measure(game, setting, width, height, evidence / "01-start.png"):
+            return 1
+
+        if not panel.send("open"):
+            say("FAIL: the game did not open the settings panel")
+            return 1
+        rows = None
+        end = time.monotonic() + 5
+        while rows is None and time.monotonic() < end:
+            rows = re.search(r"overlay: the settings panel draws the rows (.*)", game.text())
+            time.sleep(0.2)
+        labels = rows.group(1).split(", ") if rows else []
+        if "Aspect ratio" not in labels or "Ultrawide" not in labels:
+            say(f"FAIL: the settings panel has no Aspect ratio or no Ultrawide row: {labels}")
+            return 1
+        if hdr := [label for label in labels if "HDR" in label or label in ("Paper white", "Peak brightness")]:
+            say(f"FAIL: the settings panel draws HDR rows on macOS: {hdr}")
+            return 1
+        say(f"PASS: the settings panel draws Aspect ratio and Ultrawide and no HDR row: {', '.join(labels)}")
+        if (shot := fresh_present(game)) is None:
+            say("FAIL: no capture of the window with the settings panel")
+            return 1
+        Image.open(shot).convert("RGB").save(evidence / "02-panel.png")
+        say(f"PASS: wrote {evidence / '02-panel.png'}")
+
+        for number, command in enumerate(DISPLAY_CHANGES, 3):
+            key, value = command.split("=")
+            if key == "aspect_ratio":
+                setting = value
+            elif key == "ultrawide":
+                ultrawide = "true" if value == "1" else "false"
+            else:
+                width, height = (int(n) for n in value.split("x"))
+            if not panel.send("open", command, "apply", "close"):
+                say(f"FAIL: the game did not take the panel command {command}")
+                return 1
+            say(f"  panel: {command}, Apply")
+            label = command.replace("=", "-").replace(":", "x")
+            if not measure(game, setting, width, height, evidence / f"{number:02d}-{label}.png"):
+                return 1
+
+        if not panel.send("open", "save", "close"):
+            say("FAIL: the game did not save the settings")
+            return 1
+        time.sleep(0.5)
+        saved = (stage / "settings.toml").read_text().splitlines()
+        want = [f"aspect_ratio = '{setting}'", f"ultrawide = {ultrawide}", f"width = {width}", f"height = {height}",
+                "hdr = 'on'", "hdr_paper_white = 250", "hdr_peak = 600"]
+        if missing := [line for line in want if line not in saved]:
+            say(f"FAIL: settings.toml after Save has no line {missing}")
+            return 1
+        say(f"PASS: Save wrote {', '.join(want)}")
+        if not game.alive():
+            say("FAIL: the game stopped or its log reports a crash")
+            return 1
+        return 0
+    finally:
+        game.close()
+        shutil.copy2(game.log, evidence / "display.log")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["scene", "pad", "firststart", "interrupt", "quarantine", "tools", "update"])
+    ap.add_argument("mode",
+                    choices=["scene", "pad", "firststart", "interrupt", "quarantine", "tools", "update", "display"])
     ap.add_argument("--bin", required=True)
     ap.add_argument("--stage", required=True)
     ap.add_argument("--evidence", required=True)
@@ -677,7 +866,7 @@ def main():
     Path(args.evidence).mkdir(parents=True, exist_ok=True)
     Path(args.stage).parent.mkdir(parents=True, exist_ok=True)
     modes = {"scene": scene, "pad": pad, "firststart": firststart, "interrupt": interrupt, "quarantine": quarantine,
-             "tools": tools, "update": update}
+             "tools": tools, "update": update, "display": display}
     sys.exit(modes[args.mode](args))
 
 

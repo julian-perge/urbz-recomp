@@ -45,8 +45,8 @@ libstdc++ of GCC 12 or newer), a Vulkan 1.3 driver and the Vulkan loader (`vulka
 `libvulkan1`); SPIRV-Tools travels in `lib/` beside the binary, and glslang, SDL3 and Dear ImGui are
 linked in.
 Wayland and X11 both work - the window goes through SDL3. F1 and F2 are the same panels as on
-Windows, with one honest difference: **HDR is Windows-only**, and the F1 panel says so rather than
-offering a switch that does nothing. Everything else - display mode, resolution, aspect ratio,
+Windows, with one honest difference: **HDR is Windows-only**, and the F1 panel has no HDR rows
+here. Everything else - display mode, resolution, aspect ratio,
 ultrawide, vsync, frame cap, render scale, anisotropic filtering, the modern HUD, the cheats - is
 the same, and `settings.toml`, `logs/`, `hdd/` and `shadercache/` land beside the binary as usual.
 
@@ -115,7 +115,10 @@ The build is native arm64. It uses no Wine, no Rosetta and no virtual machine.
 exits 0 and the binary was made from your XBE, holds no `sub_` symbol of the translated code,
 loads no library from Homebrew and is built for macOS 12. `scene`: the game boots, is walked
 with scripted pad pulses from the boot movies into the Create-an-Urb room, and the frame there
-is a lit 3D scene. `pad`: START from a virtual SDL gamepad opens the main menu. `firststart`:
+is a lit 3D scene. `pad`: START from a virtual SDL gamepad opens the main menu. `display`: in
+the Create-an-Urb room the aspect ratio, ultrawide and resolution rows of the F1 panel are
+changed, and after each change the picture in the window has the place and size that the settings
+give it. The panel has no HDR row, and Save writes the rows to `settings.toml`. `firststart`:
 the executable with the `compiler` folder and no library builds the library behind its progress
 window, starts on A from the gamepad, reaches the Create-an-Urb room, and builds nothing on the
 second start. `interrupt`: a quit and a kill in the middle of that build each keep the compiled
@@ -132,10 +135,11 @@ of every 60th frame arrived every 1.05 to 1.1 s, and writing a capture takes par
 This branch sits on the SDK branch `port/tgp482-main`, which is TGP482's current `main` plus the
 macOS and Linux platform code. Compared with the `master` branch of this repository:
 
-- The F1 panel has no aspect ratio, ultrawide and HDR rows yet (#20). `settings.toml` has the
-  `aspect_ratio`, `ultrawide`, `hdr`, `hdr_paper_white` and `hdr_peak` keys again
+- The F1 panel has the aspect ratio and ultrawide rows again, and the HDR rows on Windows only.
+  `settings.toml` has the `aspect_ratio`, `ultrawide`, `hdr`, `hdr_paper_white` and `hdr_peak` keys
   (julian-perge/XboxXBERecomp#26): the picture is 16:9, or 4:3 for `aspect_ratio = "4:3"`, with black
   bars where the window has another shape, and `hdr` works in the Direct3D 12 renderer on Windows.
+  The game has no wider view, so the ultrawide row changes nothing yet.
 - Point sprites are not drawn on macOS, because MoltenVK has no geometry shaders.
 - Texture packs and texture dumps are off outside Windows.
 - Not tested on macOS: play past the Create-an-Urb room, saving, co-op over the network, and a
