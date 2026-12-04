@@ -40,8 +40,10 @@ Same deal: you supply the game.
 3. Run `./Urbz`. The first start translates and compiles the game's code from your disc with the
    `clang` in the `compiler` folder, behind a progress window. That happens once.
 
-You need an x86-64 machine with a Vulkan 1.3 driver and the Vulkan loader (`vulkan-icd-loader`,
-`libvulkan1`); glslang travels in `lib/` beside the binary, SDL3 and Dear ImGui are linked in.
+You need an x86-64 machine with Ubuntu 22.04, Debian 12 or a newer distribution (glibc 2.35 and the
+libstdc++ of GCC 12 or newer), a Vulkan 1.3 driver and the Vulkan loader (`vulkan-icd-loader`,
+`libvulkan1`); SPIRV-Tools travels in `lib/` beside the binary, and glslang, SDL3 and Dear ImGui are
+linked in.
 Wayland and X11 both work - the window goes through SDL3. F1 and F2 are the same panels as on
 Windows, with one honest difference: **HDR is Windows-only**, and the F1 panel says so rather than
 offering a switch that does nothing. Everything else - display mode, resolution, aspect ratio,
@@ -274,7 +276,9 @@ Linux, and `release.sh` also packs a cross-built Windows release when one is the
    (`tools/release/Containerfile.linux`). No package carries translated game code. The script
    checks each package against the lists in `tools/release/` (file list, the XBE SHA-1 in the
    executable, the libraries it loads, no game files), and checks that the macOS and Linux
-   executables hold no `sub_` symbol and are below 16 MB. Then it tags, pushes the tag and
+   executables hold no `sub_` symbol and are below 16 MB. It also checks that no ELF file of the
+   Linux tarball asks for a newer glibc or libstdc++ than Ubuntu 22.04 has. Then it tags, pushes
+   the tag and
    publishes a GitHub release with the three packages and `SHA256SUMS.txt`. `--dry-run` prints the
    git and gh commands of that last step instead of running them, `package` in place of `publish`
    stops after the checks, and `--record` writes the lists from new packages for review.
