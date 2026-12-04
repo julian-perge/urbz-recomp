@@ -1,5 +1,10 @@
+README.md
+THIRD_PARTY.txt
+Urbz.exe
 assets/
 compiler/
+compiler/LLVM-LICENSE.txt
+compiler/Urbz.lib
 compiler/clang.exe
 compiler/config/
 compiler/config/game.toml
@@ -14,11 +19,9 @@ compiler/include/freestanding/cstring
 compiler/include/freestanding/limits
 compiler/include/freestanding/type_traits
 compiler/lld-link.exe
-compiler/LLVM-LICENSE.txt
 compiler/msvcp140.dll
-compiler/Urbz.lib
-compiler/vcruntime140_1.dll
 compiler/vcruntime140.dll
+compiler/vcruntime140_1.dll
 compiler/xbe_recomp.exe
 compiler/xdk/
 compiler/xdk/4831/
@@ -32,8 +35,5 @@ compiler/xdk/5849/layout.toml
 dxcompiler.dll
 dxil.dll
 msvcp140.dll
-README.md
-THIRD_PARTY.txt
-Urbz.exe
-vcruntime140_1.dll
 vcruntime140.dll
+vcruntime140_1.dll
