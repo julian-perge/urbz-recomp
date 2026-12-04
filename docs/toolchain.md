@@ -123,7 +123,7 @@ $ podman run --rm -v "$PWD":/work xbe-windows-cross \
 
 The SDK (`sdk/cmake/XbeWindowsCross.cmake`) does the parts that a Windows PC does with its own toolchain. It builds `xbe_recomp` for Linux and runs that one on the XBE, and it still builds `xbe_recomp.exe` for the compiler folder. It makes `code.lib` with `llvm-lib`. It downloads `clang.exe` and `lld-link.exe` from LLVM's Windows release (23.1.7) and the three Visual C++ runtime DLLs from a package of the Visual Studio installer, each with a pinned SHA-256. `XWIN_DIR` (environment or cache) points the toolchain at another xwin output. It must be the `/winsysroot` layout above, and it holds only the release CRT, so a Debug build of the cross preset does not link.
 
-`./release.sh windows` writes `Urbz.zip` with the same files as the zip that `release.bat` makes (`tools/release/windows-files.txt`). `tools/release/release.sh <tag> --windows-zip Urbz.zip --no-publish` checks it.
+`./release.sh windows` writes `Urbz.zip` with the same files as the zip that `release.bat` makes (`tools/release/windows-files.txt`). `uv run tools/release/release.py check Urbz.zip` checks it.
 
 ## One Release preset, two meanings - fixed
 
