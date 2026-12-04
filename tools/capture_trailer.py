@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.15"
+# dependencies = ["pillow"]
+# ///
 """Capture trailer footage from the built game, unattended.
 
 Owns the live session end to end: backs up settings.toml, writes a capture
@@ -126,7 +130,7 @@ def place_window():
     if not hwnd:
         raise RuntimeError("game window never appeared")
     user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-    CX, CY = 1920, 1024  # client origin: bottom-right quadrant, bottom edge
+    cx, cy = 1920, 1024  # client origin: bottom-right quadrant, bottom edge
     # above the taskbar (owner's overlay bars sit over the top-left, and the
     # taskbar overlays the screen's bottom strip; the game owns this rect)
     for _ in range(10):
@@ -135,13 +139,13 @@ def place_window():
         x, y, cw, ch = client_rect(hwnd)
         ow = (wr.right - wr.left) - cw + 1920
         oh = (wr.bottom - wr.top) - ch + 1080
-        # outer position so the client area lands exactly at (CX, CY)
+        # outer position so the client area lands exactly at (cx, cy)
         user32.SetWindowPos(
-            hwnd, 0, CX - (x - wr.left), CY - (y - wr.top), ow, oh, 0x0004
+            hwnd, 0, cx - (x - wr.left), cy - (y - wr.top), ow, oh, 0x0004
         )  # SWP_NOZORDER
         time.sleep(0.4)
         x, y, cw, ch = client_rect(hwnd)
-        if (x, y, cw, ch) == (CX, CY, 1920, 1080):
+        if (x, y, cw, ch) == (cx, cy, 1920, 1080):
             break
     RECT.update(x=x, y=y, w=cw, h=ch)
     drive.focus(hwnd)
@@ -180,7 +184,7 @@ def record(slug, seconds, action=None):
     """
     pin_topmost()
     out = RAW / f"{slug}.mp4"
-    log = open(DBG / f"ffmpeg_{slug}.log", "wb")
+    log = (DBG / f"ffmpeg_{slug}.log").open("wb")
     p = subprocess.Popen(
         [
             str(FF),
@@ -256,6 +260,7 @@ def probe(path, at=1.0):
     subprocess.run(
         [str(FF), "-y", "-ss", str(at), "-i", str(path), "-frames:v", "1", str(out)],
         capture_output=True,
+        check=False,
     )
     return out
 
@@ -298,6 +303,7 @@ def gate_take(slug, path):
             ],
             capture_output=True,
             text=True,
+            check=False,
         ).stdout.strip()
         say(
             f"gate {slug}: mean={mean:.1f} std={std:.1f} colours={colours} "
@@ -399,7 +405,7 @@ def keep(slug, what, best_in, best_out, note):
 
 
 def main():
-    global RAW, REQUIRE_HUD
+    global RAW, REQUIRE_HUD  # noqa: PLW0603
     only = None
     if "--only" in sys.argv:
         only = set(sys.argv[sys.argv.index("--only") + 1].split(","))

@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.15"
+# dependencies = []
+# ///
 """Render the Urbz trailer: `python tools/trailer.py [--manifest PATH] [--out PATH]`.
 
 Reads a capture manifest (JSON list of {file, what, best_in, best_out, note})
@@ -16,8 +20,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
-import sys
 from pathlib import Path
 
 # the repo root is the parent of tools/. every binary is invoked by absolute path
@@ -60,8 +64,8 @@ END_LINES = [
 SHOT_PLAN: list[tuple[str, tuple[str, str] | None]] = [
     ("station_establish.mp4", None),
     ("camera_zoom.mp4", ("PERFORMANCE", "60 fps at every camera distance")),
-    ("walk.mp4", ("FRAME RATE", "Any frame rate, real game speed — 183–278 fps uncapped")),
-    ("hud_motives.mp4", ("MODERN HUD", "4K vector HUD over a 640×480 original")),
+    ("walk.mp4", ("FRAME RATE", "Any frame rate, real game speed — 183–278 fps uncapped")),  # noqa: RUF001
+    ("hud_motives.mp4", ("MODERN HUD", "4K vector HUD over a 640×480 original")),  # noqa: RUF001
     ("pie_menu.mp4", ("INPUT", "Keyboard, mouse and controllers")),
     ("fps_graph.mp4", None),
 ]
@@ -178,9 +182,7 @@ def plan_shots(entries: list[dict]) -> list[dict]:
 
 
 def detect_crop(clip: Path, start: float, dur: float) -> str | None:
-    """cropdetect over the used window; returns ffmpeg crop w:h:x:y or None."""
-    import re
-
+    """Cropdetect over the used window; returns ffmpeg crop w:h:x:y or None."""
     r = subprocess.run(
         [
             str(FFMPEG),
@@ -200,6 +202,7 @@ def detect_crop(clip: Path, start: float, dur: float) -> str | None:
         ],
         capture_output=True,
         text=True,
+        check=False,
     )
     crops = re.findall(r"crop=(\d+:\d+:\d+:\d+)", r.stderr)
     return crops[-1] if crops else None
@@ -237,22 +240,26 @@ def render(manifest_path: Path, out_path: Path) -> None:
         )
         lt = s.get("lt")
         if lt:
-            kicker, main = lt
+            kicker, main_text = lt
             filters.append(
                 f"color=c=black@0.0:s=1920x1080:r=60:d={s['dur']:.3f},format=rgba,"
                 + drawtext(FONT_BOLD, 23, GOLD, tf(f"lt{i}k", kicker), "120", "812")
                 + ","
-                + drawtext(FONT_SEMI, 40, "white", tf(f"lt{i}m", main), "120", "848")
-                + f",fade=t=in:st=0.30:d=0.45:alpha=1,fade=t=out:st={s['dur'] - 0.55:.3f}:d=0.45:alpha=1[lt{i}]"
+                + drawtext(FONT_SEMI, 40, "white", tf(f"lt{i}m", main_text), "120", "848")
+                + ",fade=t=in:st=0.30:d=0.45:alpha=1,"
+                + f"fade=t=out:st={s['dur'] - 0.55:.3f}:d=0.45:alpha=1[lt{i}]"
             )
-            f += f"[vb{i}];[vb{i}][lt{i}]overlay=0:0,drawbox=x=96:y=818:w=6:h=76:color={GOLD}@0.95:t=fill[v{i}]"
+            f += (
+                f"[vb{i}];[vb{i}][lt{i}]overlay=0:0,"
+                f"drawbox=x=96:y=818:w=6:h=76:color={GOLD}@0.95:t=fill[v{i}]"
+            )
         else:
             f += f"[v{i}]"
         filters.append(f)
 
     def card(key: str, lines, dur: float, ys) -> str:
         parts = [f"color=c=0x0B0E13:s=1920x1080:r=60:d={dur},format=yuv420p"]
-        for j, ((text, font, size, color), y) in enumerate(zip(lines, ys)):
+        for j, ((text, font, size, color), y) in enumerate(zip(lines, ys, strict=False)):
             parts.append(drawtext(font, size, color, tf(f"{key}{j}", text), "(w-text_w)/2", str(y)))
         parts.append(f"fade=t=in:st=0:d=0.6,fade=t=out:st={dur - 0.7:.3f}:d=0.7")
         return ",".join(parts) + f"[{key}v]"
@@ -325,7 +332,8 @@ def render(manifest_path: Path, out_path: Path) -> None:
     print(f"shots={len(shots)} total={total:.2f}s -> {out_path}")
     for i, s in enumerate(shots):
         print(
-            f"  shot{i + 1} {s['file']} in={s['best_in']} dur={s['dur']:.2f} crop={s.get('crop')} lt={s.get('lt')}"
+            f"  shot{i + 1} {s['file']} in={s['best_in']} dur={s['dur']:.2f} "
+            f"crop={s.get('crop')} lt={s.get('lt')}"
         )
 
 

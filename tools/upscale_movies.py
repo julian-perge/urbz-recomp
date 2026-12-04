@@ -1,4 +1,8 @@
 #!/usr/bin/env python3
+# /// script
+# requires-python = ">=3.15"
+# dependencies = []
+# ///
 """offline 6x upscale of the game's .xmv movies into assets/movies_4k/<stem>.mp4.
 
 the host samples these as a drop-in replacement for the guest's own movie texture,
@@ -95,12 +99,13 @@ def check_tools() -> None:
             "missing upscaler binaries/models:\n  "
             + "\n  ".join(missing)
             + "\nrealesrgan-ncnn-vulkan comes from the Real-ESRGAN v0.2.5.0 windows release;\n"
-            "unpack realesrgan-ncnn-vulkan.exe, vcomp140.dll and models/ into tools/bin/realesrgan/."
+            "unpack realesrgan-ncnn-vulkan.exe, vcomp140.dll and models/ into "
+            "tools/bin/realesrgan/."
         )
 
 
 def run(cmd: list[str], *, capture: bool = True) -> subprocess.CompletedProcess:
-    proc = subprocess.run(cmd, capture_output=capture, text=True)
+    proc = subprocess.run(cmd, capture_output=capture, text=True, check=False)
     if proc.returncode != 0:
         tail = (proc.stderr or proc.stdout or "")[-2000:]
         raise PipelineError(f"command failed ({proc.returncode}): {cmd[0]}\n{tail}")
@@ -269,7 +274,7 @@ def start_encoder(movie: Movie) -> subprocess.Popen:
 
 
 def feeder(enc: subprocess.Popen, work: queue.Queue) -> None:
-    """streams finished chunks into the encoder so the gpu can run the next chunk."""
+    """Streams finished chunks into the encoder so the gpu can run the next chunk."""
     try:
         while True:
             chunk = work.get()
@@ -284,7 +289,7 @@ def feeder(enc: subprocess.Popen, work: queue.Queue) -> None:
             for f in files:
                 enc.stdin.write(f.read_bytes())
             shutil.rmtree(chunk_dir, ignore_errors=True)
-    except BaseException as exc:  # surfaced by the main thread after join
+    except BaseException as exc:  # noqa: BLE001  # surfaced by the main thread after join
         feeder.error = exc  # type: ignore[attr-defined]
         # keep draining so neither the producer's next put nor its sentinel can wedge
         # on the bounded queue while this thread is gone.
@@ -408,7 +413,7 @@ def main() -> int:
         for m in movies:
             print(
                 f"{m.stem:24s} {m.width}x{m.height:<6d} {m.target_width}x{m.target_height:<7d}"
-                f" {m.frames:7d} {str(m.fps):>10s}"
+                f" {m.frames:7d} {m.fps!s:>10s}"
             )
         if args.dry_run:
             return 0

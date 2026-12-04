@@ -6,7 +6,6 @@ press. Reference frames live in out/shots/ref/ and are captured from a real run.
 """
 
 import ctypes
-import os
 import subprocess
 import time
 from ctypes import wintypes
@@ -47,13 +46,13 @@ def launch():
 
 def running():
     out = subprocess.run(
-        ["tasklist", "/FI", "IMAGENAME eq Urbz.exe"], capture_output=True, text=True
+        ["tasklist", "/FI", "IMAGENAME eq Urbz.exe"], capture_output=True, text=True, check=False
     ).stdout
     return "Urbz.exe" in out
 
 
 def kill():
-    subprocess.run(["taskkill", "/F", "/IM", "Urbz.exe"], capture_output=True)
+    subprocess.run(["taskkill", "/F", "/IM", "Urbz.exe"], capture_output=True, check=False)
     time.sleep(2)
 
 
@@ -62,6 +61,7 @@ def _game_pids():
         ["tasklist", "/FI", "IMAGENAME eq Urbz.exe", "/FO", "CSV", "/NH"],
         capture_output=True,
         text=True,
+        check=False,
     ).stdout
     pids = set()
     for ln in out.splitlines():
@@ -106,10 +106,10 @@ def focus(hwnd=None, verify=True):
     hwnd = hwnd or window()
     if not hwnd:
         return 0
-    SW_RESTORE = 9
+    sw_restore = 9
     me = ctypes.windll.kernel32.GetCurrentThreadId()
     other = user32.GetWindowThreadProcessId(hwnd, None)
-    user32.ShowWindow(hwnd, SW_RESTORE)
+    user32.ShowWindow(hwnd, sw_restore)
     user32.AttachThreadInput(me, other, True)
     user32.BringWindowToTop(hwnd)
     user32.SetForegroundWindow(hwnd)
@@ -150,7 +150,7 @@ def _sig(img, n=24):
 
 
 def _dist(a, b):
-    return sum(abs(x - y) for x, y in zip(a, b)) / len(a)
+    return sum(abs(x - y) for x, y in zip(a, b, strict=False)) / len(a)
 
 
 def settled(timeout=90, quiet=1.6, poll=0.5, tol=4.0):
@@ -189,12 +189,12 @@ def match(img=None, tol=14.0):
 
 
 def log_path():
-    return sorted((RUN / "logs").glob("urbz_*.log"), key=lambda f: f.stat().st_mtime)[-1]
+    return sorted((RUN / "logs").glob("urbz_*.log"), key=lambda f: f.stat().st_mtime)[-1]  # noqa: FURB192
 
 
 def log_lines(*needles, limit=40, strip=True):
     txt = log_path().read_text(errors="ignore")
-    out = [l for l in txt.splitlines() if any(n in l for n in needles)]
+    out = [line for line in txt.splitlines() if any(n in line for n in needles)]
     if strip:
-        out = [l.split("] ")[-1] for l in out]
+        out = [line.split("] ")[-1] for line in out]
     return out[:limit]

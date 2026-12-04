@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.15"
 # dependencies = ["numpy", "pillow", "pycaw"]
 # ///
 """Drive the native Windows build for tools/check_windows.sh and judge what it shows.
@@ -44,7 +44,9 @@ Each run uses a fresh stage folder inside out/check. The sound is off: the PC's 
 until the game's log shows that it read XBE_MUTE.
 """
 
+import _winapi
 import argparse
+import contextlib
 import ctypes
 import ctypes.wintypes as wt
 import json
@@ -55,7 +57,6 @@ import statistics
 import subprocess
 import sys
 import time
-import _winapi
 from pathlib import Path
 
 import numpy as np
@@ -69,9 +70,9 @@ SCRUBBED = ("URBZ_AUTOSTART", "URBZ_STEP")
 MIN_LIT_FRACTION = 0.50  # share of pixels with luma above 24
 MIN_MEAN_LUMA = 20.0
 MIN_COLOURS = 1000
-# Draw calls per frame, measured on this build: a movie is 1, the title 19, the main menu 54, the new
-# game dialog 214, the Gender page of Create-an-Urb 585 to 618, its Hair page 353 to 376 and the rooftop in the
-# city 801.
+# Draw calls per frame, measured on this build: a movie is 1, the title 19, the main menu 54, the
+# new game dialog 214, the Gender page of Create-an-Urb 585 to 618, its Hair page 353 to 376 and the
+# rooftop in the city 801.
 MOVIE_MAX_DRAWS = 6
 TITLE_MAX_DRAWS = 30
 MENU_MIN_DRAWS = 40
@@ -80,7 +81,7 @@ ROOM_MIN_DRAWS = 550
 HAIR_MAX_DRAWS = 450
 CITY_MIN_DRAWS = 700
 
-DRAW_RE = re.compile(r"^\d+ draw ", re.M)
+DRAW_RE = re.compile(r"^\d+ draw ", re.MULTILINE)
 TRAP_RE = re.compile(r"guest trap|unhandled exception|failed to start|could not reserve")
 
 
@@ -98,7 +99,7 @@ def frame_stats(img):
     return {
         "lit": float((luma > 24).mean()),
         "mean": float(luma.mean()),
-        "colours": int(len(np.unique(packed))),
+        "colours": len(np.unique(packed)),
         "size": f"{img.shape[1]}x{img.shape[0]}",
     }
 
@@ -130,13 +131,13 @@ class Mute:
     def __enter__(self):
         self.volume = None
         try:
-            from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+            from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume  # noqa: PLC0415
 
             dev = AudioUtilities.GetSpeakers()
             try:
                 self.volume = dev.EndpointVolume
             except AttributeError:
-                from comtypes import CLSCTX_ALL
+                from comtypes import CLSCTX_ALL  # noqa: PLC0415
 
                 self.volume = ctypes.cast(
                     dev.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None),
@@ -162,11 +163,14 @@ def junction(target, link):
 
 
 def wipe(stage):
-    """Deletes a stage folder. Its links to the game files and the shader cache go first, as links."""
+    """Deletes a stage folder.
+
+    Its links to the game files and the shader cache go first, as links.
+    """
     for name in ("assets", "shadercache"):
         link = stage / name
         if os.path.isjunction(link):
-            os.rmdir(link)
+            link.rmdir()
     if (stage / "assets").exists() or (stage / "shadercache").exists():
         raise SystemExit(
             f"refusing to delete {stage}: assets or shadercache in it is a real folder"
@@ -203,22 +207,25 @@ class Game:
         for dll in self.binary.parent.glob("*.dll"):
             if dll != code:
                 shutil.copy2(dll, self.stage)
-        # After the executable, with the time of the copy: the game takes build.bat's DLL as current only when it
-        # is the newer of the two, and the stage has no compiler folder to build another.
+        # After the executable, with the time of the copy: the game takes build.bat's DLL as current
+        # only when it is the newer of the two, and the stage has no compiler folder to build
+        # another.
         shutil.copy(code, self.stage)
         junction((repo / "assets").resolve(), self.stage / "assets")
         cache = self.binary.parent / "shadercache"
         cache.mkdir(exist_ok=True)
         junction(cache, self.stage / "shadercache")
         (self.stage / "settings.toml").write_text(
-            f'renderer = "{renderer}"\ndisplay_mode = "windowed"\nwidth = 1280\nheight = 960\n{settings}'
+            f'renderer = "{renderer}"\ndisplay_mode = "windowed"\n'
+            f"width = 1280\nheight = 960\n{settings}"
         )
         self.step = self.stage / "step.txt"
         self.step.write_text("NONE")
         self.cap = self.stage / "cap"
         self.cap.mkdir()
         self.log = self.stage / "logs" / GAME_LOG
-        # Switches from the caller's shell that would press buttons or change what the game draws and logs.
+        # Switches from the caller's shell that would press buttons or change what the game draws
+        # and logs.
         env = {
             k: v for k, v in os.environ.items() if k not in SCRUBBED and not k.startswith("XBE_")
         }
@@ -295,10 +302,8 @@ class Game:
         """Draw calls of the newest captured frames, one number per frame."""
         found = []
         for d in self.captures()[-last:]:
-            try:
+            with contextlib.suppress(OSError):
                 found.append(len(DRAW_RE.findall((d / "frame.txt").read_text(errors="replace"))))
-            except OSError:
-                pass
         return found
 
     def frame(self):
@@ -323,8 +328,10 @@ class Game:
         self.last_press = time.time()
 
     def fresh(self, timeout=8.0):
-        """The picture of a frame that the game presented after the last press, or None. Each call gives a
-        later frame."""
+        """The picture of a frame that the game presented after the last press, or None.
+
+        Each call gives a later frame.
+        """
         end = time.time() + timeout
         while time.time() < end and self.alive():
             new = [d for d in self.captures() if d.name not in self.seen]
@@ -335,7 +342,10 @@ class Game:
         return None
 
     def wait_draws(self, want, timeout, token=None):
-        """Waits until want(draws) holds for the newest captured frame. Presses token every 3 s while it does not."""
+        """Waits until want(draws) holds for the newest captured frame.
+
+        Presses token every 3 s while it does not.
+        """
         end = time.time() + timeout
         while time.time() < end and self.alive() and not self.trapped():
             found = self.draws()
@@ -385,7 +395,8 @@ CONTROLS = {
     "Enter": (478, 416, 535, 438),  # the last key in that column
     "Yes": (500, 252, 555, 276),  # in "Are you ready to enter the City with this Urb?"
 }
-# The name keyboard writes the name that it asks for in orange: "Enter your Urb's first name." and then "last name."
+# The name keyboard writes the name that it asks for in orange: "Enter your Urb's first name." and
+# then "last name."
 CONTROLS["first name"] = (175, 98, 268, 116)
 CONTROLS["last name"] = (175, 170, 262, 188)
 
@@ -406,8 +417,10 @@ def cutscene(img):
 
 
 def look(game, controls, frames=4):
-    """The first of the controls that one of the next frames shows selected, or None. The game fades the selected
-    control between orange and white, so one frame can show none."""
+    """The first of the controls that one of the next frames shows selected, or None.
+
+    The game fades the selected control between orange and white, so one frame can show none.
+    """
     for _ in range(frames):
         img = game.fresh()
         if img is None:
@@ -419,7 +432,10 @@ def look(game, controls, frames=4):
 
 
 def move_to(game, control, token, count):
-    """Moves the cursor to a control: count pulses at once, then single ones until a frame shows it selected."""
+    """Moves the cursor to a control.
+
+    It sends count pulses at once, then single ones until a frame shows it selected.
+    """
     game.press(token, count)
     for _ in range(count + 4):
         if look(game, (control,)):
@@ -442,8 +458,10 @@ def count_draws(folder):
 
 
 def walk_to_city(game):
-    """The frame of the rooftop in the city, or None. The walk makes a new game and an Urb with the looks and the
-    names that the game offers."""
+    """The frame of the rooftop in the city, or None.
+
+    The walk makes a new game and an Urb with the looks and the names that the game offers.
+    """
 
     def stopped():
         if not game.alive():
@@ -456,7 +474,6 @@ def walk_to_city(game):
         say(f"FAIL: {stopped() or text}")
         if path := game.frame():
             shutil.copy2(path, game.stage / "walk_fail.bmp")
-        return None
 
     def note(text):
         say(f"  [{time.time() - game.started:6.1f} s] {text}")
@@ -483,8 +500,8 @@ def walk_to_city(game):
         return fail(f"the Create-an-Urb room did not load (last frame had {game.draws()} draws)")
     note("Create-an-Urb room")
     time.sleep(3)
-    # A press can be lost, so each page is left only when a frame shows the next one. The Hair page has no room
-    # behind it, so it has fewer draws than the Gender page.
+    # A press can be lost, so each page is left only when a frame shows the next one. The Hair page
+    # has no room behind it, so it has fewer draws than the Gender page.
     arrived = {
         "Gender": lambda: game.wait_draws(lambda d: d < HAIR_MAX_DRAWS, 8),
         "Hair": lambda: look(game, ("first name",), frames=6) is not None,
@@ -565,17 +582,23 @@ def city(args):
 
 
 PERF_FRAME_RE = re.compile(
-    r"\[\s*(?P<t>[\d.]+)\] perf: (?P<fps>[\d.]+) fps (?P<frame>[\d.]+) ms/frame \| host (?P<host>[\d.]+) "
-    r"\(draw (?P<draw>[\d.]+): assemble (?P<assemble>[\d.]+) bind (?P<bind>[\d.]+) \[check (?P<check>[\d.]+), "
-    r"upload (?P<upload>[\d.]+)\] compile (?P<compile>[\d.]+); clear (?P<clear>[\d.]+) copy (?P<copy>[\d.]+) "
-    r"sync (?P<sync>[\d.]+) present (?P<present>[\d.]+) \[swap (?P<swap>[\d.]+) wait (?P<gpu_wait>[\d.]+)\]\)"
+    r"\[\s*(?P<t>[\d.]+)\] perf: (?P<fps>[\d.]+) fps (?P<frame>[\d.]+) ms/frame "
+    r"\| host (?P<host>[\d.]+) "
+    r"\(draw (?P<draw>[\d.]+): assemble (?P<assemble>[\d.]+) bind (?P<bind>[\d.]+) "
+    r"\[check (?P<check>[\d.]+), "
+    r"upload (?P<upload>[\d.]+)\] compile (?P<compile>[\d.]+); clear (?P<clear>[\d.]+) "
+    r"copy (?P<copy>[\d.]+) "
+    r"sync (?P<sync>[\d.]+) present (?P<present>[\d.]+) "
+    r"\[swap (?P<swap>[\d.]+) wait (?P<gpu_wait>[\d.]+)\]\)"
 )
 PERF_TITLE_RE = re.compile(
-    r"perf: title thread per frame: recording (?P<recording>[\d.]+) ms \(state (?P<state>[\d.]+)\), "
+    r"perf: title thread per frame: recording (?P<recording>[\d.]+) ms "
+    r"\(state (?P<state>[\d.]+)\), "
     r"waiting (?P<waiting>[\d.]+) ms .* next frame (?P<next_frame>[\d.]+)\)"
 )
 PERF_COUNT_RE = re.compile(
-    r"perf: per frame (?P<draws>\d+) draws .* \| (?P<shaders>\d+) shaders (?P<psos>\d+) psos this second"
+    r"perf: per frame (?P<draws>\d+) draws .* \| (?P<shaders>\d+) shaders "
+    r"(?P<psos>\d+) psos this second"
 )
 
 
@@ -662,25 +685,29 @@ def perf(args):
     counts = sorted(s["draws"] for s in window)
     if counts[-1] - counts[0] > 0.02 * counts[0]:
         say(
-            f"FAIL: the scene did not hold still: {counts[0]:.0f} to {counts[-1]:.0f} draws per frame"
+            f"FAIL: the scene did not hold still: {counts[0]:.0f} to {counts[-1]:.0f} draws per "
+            "frame"
         )
         failed = True
     middle = statistics.median(counts)
     if args.draws and abs(middle - args.draws) > 0.01 * args.draws:
         say(
-            f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: another run to compare with drew other frames"
+            f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: another run to "
+            "compare with drew other frames"
         )
         failed = True
     built = sum(s["shaders"] + s["psos"] for s in window)
     if built:
         say(
-            f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds: use a longer --settle"
+            f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds: use "
+            "a longer --settle"
         )
         failed = True
     if samples[start]["t"] <= pressed_at:
         say("FAIL: the walk still pressed buttons in the measured seconds: use a longer --settle")
         failed = True
-    # A second holds the frames before its perf line, so a capture up to a second before the first line counts.
+    # A second holds the frames before its perf line, so a capture up to a second before the first
+    # line counts.
     captured = [float(m.group(1)) for m in CAPTURED_RE.finditer(game.text())]
     if any(samples[start]["t"] - 1.5 <= t <= samples[end - 1]["t"] for t in captured):
         say("FAIL: the game took a frame capture in the measured seconds: use a longer --settle")
@@ -714,7 +741,8 @@ def perf(args):
     for row in ("median", "min", "max"):
         say(f"  {row:<16} " + " ".join(f"{stats[c][row]:9.2f}" for c in PERF_COLUMNS))
     say(
-        f"{'FAIL' if failed else 'PASS'}: perf {args.label}, wrote {evidence / f'perf-{args.label}.json'}"
+        f"{'FAIL' if failed else 'PASS'}: perf {args.label}, wrote "
+        f"{evidence / f'perf-{args.label}.json'}"
     )
     return 1 if failed else 0
 
@@ -727,16 +755,22 @@ STILL_MAX_CHANGE = 0.02
 
 
 def draw_list(folder):
-    """The clear and draw lines of a captured frame. A line names the target, the shaders, the textures, the vertex
-    count and the render states of one draw, so two frames with the same list ask the same work of the renderer."""
+    """The clear and draw lines of a captured frame.
+
+    A line names the target, the shaders, the textures, the vertex count and the render states of
+    one draw, so two frames with the same list ask the same work of the renderer.
+    """
     text = (folder / "frame.txt").read_text(errors="replace")
     return [line.rstrip() for line in text.splitlines() if DRAW_LINE_RE.match(line)]
 
 
 def pause_in_city(game):
-    """True when the pause menu is open over the rooftop. The game opens no pause menu before the talk with the guitar
-    player ends. A starts that talk and moves it on, so the walk presses START and then A until two frames in a row
-    are the same picture."""
+    """True when the pause menu is open over the rooftop.
+
+    The game opens no pause menu before the talk with the guitar player ends. A starts that talk and
+    moves it on, so the walk presses START and then A until two frames in a row are the same
+    picture.
+    """
     game.press("A")
     for _ in range(20):
         time.sleep(3.0)
@@ -762,11 +796,15 @@ def pause_in_city(game):
 
 
 def ab(args):
-    """The old code and the new code in one run of the game, in turns, on one scene. The files no_state_dirty and
-    no_draw_reuse in the capture folder turn the old code on while the game runs. With --still the game is paused first,
-    which stops the people on the rooftop, and the check fails when the frame after the measurement is not the frame
-    before it. Then both codes drew the same frames."""
-    # Only the Vulkan renderer set all the state of every draw before the change. Direct3D 12 reused it already.
+    """The old code and the new code in one run of the game, in turns, on one scene.
+
+    The files no_state_dirty and no_draw_reuse in the capture folder turn the old code on while the
+    game runs. With --still the game is paused first, which stops the people on the rooftop, and
+    the check fails when the frame after the measurement is not the frame before it. Then both
+    codes drew the same frames.
+    """
+    # Only the Vulkan renderer set all the state of every draw before the change. Direct3D 12 reused
+    # it already.
     args.switch = args.switch or ["no_state_dirty"] + (
         ["no_draw_reuse"] if args.renderer == "vulkan" else []
     )
@@ -793,12 +831,14 @@ def ab(args):
                     (game.cap / name).write_text("")
                 else:
                     (game.cap / name).unlink(missing_ok=True)
-            # The game looks for the files once a second and logs each change. The seconds after that line ran one way.
+            # The game looks for the files once a second and logs each change. The seconds after
+            # that line ran one way.
             end = time.time() + 10
             while not any(SWITCH_RE.search(line) for line in game.lines()[mark:]):
                 if time.time() > end or not game.alive():
                     say(
-                        "FAIL: the game did not log that it changed the switches: its SDK is older than this mode"
+                        "FAIL: the game did not log that it changed the switches: its SDK is "
+                        "older than this mode"
                     )
                     return 1
                 time.sleep(0.2)
@@ -850,19 +890,21 @@ def ab(args):
             (np.abs(load(last / "final.bmp") - load(first / "final.bmp")).sum(axis=2) > 0).mean()
         )
         one, two = draw_list(first), draw_list(last)
-        other = sum(a != b for a, b in zip(one, two)) + abs(len(one) - len(two))
+        other = sum(a != b for a, b in zip(one, two, strict=False)) + abs(len(one) - len(two))
         result["frames"] = {
             "pixels_changed": moved,
             "draw_lines": [len(one), len(two)],
             "draw_lines_changed": other,
         }
         say(
-            f"the frame after the measurement against the frame before it: {moved:.4f} of the pixels changed, "
+            f"the frame after the measurement against the frame before it: {moved:.4f} of the "
+            "pixels changed, "
             f"{other} of {len(one)} draw lines changed"
         )
         if not ok or len(two) < CITY_MIN_DRAWS:
             say(
-                f"FAIL: the frame after the measurement is not the city ({text}, {len(two)} draws and clears)"
+                f"FAIL: the frame after the measurement is not the city ({text}, {len(two)} "
+                "draws and clears)"
             )
             failed = True
         if args.still and (moved > STILL_MAX_CHANGE or other):
@@ -887,7 +929,8 @@ def ab(args):
             + " ".join(f"{stats[code][c]:9.2f}" for c in PERF_COLUMNS)
         )
     say(
-        f"{'FAIL' if failed else 'PASS'}: ab {args.label}, wrote {evidence / f'ab-{args.label}.json'}"
+        f"{'FAIL' if failed else 'PASS'}: ab {args.label}, wrote "
+        f"{evidence / f'ab-{args.label}.json'}"
     )
     return 1 if failed else 0
 

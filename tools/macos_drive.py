@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.11"
+# requires-python = ">=3.15"
 # dependencies = ["pillow", "pyobjc-framework-Quartz"]
 # ///
 """Drives the native macOS build of The Urbz for tools/check_macos.sh.
@@ -54,7 +54,7 @@ SCENE_MIN_DRAWS = 550
 MIN_LIT_FRACTION = 0.50  # share of pixels with luma above 24
 MIN_COLOURS = 1000
 
-DRAW_RE = re.compile(r"^\d+ draw ", re.M)
+DRAW_RE = re.compile(r"^\d+ draw ", re.MULTILINE)
 TRAP_RE = re.compile(r"guest trap|signal \d+ on guest thread|failed to start|could not reserve")
 OTHER_PAD_RE = re.compile(r"input: controller \d+ plugged in: (?!XBE virtual pad)(.*)")
 # Switches from the caller's shell that would press buttons on their own.
@@ -118,13 +118,16 @@ class Game:
         full = {k: v for k, v in os.environ.items() if k not in SCRUBBED}
         full.update(XBE_MUTE="1", XBE_CAPTURE_DIR=str(self.stage / "cap"), XBE_CAPTURE_EVERY="60")
         full.update(env)
-        self.out = open(self.log, "w")
+        self.out = self.log.open("w", encoding="utf-8")
         self.proc = subprocess.Popen(
             [str(self.exe)], cwd=self.stage, env=full, stdout=self.out, stderr=subprocess.STDOUT
         )
 
     def fill(self, binary, code, xbe):
-        """A fresh stage folder: the game looks for its hard disk, logs and settings beside the executable."""
+        """A fresh stage folder.
+
+        The game looks for its hard disk, logs and settings beside the executable.
+        """
         if self.stage.exists():
             shutil.rmtree(self.stage)
         (self.stage / "cap").mkdir(parents=True)
@@ -133,7 +136,8 @@ class Game:
         if code == "library":
             if not built.exists():
                 raise SystemExit(f"FAIL: no game code library at {built}: run ./build.sh")
-            # After the executable: a library without a stamp is current only when it is the newer of the two.
+            # After the executable: a library without a stamp is current only when it is the newer
+            # of the two.
             shutil.copy2(built, self.library)
         else:
             compiler = binary.parent / "compiler"
@@ -144,7 +148,7 @@ class Game:
                 compiler, self.stage / "compiler", ignore=shutil.ignore_patterns("work")
             )
         if xbe is None:
-            os.symlink(Path("assets").resolve(), self.stage / "assets")
+            (self.stage / "assets").symlink_to(Path("assets").resolve())
         else:
             (self.stage / "assets").mkdir()
             (self.stage / "assets" / "default.xbe").write_bytes(xbe)
@@ -153,7 +157,10 @@ class Game:
         )
 
     def wait_log(self, pattern, timeout):
-        """The first match of the pattern in the log, or None when the game ended or the time ran out."""
+        """The first match of the pattern in the log.
+
+        None when the game ended or the time ran out.
+        """
         end = time.monotonic() + timeout
         while time.monotonic() < end:
             if m := re.search(pattern, self.text()):
@@ -255,29 +262,29 @@ def to_title(game, press_start):
     return game.alive()
 
 
-def walk_to_scene(game, pad, png):
+def walk_to_scene(game, step_pad, png):
     """True when the walk reached the Create-an-Urb room and its frame, saved as png, is lit."""
-    if not to_title(game, lambda: pad.press("START")):
+    if not to_title(game, lambda: step_pad.press("START")):
         say("FAIL: the title screen did not appear")
         return False
     say("PASS: title screen")
-    if not game.wait_draws(lambda d: d >= MENU_MIN_DRAWS, 30, lambda: pad.press("START")):
+    if not game.wait_draws(lambda d: d >= MENU_MIN_DRAWS, 30, lambda: step_pad.press("START")):
         say("FAIL: START did not open the main menu")
         return False
     say("PASS: main menu")
     time.sleep(2)
-    pad.press("A")  # 1 Player
+    step_pad.press("A")  # 1 Player
     if not game.wait_draws(lambda d: d >= DIALOG_MIN_DRAWS, 30):
         say("FAIL: the new game dialog did not open")
         return False
     time.sleep(3)
-    pad.press("A")  # new game
+    step_pad.press("A")  # new game
     time.sleep(4)
-    pad.press("UP")  # the confirm dialog starts on No
-    pad.press("A")
+    step_pad.press("UP")  # the confirm dialog starts on No
+    step_pad.press("A")
     time.sleep(6)
     # Add an Urb, Create Urb, the first style: one A each.
-    if not game.wait_draws(lambda d: d >= SCENE_MIN_DRAWS, 60, lambda: pad.press("A")):
+    if not game.wait_draws(lambda d: d >= SCENE_MIN_DRAWS, 60, lambda: step_pad.press("A")):
         say(f"FAIL: the Create-an-Urb room did not load (last frame had {game.draws()} draws)")
         return False
     time.sleep(3)
@@ -294,10 +301,10 @@ def walk_to_scene(game, pad, png):
 
 def scene(args):
     step = Path(args.stage).resolve().parent / "step.txt"
-    pad = StepPad(step)
+    step_pad = StepPad(step)
     game = Game(args.bin, args.stage, {"URBZ_STEP": str(step)})
     try:
-        return 0 if walk_to_scene(game, pad, Path(args.evidence) / "scene.png") else 1
+        return 0 if walk_to_scene(game, step_pad, Path(args.evidence) / "scene.png") else 1
     finally:
         game.close()
         if Path(args.evidence).exists():
@@ -336,7 +343,8 @@ def pad(args):
             say("FAIL: the runtime did not open the virtual gamepad as a controller")
             return 1
         say("PASS: the runtime opened it as a controller")
-        # The scripted pad only skips the boot movies. From the title on, the virtual gamepad is the one input.
+        # The scripted pad only skips the boot movies. From the title on, the virtual gamepad is the
+        # one input.
         if not to_title(game, lambda: walk.press("START")):
             say("FAIL: the title screen did not appear")
             return 1
@@ -348,7 +356,8 @@ def pad(args):
 
         if other := OTHER_PAD_RE.search(game.text()):
             say(
-                f"FAIL: another controller is plugged in ({other.group(1).strip()}), so START can come from it"
+                f"FAIL: another controller is plugged in ({other.group(1).strip()}), so START "
+                "can come from it"
             )
             return 1
         # The title must hold with no input, or the menu could open by itself.
@@ -389,7 +398,8 @@ def progress_ok(bmp):
     full, empty = count(BAR_FULL), count(BAR_EMPTY)
     text = sum(1 for r, g, b in px if 0.299 * r + 0.587 * g + 0.114 * b > 170)
     say(
-        f"  window {img.width}x{img.height}: {full} filled and {empty} empty bar pixels, {text} text pixels"
+        f"  window {img.width}x{img.height}: {full} filled and {empty} empty bar pixels, {text} "
+        "text pixels"
     )
     return full > len(px) * 0.005 and empty > len(px) * 0.005 and text > 200
 
@@ -417,7 +427,7 @@ def firststart(args):
     stage = Path(args.stage).resolve()
     step, state = stage.parent / "step.txt", stage.parent / "virtual_pad.txt"
     state.write_text("seq=0 buttons=\n")
-    pad = StepPad(step)
+    step_pad = StepPad(step)
     game = Game(
         args.bin,
         args.stage,
@@ -431,14 +441,16 @@ def firststart(args):
             say(compile_log_tail(game))
             return 1
         say(
-            f"PASS: with no game code library beside it, the game builds one: {m.group(1)} files to compile"
+            f"PASS: with no game code library beside it, the game builds one: {m.group(1)} files "
+            "to compile"
         )
         sizes = game.windows()
         if not sizes:
             say("FAIL: macOS lists no window of the game on screen while it compiles")
             return 1
         say(
-            f"PASS: macOS lists a window of the game on screen while it compiles: {sizes[0][0]}x{sizes[0][1]}"
+            "PASS: macOS lists a window of the game on screen while it compiles: "
+            f"{sizes[0][0]}x{sizes[0][1]}"
         )
         if not wait_ready(game):
             return 1
@@ -457,13 +469,15 @@ def firststart(args):
             say("FAIL: the picture of the window halfway through the compile shows no progress bar")
             return 1
         say(
-            f"PASS: the window showed a progress bar halfway through the compile: {evidence / 'firststart-compiling.png'}"
+            "PASS: the window showed a progress bar halfway through the compile: "
+            f"{evidence / 'firststart-compiling.png'}"
         )
         if not game.library.exists() or not game.stamp.exists():
             say(f"FAIL: the build left no {game.library.name} with its {game.stamp.name}")
             return 1
         say(
-            f"PASS: {game.library.name} is beside the executable, {game.library.stat().st_size} bytes"
+            f"PASS: {game.library.name} is beside the executable, {game.library.stat().st_size} "
+            "bytes"
         )
         if "Vulkan device" in game.text():
             say("FAIL: the game started before Start was pressed in the window")
@@ -478,7 +492,7 @@ def firststart(args):
             say("FAIL: A on the gamepad did not start the game from the ready page")
             return 1
         say("PASS: A on the gamepad started the game from the ready page")
-        if not walk_to_scene(game, pad, evidence / "firststart-scene.png"):
+        if not walk_to_scene(game, step_pad, evidence / "firststart-scene.png"):
             return 1
     finally:
         game.close()
@@ -503,14 +517,16 @@ def quarantine(args):
     try:
         if not game.wait_log(r"macOS still marks the game's files as downloaded", 30):
             say(
-                "FAIL: with the download mark on its files, the game did not tell the player how to clear it"
+                "FAIL: with the download mark on its files, the game did not tell the player "
+                "how to clear it"
             )
             return 1
         if game.library.exists() or game.work.exists():
             say("FAIL: the game started to build its code with the download mark on its files")
             return 1
         say(
-            "PASS: with the download mark on its files, the game names the xattr command that clears it, and builds nothing"
+            "PASS: with the download mark on its files, the game names the xattr command that "
+            "clears it, and builds nothing"
         )
         return 0
     finally:
@@ -525,7 +541,8 @@ def tools(args):
         # Without them the game's request would open the install window of macOS on this Mac.
         say(f"FAIL: this check needs the Command Line Tools in {real}")
         return 1
-    # XBE_DEVELOPER_DIR makes the game look for its compiler in this folder alone, which does not exist yet.
+    # XBE_DEVELOPER_DIR makes the game look for its compiler in this folder alone, which does not
+    # exist yet.
     absent = Path(args.stage).resolve().parent / "tools-developer-dir"
     absent.unlink(missing_ok=True)
     state = Path(args.stage).resolve().parent / "virtual_pad.txt"
@@ -553,7 +570,8 @@ def tools(args):
             Path(args.evidence) / "tools-waiting.png"
         )
         say(
-            "PASS: with no compiler on the Mac, the game asks for the Command Line Tools and waits in its window"
+            "PASS: with no compiler on the Mac, the game asks for the Command Line Tools and "
+            "waits in its window"
         )
         absent.symlink_to(real)
         if not game.wait_log(r"Game code: Command Line Tools found", 20) or not game.wait_log(
@@ -562,7 +580,8 @@ def tools(args):
             say("FAIL: the game did not carry on within 20 s of the Command Line Tools being there")
             return 1
         say(
-            "PASS: the game found the Command Line Tools once they were there, and compiles with them"
+            "PASS: the game found the Command Line Tools once they were there, and compiles "
+            "with them"
         )
         if not wait_ready(game):
             return 1
@@ -582,7 +601,8 @@ def tools(args):
             say("FAIL: with the delete box ticked, the compiler folder is still there")
             return 1
         say(
-            "PASS: with the delete box ticked on the ready page, the game deleted its compiler folder and started"
+            "PASS: with the delete box ticked on the ready page, the game deleted its compiler "
+            "folder and started"
         )
     finally:
         game.close()
@@ -592,7 +612,8 @@ def tools(args):
     try:
         if not game.wait_log(r"Vulkan device", 60) or "Game code: building" in game.text():
             say(
-                "FAIL: without the compiler folder, the next start did not run from the library it has"
+                "FAIL: without the compiler folder, the next start did not run from the library "
+                "it has"
             )
             return 1
         say("PASS: without the compiler folder, the next start runs from the library it has")
@@ -603,14 +624,17 @@ def tools(args):
 
 
 def update(args):
-    """A release unpacked over an older one: its files carry the day they were packed, which can be before the
-    day the player's objects were built. The game must still build again what the release changed."""
+    """A release unpacked over an older one.
+
+    Its files carry the day they were packed, which can be before the day the player's objects
+    were built. The game must still build again what the release changed.
+    """
     evidence = Path(args.evidence)
     old = (1577880000, 1577880000)  # 2020, before any object of this run
 
     def release(*changed):
         for path in changed:
-            with open(path, "a") as f:
+            with Path(path).open("a", encoding="utf-8") as f:
                 f.write("\n// changed by the update check\n")
             os.utime(path, old)
 
@@ -632,11 +656,13 @@ def update(args):
         m = game.wait_log(r"Game code: compiling (\d+) files", 300)
         if not m or int(m.group(1)) != 1 or not wait_ready(game):
             say(
-                f"FAIL: after a release that changed only {host.name}: {m.group(0) if m else 'no build'}, expected 1 file"
+                f"FAIL: after a release that changed only {host.name}: "
+                f"{m.group(0) if m else 'no build'}, expected 1 file"
             )
             return 1
         say(
-            f"PASS: after a release that changed only {host.name}, the game compiled that file and linked again"
+            f"PASS: after a release that changed only {host.name}, the game compiled that file "
+            "and linked again"
         )
     finally:
         game.close()
@@ -648,11 +674,13 @@ def update(args):
         m = game.wait_log(r"Game code: compiling (\d+) files", 300)
         if not m or int(m.group(1)) != total:
             say(
-                f"FAIL: after a release that changed a header: {m.group(0) if m else 'no build'}, expected {total} files"
+                "FAIL: after a release that changed a header: "
+                f"{m.group(0) if m else 'no build'}, expected {total} files"
             )
             return 1
         say(
-            f"PASS: after a release that changed a header, the game compiles all {total} files again"
+            f"PASS: after a release that changed a header, the game compiles all {total} files "
+            "again"
         )
         return 0
     finally:
@@ -683,17 +711,19 @@ def interrupt(args):
             or not kept
         ):
             say(
-                f"FAIL: after a quit in the middle of the compile: {kept} compiled files kept, library present: {game.library.exists()}"
+                f"FAIL: after a quit in the middle of the compile: {kept} compiled files kept, "
+                f"library present: {game.library.exists()}"
             )
             return 1
         left = subprocess.run(
-            ["pgrep", "-f", str(game.work)], capture_output=True, text=True
+            ["pgrep", "-f", str(game.work)], capture_output=True, text=True, check=False
         ).stdout.split()
         if left:
             say(f"FAIL: {len(left)} compilers still run after the game ended")
             return 1
         say(
-            f"PASS: a quit in the middle of the compile ended the game and its compilers, and kept {kept} of {total} compiled files"
+            "PASS: a quit in the middle of the compile ended the game and its compilers, and "
+            f"kept {kept} of {total} compiled files"
         )
     finally:
         game.close()
@@ -704,7 +734,8 @@ def interrupt(args):
         m = game.wait_log(r"Game code: compiling (\d+) files", 300)
         if not m or int(m.group(1)) >= total:
             say(
-                f"FAIL: the next start did not carry on: {m.group(0) if m else 'no compile'}, the first start had {total} files"
+                f"FAIL: the next start did not carry on: {m.group(0) if m else 'no compile'}, "
+                f"the first start had {total} files"
             )
             return 1
         say(f"PASS: the next start carried on with {m.group(1)} of {total} files")
@@ -717,7 +748,7 @@ def interrupt(args):
         while left and time.monotonic() < end:
             time.sleep(0.5)
             left = subprocess.run(
-                ["pgrep", "-f", str(game.work)], capture_output=True, text=True
+                ["pgrep", "-f", str(game.work)], capture_output=True, text=True, check=False
             ).stdout.split()
         if left:
             say(f"FAIL: {len(left)} compilers still run 10 s after the game was killed")
@@ -732,7 +763,8 @@ def interrupt(args):
         m = game.wait_log(r"Game code: compiling (\d+) files", 300)
         if not m or int(m.group(1)) >= total:
             say(
-                f"FAIL: the start after a kill did not carry on: {m.group(0) if m else 'no compile'}"
+                "FAIL: the start after a kill did not carry on: "
+                f"{m.group(0) if m else 'no compile'}"
             )
             return 1
         if not wait_ready(game):
@@ -740,16 +772,19 @@ def interrupt(args):
         half_written = [p.name for p in game.work.glob("*.tmp")]
         if not game.library.exists() or half_written:
             say(
-                f"FAIL: after the build: library present: {game.library.exists()}, half-written files left: {half_written}"
+                f"FAIL: after the build: library present: {game.library.exists()}, half-written "
+                f"files left: {half_written}"
             )
             return 1
         say(
-            f"PASS: the start after a kill compiled the last {m.group(1)} of {total} files and linked {game.library.name}"
+            f"PASS: the start after a kill compiled the last {m.group(1)} of {total} files and "
+            f"linked {game.library.name}"
         )
     finally:
         game.close()
         shutil.copy2(game.log, evidence / "interrupt-finish.log")
-    # 4. Another release of the game in assets: the game asks, and builds nothing until it has an answer.
+    # 4. Another release of the game in assets: the game asks, and builds nothing until it has an
+    # answer.
     xbe = bytearray((Path("assets") / "default.xbe").read_bytes())
     xbe[-1] ^= 0xFF
     other = Path(args.stage).resolve()
@@ -768,7 +803,8 @@ def interrupt(args):
             say("FAIL: the game built code from a default.xbe that is not the one it was made from")
             return 1
         say(
-            "PASS: with a different default.xbe the game asks before it does anything, and builds no code"
+            "PASS: with a different default.xbe the game asks before it does anything, and "
+            "builds no code"
         )
         return 0
     finally:
