@@ -214,7 +214,8 @@ generated/     recompiler output (never committed)
 ```
 
 `build.bat` / `release.bat` build and package on Windows; `build.sh` / `release.sh` do the same on
-Linux, and `release.sh` also packs a cross-built Windows release when one is there.
+Linux and in the MSYS2 UCRT64 shell on Windows, and `release.sh` also packs a cross-built Windows
+release when one is there.
 
 ## Build it from source
 
@@ -241,6 +242,24 @@ Linux, and `release.sh` also packs a cross-built Windows release when one is the
    from the XBE and the SDK's XDK 5849 signatures, then recompiles the XBE and builds `Urbz.exe`
    into `out/build/release`.
 
+   **Windows with MinGW** (the same Direct3D 12 / XAudio2 game, built with nothing from Visual
+   Studio). In the MSYS2 UCRT64 shell:
+   ```
+   pacman -S --needed mingw-w64-ucrt-x86_64-clang mingw-w64-ucrt-x86_64-lld \
+       mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-7zip
+   ./build.sh
+   ```
+   In that shell `build.sh` takes the `mingw-release` preset and builds `Urbz.exe` into
+   `out/build/mingw-release` with the clang, `ld.lld` and `llvm-dlltool` of MSYS2. The exe links
+   the C++ runtime statically and imports only DLLs of Windows. `./release.sh mingw` packs
+   `Urbz-win64-mingw.zip`: the exe, the DXC DLLs, the README, `THIRD_PARTY.txt`, an empty
+   `assets/` folder and the `compiler` folder, without `Urbz.dll`. The compiler folder holds
+   `clang.exe` and `ld.lld.exe` of MSYS2 and the MSYS2 DLLs that they load (about 220 MB unpacked,
+   most of it libLLVM), and the first start builds the game code with them. The zip needs no
+   Visual C++ redistributable. Its first start takes longer than the one of the `windows-cross`
+   zip, and the game runs at the same speed (the numbers are in the MinGW issue,
+   julian-perge/bustinout-recomp#15 and julian-perge/urbz-recomp#11).
+
    Linux (clang, cmake, ninja, the Vulkan headers and loader, glslang, zlib):
    ```
    ./build.sh
@@ -253,7 +272,8 @@ Linux, and `release.sh` also packs a cross-built Windows release when one is the
    The first build is long either way: it compiles one C++ function per guest function. The
    recompiler's output is platform-neutral, so `generated/` is shared between the two targets.
 
-5. Package a release with `release.bat` (Windows), `./release.sh` (Linux) or `./release.sh macos`.
+5. Package a release with `release.bat` (Windows), `./release.sh` (Linux), `./release.sh mingw`
+   (the MSYS2 UCRT64 shell) or `./release.sh macos`.
    No package holds the translated code. Each carries the `compiler` folder, and the first start
    builds the code from the player's disc: with `clang` and `ld.lld` of LLVM's release on Windows
    and Linux, and with Apple's Command Line Tools on macOS.
@@ -276,7 +296,8 @@ Linux, and `release.sh` also packs a cross-built Windows release when one is the
    tarball in an amd64 container on the podman machine
    (`tools/release/Containerfile.linux`). With `--no-macos`, the script runs on a Linux x64
    machine instead: it leaves the macOS zip out and builds the Windows zip and the Linux tarball
-   there. No package carries translated game code. The script
+   there. `--mingw-zip <zip>` adds the zip of `./release.sh mingw` as one more package. No package
+   carries translated game code. The script
    checks each package against the lists in `tools/release/` (file list, the XBE SHA-1 in the
    executable, the libraries it loads, no game files), and checks that the macOS and Linux
    executables hold no `sub_` symbol and are below 16 MB. It also checks that no ELF file of the
