@@ -77,6 +77,7 @@ game left zero from one decoded wrong), `XBE_CAPTURE_PROBE=<x>,<y>` (fractions o
 `0.85,0.45`) makes that capture name every clear and draw that changed the pixel there or reached
 it, `XBE_D3D12_DEBUG=1` the Direct3D 12 debug layer (Windows), and `XBE_BIND_SCALE`/`XBE_BIND_LOG`
 tune and trace the input binding scale. `XBE_MUTE=1` starts the game with audio silenced.
+`XBE_NO_SHADER_CACHE=1` keeps the Vulkan renderer from reading or writing `shadercache/`.
 `XBE_STATE_VERIFY=1` logs any draw state that changed without being marked for the render thread,
 and `XBE_NO_STATE_DIRTY=1` compares all of it on every draw instead of the marked part. The
 `URBZ_*` environment variables (`URBZ_NO_STEP`, `URBZ_NO_ZOOM`, `URBZ_NO_REPEAT`, `URBZ_NO_UIGATE`,
