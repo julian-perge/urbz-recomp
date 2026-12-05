@@ -71,10 +71,11 @@ the host replaces that quantiser with the time that really passed (`src/game/hoo
 The city districts hold 60 fps at every camera distance, where they used to fall to 43 fps zoomed
 out; uncapped, the same scenes run 183-278 fps. The engine has no level of detail and submits every
 visible object as its own draw call, so zooming out simply submits more - the host side of that was
-made cheap rather than the view restricted. First entry into a district no longer stalls on shader
-compilation: compiles run on worker threads and are cached in `shadercache\` beside the exe, so a
-district that cost 452 ms in a single frame now costs none once that cache is warm. The measured
-before/after, the 2x2 against the compiler flag and the verification are in `docs/status.md`.
+made cheap rather than the view restricted. The Vulkan renderer keeps the shaders it
+compiled and its pipeline cache in `shadercache\` beside the exe (julian-perge/XboxXBERecomp#27), so
+a second start does not compile them again. The Direct3D 12 renderer compiles each shader when a
+draw first needs it and keeps it in memory only, so it compiles them again at each start. The
+measured before/after, the 2x2 against the compiler flag and the verification are in `docs/status.md`.
 
 Diagnostics: `XBE_PERF=1` logs frame timing, `XBE_CAPTURE_DIR=<folder>` enables the F3 frame
 capture (its `frame.txt` also lists each texture it dumps as `tex_<address>.bmp` as guest memory
@@ -144,18 +145,22 @@ of every 60th frame arrived every 1.05 to 1.1 s, and writing a capture takes par
 This branch sits on the SDK branch `main` of julian-perge/XboxXBERecomp, which is TGP482's current `main` plus the
 macOS and Linux platform code. Compared with the `master` branch of this repository:
 
-- The F1 panel has the aspect ratio and ultrawide rows again, and the HDR rows on Windows only.
-  `settings.toml` has the `aspect_ratio`, `ultrawide`, `hdr`, `hdr_paper_white` and `hdr_peak` keys
-  (julian-perge/XboxXBERecomp#26): the picture is 16:9, or 4:3 for `aspect_ratio = "4:3"`, with black
-  bars where the window has another shape, and `hdr` works in the Direct3D 12 renderer on Windows.
-  The game has no wider view, so the ultrawide row changes nothing yet.
+- The F1 panel has the Aspect ratio and Ultrawide rows, and on Windows the HDR, Paper white and Peak
+  brightness rows. `settings.toml` has the `aspect_ratio`, `ultrawide`, `hdr`, `hdr_paper_white`
+  and `hdr_peak` keys (julian-perge/XboxXBERecomp#26): the picture is 16:9, or 4:3 for
+  `aspect_ratio = "4:3"`, with black bars where the window has another shape, and `hdr` works in the
+  Direct3D 12 renderer on Windows. In borderless mode `auto` takes the shape of the display
+  (julian-perge/XboxXBERecomp#54). The game has no wider view, so the Ultrawide row says that it
+  changes nothing. `tools/check_windows.sh display` checks the rows on Windows: the picture after
+  each change in Vulkan, and the HDR rows in Direct3D 12, with real HDR10 output when a display runs
+  in HDR.
 - Point sprites are not drawn on macOS, because MoltenVK has no geometry shaders.
 - Texture packs and texture dumps are off outside Windows.
 - Not tested on macOS: play past the Create-an-Urb room, saving, co-op over the network, and a
   real gamepad.
 - The Linux build of this branch builds its game code at first start and reaches the title screen
-  in a Fedora arm64 container with a software Vulkan driver. Play on Linux is not tested. The
-  Windows build is compiled only as the `windows-cross` build.
+  in a Fedora arm64 container with a software Vulkan driver. Play on Linux is not tested. On
+  Windows the native build of `build.bat` passes `tools/check_windows.sh all`.
 
 ## Controls
 
