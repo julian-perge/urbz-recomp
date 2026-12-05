@@ -67,7 +67,7 @@ It refuses to run against a different image than the config was written for:
 (`main.cpp:234`). Generated files land in `[xbe] out` (`generated/game/` here):
 `image_symbols.h`, `x86_recomp_shared.h`, `x86_recomp.<p>.cpp` (one per partition),
 `x86_func_mapping.cpp`, `x86_recomp_stats.txt` (`sdk/tools/recomp/codegen_emit.cpp:227-289`).
-Functions absent from the image get `x86_trap(ctx, …, "not in this image")` bodies
+Functions absent from the image get `x86_trap(ctx, ..., "not in this image")` bodies
 (`codegen_emit.cpp:259-284`).
 
 ## CMake
