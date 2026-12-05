@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.15"
+# dependencies = ["pillow"]
+# ///
 """Capture trailer footage from the built game, unattended.
 
 Owns the live session end to end: backs up settings.toml, writes a capture
@@ -19,6 +23,7 @@ Run:  python tools/capture_trailer.py [--only slug,slug] [--raw DIR] [--keep-ope
 Requires: out/build/release/Urbz.exe, tools/bin/ffmpeg.exe, PIL, and a save
 to load (hdd/E/UDATA/45410060/*/SaveGame beside the exe).
 """
+
 import ctypes
 import json
 import shutil
@@ -48,7 +53,6 @@ MANIFEST = []  # filled by keep()
 REQUIRE_HUD = False  # set once the save is loaded: gameplay takes must show the HUD
 
 
-
 def say(msg):
     print(f"[capture] {msg}", flush=True)
 
@@ -64,13 +68,21 @@ def write_profile():
         # capture profile the "original" and the owner's real settings unrecoverable.
         cur = SETTINGS.read_text()
         if 'display_mode = "windowed"' in cur and "width = 1920" in cur and "fps_cap = 60" in cur:
-            say("WARNING: settings.toml already looks like the capture profile; not "
-                "overwriting the backup. Restore the owner's settings by hand if needed.")
+            say(
+                "WARNING: settings.toml already looks like the capture profile; not "
+                "overwriting the backup. Restore the owner's settings by hand if needed."
+            )
         else:
             shutil.copy2(SETTINGS, BACKUP)
     lines = SETTINGS.read_text().splitlines() if SETTINGS.exists() else []
-    want = {"display_mode": '"windowed"', "width": "1920", "height": "1080",
-            "vsync": "false", "fps_cap": "60", "modern_hud": "true"}
+    want = {
+        "display_mode": '"windowed"',
+        "width": "1920",
+        "height": "1080",
+        "vsync": "false",
+        "fps_cap": "60",
+        "modern_hud": "true",
+    }
     seen = set()
     out = []
     for ln in lines:
@@ -93,8 +105,10 @@ def restore_settings():
         BACKUP.unlink()
         say("settings.toml restored")
     else:
-        say("WARNING: no settings backup to restore - settings.toml still holds the "
-            "capture profile (windowed 1920x1080, 60 fps cap)")
+        say(
+            "WARNING: no settings backup to restore - settings.toml still holds the "
+            "capture profile (windowed 1920x1080, 60 fps cap)"
+        )
 
 
 # ------------------------------------------------------------------ window
@@ -116,7 +130,7 @@ def place_window():
     if not hwnd:
         raise RuntimeError("game window never appeared")
     user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-    CX, CY = 1920, 1024  # client origin: bottom-right quadrant, bottom edge
+    cx, cy = 1920, 1024  # client origin: bottom-right quadrant, bottom edge
     # above the taskbar (owner's overlay bars sit over the top-left, and the
     # taskbar overlays the screen's bottom strip; the game owns this rect)
     for _ in range(10):
@@ -125,12 +139,13 @@ def place_window():
         x, y, cw, ch = client_rect(hwnd)
         ow = (wr.right - wr.left) - cw + 1920
         oh = (wr.bottom - wr.top) - ch + 1080
-        # outer position so the client area lands exactly at (CX, CY)
-        user32.SetWindowPos(hwnd, 0, CX - (x - wr.left), CY - (y - wr.top),
-                            ow, oh, 0x0004)  # SWP_NOZORDER
+        # outer position so the client area lands exactly at (cx, cy)
+        user32.SetWindowPos(
+            hwnd, 0, cx - (x - wr.left), cy - (y - wr.top), ow, oh, 0x0004
+        )  # SWP_NOZORDER
         time.sleep(0.4)
         x, y, cw, ch = client_rect(hwnd)
-        if (x, y, cw, ch) == (CX, CY, 1920, 1080):
+        if (x, y, cw, ch) == (cx, cy, 1920, 1080):
             break
     RECT.update(x=x, y=y, w=cw, h=ch)
     drive.focus(hwnd)
@@ -138,6 +153,7 @@ def place_window():
     if (RECT["w"], RECT["h"]) != (1920, 1080):
         raise RuntimeError(f"client area is {RECT['w']}x{RECT['h']}, not 1920x1080")
     return hwnd
+
 
 def pin_topmost():
     """Keep the game above every other window (incl. this session's terminal)."""
@@ -168,14 +184,41 @@ def record(slug, seconds, action=None):
     """
     pin_topmost()
     out = RAW / f"{slug}.mp4"
-    log = open(DBG / f"ffmpeg_{slug}.log", "wb")
+    log = (DBG / f"ffmpeg_{slug}.log").open("wb")
     p = subprocess.Popen(
-        [str(FF), "-y", "-f", "gdigrab", "-framerate", "60", "-draw_mouse", "0",
-         "-offset_x", str(RECT["x"]), "-offset_y", str(RECT["y"]),
-         "-video_size", f"{RECT['w']}x{RECT['h']}", "-i", "desktop",
-         "-c:v", "libx264", "-preset", "veryfast", "-crf", "16",
-         "-pix_fmt", "yuv420p", "-r", "60", str(out)],
-        stdin=subprocess.PIPE, stdout=log, stderr=log)
+        [
+            str(FF),
+            "-y",
+            "-f",
+            "gdigrab",
+            "-framerate",
+            "60",
+            "-draw_mouse",
+            "0",
+            "-offset_x",
+            str(RECT["x"]),
+            "-offset_y",
+            str(RECT["y"]),
+            "-video_size",
+            f"{RECT['w']}x{RECT['h']}",
+            "-i",
+            "desktop",
+            "-c:v",
+            "libx264",
+            "-preset",
+            "veryfast",
+            "-crf",
+            "16",
+            "-pix_fmt",
+            "yuv420p",
+            "-r",
+            "60",
+            str(out),
+        ],
+        stdin=subprocess.PIPE,
+        stdout=log,
+        stderr=log,
+    )
     time.sleep(0.6)
     t0 = time.time()
     if action:
@@ -189,12 +232,13 @@ def record(slug, seconds, action=None):
         p.kill()
         p.wait()
     log.close()
-    say(f"recorded {slug} -> {out} ({out.stat().st_size/1e6:.1f} MB)")
+    say(f"recorded {slug} -> {out} ({out.stat().st_size / 1e6:.1f} MB)")
     return out if gate_take(slug, out) else None
 
 
 def key_hold(vk, seconds, pulses=None):
     hwnd = drive.window()
+
     def go():
         if pulses:
             n, on, off = pulses
@@ -207,13 +251,17 @@ def key_hold(vk, seconds, pulses=None):
             user32.PostMessageW(hwnd, 0x100, vk, 1)
             time.sleep(seconds)
             user32.PostMessageW(hwnd, 0x101, vk, 0xC0000001)
+
     return go
 
 
 def probe(path, at=1.0):
     out = DBG / f"probe_{path.stem}_{at}.png"
-    subprocess.run([str(FF), "-y", "-ss", str(at), "-i", str(path),
-                    "-frames:v", "1", str(out)], capture_output=True)
+    subprocess.run(
+        [str(FF), "-y", "-ss", str(at), "-i", str(path), "-frames:v", "1", str(out)],
+        capture_output=True,
+        check=False,
+    )
     return out
 
 
@@ -240,14 +288,36 @@ def gate_take(slug, path):
         mean, std, colours = frame_stats(s1)
         grab_d = drive._dist(drive._sig(Image.open(s1)), drive._sig(client_grab()))
         frozen = drive._dist(drive._sig(Image.open(s1)), drive._sig(Image.open(s2)))
-        pr = subprocess.run([str(FFP), "-v", "error", "-select_streams", "v:0",
-                             "-show_entries", "stream=width,height,r_frame_rate,codec_name",
-                             "-of", "csv=p=0", str(path)], capture_output=True, text=True).stdout.strip()
-        say(f"gate {slug}: mean={mean:.1f} std={std:.1f} colours={colours} "
-            f"grab_diff={grab_d:.1f} motion={frozen:.2f} probe={pr}")
-        ok = (mean >= 12 and std >= 4 and colours >= 24 and grab_d <= 55
-              and (frozen >= 0.15 or grab_d <= 10)
-              and "1920,1080" in pr and "h264" in pr)
+        pr = subprocess.run(
+            [
+                str(FFP),
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "stream=width,height,r_frame_rate,codec_name",
+                "-of",
+                "csv=p=0",
+                str(path),
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        ).stdout.strip()
+        say(
+            f"gate {slug}: mean={mean:.1f} std={std:.1f} colours={colours} "
+            f"grab_diff={grab_d:.1f} motion={frozen:.2f} probe={pr}"
+        )
+        ok = (
+            mean >= 12
+            and std >= 4
+            and colours >= 24
+            and grab_d <= 55
+            and (frozen >= 0.15 or grab_d <= 10)
+            and "1920,1080" in pr
+            and "h264" in pr
+        )
         if ok and REQUIRE_HUD:
             hud_ok, n = hud_present(Image.open(s1))
             if not hud_ok:
@@ -259,6 +329,7 @@ def gate_take(slug, path):
         say(f"GATE FAILED for {slug}: deleted, not shipped")
         return False
     return True
+
 
 def hud_present(img, min_px=300):
     """True when the modern HUD's motive bars are on screen.
@@ -321,13 +392,20 @@ def keep(slug, what, best_in, best_out, note):
     if not (RAW / f"{slug}.mp4").exists():
         say(f"skip {slug}: no gated clip on disk")
         return
-    MANIFEST.append({"file": f"{slug}.mp4", "what": what,
-                     "best_in": best_in, "best_out": best_out, "note": note})
+    MANIFEST.append(
+        {
+            "file": f"{slug}.mp4",
+            "what": what,
+            "best_in": best_in,
+            "best_out": best_out,
+            "note": note,
+        }
+    )
     say(f"keep {slug} [{best_in}-{best_out}] {note}")
 
 
 def main():
-    global RAW, REQUIRE_HUD
+    global RAW, REQUIRE_HUD  # noqa: PLW0603
     only = None
     if "--only" in sys.argv:
         only = set(sys.argv[sys.argv.index("--only") + 1].split(","))
@@ -335,6 +413,7 @@ def main():
         # a verification run must not clobber footage a trailer is already cut from
         RAW = Path(sys.argv[sys.argv.index("--raw") + 1])
         RAW.mkdir(parents=True, exist_ok=True)
+
     def want(slug):
         return only is None or slug in only
 
@@ -367,8 +446,13 @@ def main():
         validity_gate()
         if want("intro_movie"):
             record("intro_movie", 8)
-            keep("intro_movie", "intro movie playing (gamma-bypass movie path)",
-                 0.8, 7.2, "movie frames, check stills")
+            keep(
+                "intro_movie",
+                "intro movie playing (gamma-bypass movie path)",
+                0.8,
+                7.2,
+                "movie frames, check stills",
+            )
         to_menu()
         snap("title")
         if want("title"):
@@ -411,45 +495,90 @@ def main():
 
         if want("station_establish"):
             record("station_establish", 7)
-            keep("station_establish", "wide still view of the platform",
-                 1.0, 6.0, "static establish; verify framing in stills")
+            keep(
+                "station_establish",
+                "wide still view of the platform",
+                1.0,
+                6.0,
+                "static establish; verify framing in stills",
+            )
         if want("station_orbit"):
             record("station_orbit", 9, action=key_hold(VK["E"], 0, pulses=(7, 0.7, 0.35)))
-            keep("station_orbit", "slow camera rotation over the platform",
-                 1.0, 8.0, "E pulses; smooth slow orbit")
+            keep(
+                "station_orbit",
+                "slow camera rotation over the platform",
+                1.0,
+                8.0,
+                "E pulses; smooth slow orbit",
+            )
         if want("camera_zoom"):
+
             def zoom():
                 key_hold(VK["F"], 3.2)()
                 time.sleep(0.4)
                 key_hold(VK["R"], 3.2)()
+
             record("camera_zoom", 9, action=zoom)
-            keep("camera_zoom", "slow zoom out to the overhead reveal, then in",
-                 0.8, 8.2, "F out, R in")
+            keep(
+                "camera_zoom",
+                "slow zoom out to the overhead reveal, then in",
+                0.8,
+                8.2,
+                "F out, R in",
+            )
         if want("walk"):
             record("walk", 8, action=key_hold(VK["W"], 5.5))
             keep("walk", "the sim walking (WASD)", 1.0, 6.5, "W held")
         if want("hud_motives"):
             record("hud_motives", 7)
-            keep("hud_motives", "modern HUD: motive bars, reputation/clock, bottom-right task",
-                 1.0, 6.0, "verify HUD regions in stills")
+            keep(
+                "hud_motives",
+                "modern HUD: motive bars, reputation/clock, bottom-right task",
+                1.0,
+                6.0,
+                "verify HUD regions in stills",
+            )
         if want("pie_menu"):
             # walk a touch toward something/NPC then A to open interactions
             key_hold(VK["W"], 1.2)()
-            record("pie_menu", 8, action=lambda: (time.sleep(1.0), press("SPACE", after=0.2), time.sleep(4)))
-            keep("pie_menu", "interaction pie menu opening", 1.5, 7.0,
-                 "A near object/NPC; verify pie in stills, skip if absent")
+            record(
+                "pie_menu",
+                8,
+                action=lambda: (time.sleep(1.0), press("SPACE", after=0.2), time.sleep(4)),
+            )
+            keep(
+                "pie_menu",
+                "interaction pie menu opening",
+                1.5,
+                7.0,
+                "A near object/NPC; verify pie in stills, skip if absent",
+            )
             press("ESC", after=0.6)
         if want("dialogue"):
-            record("dialogue", 8, action=lambda: (time.sleep(1.0), press("SPACE", after=0.2), time.sleep(4)))
-            keep("dialogue", "NPC dialogue card", 1.5, 7.0,
-                 "attempt only; verify card in stills, skip if absent")
+            record(
+                "dialogue",
+                8,
+                action=lambda: (time.sleep(1.0), press("SPACE", after=0.2), time.sleep(4)),
+            )
+            keep(
+                "dialogue",
+                "NPC dialogue card",
+                1.5,
+                7.0,
+                "attempt only; verify card in stills, skip if absent",
+            )
             press("ESC", after=0.6)
         if want("fps_graph"):
             drive.focus()
             drive.tap(VK["F2"], after=0.8)
             record("fps_graph", 7, action=key_hold(VK["E"], 0, pulses=(4, 0.6, 0.4)))
-            keep("fps_graph", "F2 frame-time graph over gameplay",
-                 1.0, 6.0, "graph overlay visible; verify in stills")
+            keep(
+                "fps_graph",
+                "F2 frame-time graph over gameplay",
+                1.0,
+                6.0,
+                "graph overlay visible; verify in stills",
+            )
             drive.focus()
             drive.tap(VK["F2"], after=0.5)
 

@@ -24,9 +24,16 @@ REF.mkdir(parents=True, exist_ok=True)
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 
 VK = {
-    "ENTER": 0x0D, "ESC": 0x1B, "SPACE": 0x20, "TAB": 0x09,
-    "LEFT": 0x25, "UP": 0x26, "RIGHT": 0x27, "DOWN": 0x28,
-    "F1": 0x70, "F2": 0x71,
+    "ENTER": 0x0D,
+    "ESC": 0x1B,
+    "SPACE": 0x20,
+    "TAB": 0x09,
+    "LEFT": 0x25,
+    "UP": 0x26,
+    "RIGHT": 0x27,
+    "DOWN": 0x28,
+    "F1": 0x70,
+    "F2": 0x71,
     **{c: ord(c) for c in "WASDQERFZXCV"},
 }
 
@@ -35,25 +42,33 @@ WM_KEYDOWN, WM_KEYUP, WM_CHAR = 0x100, 0x101, 0x102
 
 def launch():
     """Start the game detached so it outlives this call."""
-    return subprocess.Popen([str(RUN / "Urbz.exe")], cwd=str(RUN),
-                            env=dict(os.environ, XBE_SKIP_LAUNCHER="1"),
-                            creationflags=0x8 | 0x200)
+    return subprocess.Popen(
+        [str(RUN / "Urbz.exe")],
+        cwd=str(RUN),
+        env=dict(os.environ, XBE_SKIP_LAUNCHER="1"),
+        creationflags=0x8 | 0x200,
+    )
 
 
 def running():
-    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Urbz.exe"],
-                         capture_output=True, text=True).stdout
+    out = subprocess.run(
+        ["tasklist", "/FI", "IMAGENAME eq Urbz.exe"], capture_output=True, text=True, check=False
+    ).stdout
     return "Urbz.exe" in out
 
 
 def kill():
-    subprocess.run(["taskkill", "/F", "/IM", "Urbz.exe"], capture_output=True)
+    subprocess.run(["taskkill", "/F", "/IM", "Urbz.exe"], capture_output=True, check=False)
     time.sleep(2)
 
 
 def _game_pids():
-    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Urbz.exe", "/FO", "CSV", "/NH"],
-                         capture_output=True, text=True).stdout
+    out = subprocess.run(
+        ["tasklist", "/FI", "IMAGENAME eq Urbz.exe", "/FO", "CSV", "/NH"],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout
     pids = set()
     for ln in out.splitlines():
         parts = [p.strip('"') for p in ln.split('","')]
@@ -97,10 +112,10 @@ def focus(hwnd=None, verify=True):
     hwnd = hwnd or window()
     if not hwnd:
         return 0
-    SW_RESTORE = 9
+    sw_restore = 9
     me = ctypes.windll.kernel32.GetCurrentThreadId()
     other = user32.GetWindowThreadProcessId(hwnd, None)
-    user32.ShowWindow(hwnd, SW_RESTORE)
+    user32.ShowWindow(hwnd, sw_restore)
     user32.AttachThreadInput(me, other, True)
     user32.BringWindowToTop(hwnd)
     user32.SetForegroundWindow(hwnd)
@@ -141,7 +156,7 @@ def _sig(img, n=24):
 
 
 def _dist(a, b):
-    return sum(abs(x - y) for x, y in zip(a, b)) / len(a)
+    return sum(abs(x - y) for x, y in zip(a, b, strict=False)) / len(a)
 
 
 def settled(timeout=90, quiet=1.6, poll=0.5, tol=4.0):
@@ -180,12 +195,12 @@ def match(img=None, tol=14.0):
 
 
 def log_path():
-    return sorted((RUN / "logs").glob("urbz_*.log"), key=lambda f: f.stat().st_mtime)[-1]
+    return sorted((RUN / "logs").glob("urbz_*.log"), key=lambda f: f.stat().st_mtime)[-1]  # noqa: FURB192
 
 
 def log_lines(*needles, limit=40, strip=True):
     txt = log_path().read_text(errors="ignore")
-    out = [l for l in txt.splitlines() if any(n in l for n in needles)]
+    out = [line for line in txt.splitlines() if any(n in line for n in needles)]
     if strip:
-        out = [l.split("] ")[-1] for l in out]
+        out = [line.split("] ")[-1] for line in out]
     return out[:limit]
