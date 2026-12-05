@@ -10,7 +10,7 @@
 
 ## Tool
 
-`D:/Urbz/tools/xiso_extract.py` — a stdlib-only XDVDFS reader with subcommands `info`, `list`, and `extract`.
+`D:/Urbz/tools/xiso_extract.py` - a stdlib-only XDVDFS reader with subcommands `info`, `list`, and `extract`.
 
 ## Reproduce
 
@@ -22,7 +22,7 @@ uv run tools/xiso_extract.py extract "Urbz, The - Sims in the City (USA).iso" as
 
 ## Volume geometry
 
-- Partition base: `0x00000000` — the image is a bare game partition, not a full dual-layer dump.
+- Partition base: `0x00000000` - the image is a bare game partition, not a full dual-layer dump.
 - Root directory sector: 264 (offset `0x84000`).
 - Root table size: 120 bytes.
 - Volume FILETIME: `0x01C4B016DBFD82D0`.
@@ -37,8 +37,8 @@ The `extract` run wrote 44 files, 1,591,014,717 bytes, into `D:/Urbz/assets`.
 
 | Path | Size (bytes) | Notes |
 |---|---|---|
-| `DATA/` | — | 23 entries: `.arc` archives plus `index*.ind`, `audiostr.xsb`/`audiostr.xwb` XACT sound bank/wave bank |
-| `movies/` | — | 19 `.xmv` files: USA and PAL variants of the EA logo, attract, intro and ending videos |
+| `DATA/` | - | 23 entries: `.arc` archives plus `index*.ind`, `audiostr.xsb`/`audiostr.xwb` XACT sound bank/wave bank |
+| `movies/` | - | 19 `.xmv` files: USA and PAL variants of the EA logo, attract, intro and ending videos |
 | `default.xbe` | 3,035,136 | Executable, magic `XBEH`, SHA-1 `5712b6a3e2eaaacfcae228cf6154ade499a0033c` |
 | `DEFAULT.NGH` | 1,042,432 | |
 | `urbz.bin` | 2,960 | |
