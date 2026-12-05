@@ -36,6 +36,7 @@ WM_KEYDOWN, WM_KEYUP, WM_CHAR = 0x100, 0x101, 0x102
 def launch():
     """Start the game detached so it outlives this call."""
     return subprocess.Popen([str(RUN / "Urbz.exe")], cwd=str(RUN),
+                            env=dict(os.environ, XBE_SKIP_LAUNCHER="1"),
                             creationflags=0x8 | 0x200)
 
 

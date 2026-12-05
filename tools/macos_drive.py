@@ -106,7 +106,8 @@ class Game:
                             str(self.exe), str(self.stage / "compiler")], check=True)
         self.log = self.stage / log
         full = {k: v for k, v in os.environ.items() if k not in SCRUBBED}
-        full.update(XBE_MUTE="1", XBE_CAPTURE_DIR=str(self.stage / "cap"), XBE_CAPTURE_EVERY="60")
+        full.update(XBE_MUTE="1", XBE_SKIP_LAUNCHER="1", XBE_CAPTURE_DIR=str(self.stage / "cap"),
+                    XBE_CAPTURE_EVERY="60")
         full.update(env)
         self.out = open(self.log, "w")
         self.proc = subprocess.Popen([str(self.exe)], cwd=self.stage, env=full,
