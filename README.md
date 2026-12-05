@@ -132,7 +132,7 @@ Measured on an M2 Pro with macOS 27.2: in the menus a capture of every 120th fra
 2.0 s, which is 60 frames per second. In the Create-an-Urb room (585 draws per frame) a capture
 of every 60th frame arrived every 1.05 to 1.1 s, and writing a capture takes part of that time.
 
-This branch sits on the SDK branch `port/tgp482-main`, which is TGP482's current `main` plus the
+This branch sits on the SDK branch `main` of julian-perge/XboxXBERecomp, which is TGP482's current `main` plus the
 macOS and Linux platform code. Compared with the `master` branch of this repository:
 
 - The F1 panel has the aspect ratio and ultrawide rows again, and the HDR rows on Windows only.
