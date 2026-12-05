@@ -161,13 +161,13 @@ of focus.
 - `city [vulkan|d3d12|d3d11]`: the game boots in the named renderer, is walked from the boot
   movies through Create-an-Urb into the city, and the frame it presents on the rooftop where the
   game starts is not black.
-- `display`: the game starts in a 1280x960 window. In Vulkan the city must fill the window, and the Aspect ratio, Ultrawide, Resolution and Display mode
-  rows of the F1 panel are changed. After each change the presented picture must have the place
-  and size that the settings give it. What the Ultrawide row says decides what a shape wider than
-  16:9 must show. Then in Direct3D 12, on a display that Windows runs in HDR when there is one,
-  the HDR rows are changed: the log and the HDR row must follow each change, and on an HDR
-  display Paper white and Peak brightness must change the white of the picture. Save must write
-  the rows to `settings.toml`.
+- `display`: the game starts in a 1280x960 window. In Vulkan the city must fill the window, and
+  the Aspect ratio, Ultrawide, Resolution and Display mode rows of the F1 panel are changed. After
+  each change the presented picture must have the place and size that the settings give it. What
+  the Ultrawide row says decides what a shape wider than 16:9 must show. Then in Direct3D 12, on a
+  display that Windows runs in HDR when there is one, the HDR rows are changed: the log and the HDR
+  row must follow each change, and on an HDR display the white level in the log must follow Paper
+  white and Peak brightness. Save must write the rows to `settings.toml`.
 - `perf <renderer> <label>`: the same walk. The Urb stands on the rooftop, and the check reads
   the `perf:` lines of the log and writes their median, lowest and highest value to
   `perf-<label>.json`.

@@ -13,14 +13,14 @@
 #        <evidence>/city-<renderer>.png.
 # display The game starts in a 1280x960 window with aspect_ratio "auto" and hdr "on". In Vulkan the
 #        city must fill the window, and the aspect ratio, ultrawide, resolution and display mode
-#        rows of the F1 panel are changed through URBZ_PANEL. After
-#        each change the picture the game presents (XBE_CAPTURE_PRESENT) must have the place and
-#        size that the settings give it. What the Ultrawide row says decides what a shape wider
-#        than 16:9 must show. Then in Direct3D 12, on a display that Windows runs in HDR when one is
-#        connected, the HDR rows are changed: the swap chain line of the log and the status line of
-#        the HDR row must follow each change, and a picture of the window must show the panel. On
-#        an HDR display Paper white and Peak brightness must change the white of the picture. Save
-#        must write the rows to settings.toml. The pictures go to <evidence>/display.
+#        rows of the F1 panel are changed through URBZ_PANEL. After each change the picture the game
+#        presents (XBE_CAPTURE_PRESENT) must have the place and size that the settings give it. What
+#        the Ultrawide row says decides what a shape wider than 16:9 must show. Then in Direct3D 12,
+#        on a display that Windows runs in HDR when one is connected, the HDR rows are changed: the
+#        swap chain line of the log and the status line of the HDR row must follow each change, and
+#        a picture of the window must show the panel. On an HDR display the white level in that log
+#        line must follow Paper white and Peak brightness. Save must write the rows to
+#        settings.toml. The pictures go to <evidence>/display.
 # perf   perf <renderer> <label> [options]. The same walk. The Urb stands on the rooftop and the
 #        game waits for the player, so every run draws the same scene. The people there move, so
 #        two runs do not draw the same frames. The check reads the lines the game logs once a
