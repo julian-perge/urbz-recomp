@@ -1,5 +1,10 @@
 # Input path and raw draw path — The Urbz: Sims in the City (XBE static recomp)
 
+> **History.** This file is research from 2026-10-14 to 2026-10-16, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `urbz-port-fixes`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
+> switches and numbers below are from the old base and can be wrong for the current one.
+> [sdk.md](sdk.md) has the differences.
+
 All addresses are guest addresses in `out/game.exe` (flat 1:1 map, base 0x10000).
 "Matched" means `config/game.toml [symbols]` has a non-zero address for the name, so the
 SDK interposes a host implementation; "unmatched" (`= 0`) means the image's original XDK

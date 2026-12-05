@@ -1,5 +1,10 @@
 # Kernel import coverage
 
+> **History.** This file is research from 2026-10-14, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `urbz-port-fixes`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
+> switches and numbers below are from the old base and can be wrong for the current one.
+> [sdk.md](sdk.md) has the differences.
+
 `default.xbe` imports 124 xboxkrnl ordinals. The SDK runtime registers 269 exports; 124 of this game's imports are covered, 0 are not.
 
 An uncovered import logs `boot: kernel import <n> (<name>) has no implementation` at boot
