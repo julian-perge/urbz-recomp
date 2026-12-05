@@ -20,7 +20,7 @@ from pathlib import Path
 
 from PIL import Image, ImageGrab
 
-ROOT = Path(r"D:/Urbz")
+ROOT = Path(__file__).resolve().parent.parent
 RUN = ROOT / "out/build/release"
 SHOTS = ROOT / "out/shots"
 REF = SHOTS / "ref"
