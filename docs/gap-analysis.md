@@ -13,7 +13,7 @@ Imports are bound by ordinal: the runtime registers exports into a 400-slot tabl
 Nothing is silently stubbed.
 
 ```
-python tools/kernel_coverage.py assets/default.xbe --markdown docs/kernel-coverage.md
+uv run tools/kernel_coverage.py assets/default.xbe --markdown docs/kernel-coverage.md
 default.xbe: 124 kernel imports
   implemented by the SDK runtime: 124
   not implemented (traps if called): 0

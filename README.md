@@ -112,7 +112,7 @@ To build it from source on an Apple Silicon Mac:
 1. Install the tools: the Xcode command line tools, and
    `brew install cmake ninja vulkan-loader vulkan-headers molten-vk`.
 2. Put `default.xbe`, `DATA` and `movies` from your disc in `assets/`
-   (`python3 tools/xiso_extract.py extract "<your>.iso" assets`).
+   (`uv run tools/xiso_extract.py extract "<your>.iso" assets`).
 3. Run `./build.sh`. It takes the `macos-release` preset and builds a Mach-O arm64 `Urbz`
    into `out/build/macos-release`, with the game's translated code as `Urbz.dylib` beside it.
 4. Start the game with `./out/build/macos-release/Urbz`.
@@ -240,12 +240,12 @@ release when one is there.
    folders in `assets/`.
 2. Extract it:
    ```
-   python tools/xiso_extract.py info    "<your>.iso"
-   python tools/xiso_extract.py extract "<your>.iso" assets
+   uv run tools/xiso_extract.py info    "<your>.iso"
+   uv run tools/xiso_extract.py extract "<your>.iso" assets
    ```
 3. Check that the XBE is the one this configuration targets:
    ```
-   python tools/xbe_info.py assets/default.xbe --json build/xbe_info.json --markdown docs/xbe-analysis.md
+   uv run tools/xbe_info.py assets/default.xbe --json build/xbe_info.json --markdown docs/xbe-analysis.md
    ```
    The SHA-1 must match the table above.
 4. Install the toolchain and build.
