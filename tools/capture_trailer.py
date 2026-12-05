@@ -37,7 +37,7 @@ from ctypes import wintypes
 from pathlib import Path
 from typing import TypedDict
 
-ROOT = Path(r"D:/Urbz")
+ROOT = Path(__file__).resolve().parent.parent
 RUN = ROOT / "out/build/release"
 RAW = ROOT / "out/trailer/raw"
 DBG = ROOT / "out/trailer/debug"
