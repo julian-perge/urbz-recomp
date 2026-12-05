@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.15"
 # dependencies = []
@@ -15,12 +15,10 @@ runs during frame extraction so the net is not fed the sources' wmv2 block noise
 net amplifies that noise into visible blotches on flat walls and skin otherwise.
 
 run from the repo root:
-    python tools/upscale_movies.py
-    python tools/upscale_movies.py --only urbz_intro --force
-    python tools/upscale_movies.py --dry-run
+    uv run tools/upscale_movies.py
+    uv run tools/upscale_movies.py --only urbz_intro --force
+    uv run tools/upscale_movies.py --dry-run
 """
-
-from __future__ import annotations
 
 import argparse
 import json
@@ -104,7 +102,7 @@ def check_tools() -> None:
         )
 
 
-def run(cmd: list[str], *, capture: bool = True) -> subprocess.CompletedProcess:
+def run(cmd: list[str], *, capture: bool = True) -> subprocess.CompletedProcess[str]:
     proc = subprocess.run(cmd, capture_output=capture, text=True, check=False)
     if proc.returncode != 0:
         tail = (proc.stderr or proc.stdout or "")[-2000:]
@@ -112,7 +110,7 @@ def run(cmd: list[str], *, capture: bool = True) -> subprocess.CompletedProcess:
     return proc
 
 
-def probe_stream(path: Path, entries: str, *, count_frames: bool = False) -> dict:
+def probe_stream(path: Path, entries: str, *, count_frames: bool = False) -> dict[str, str | int]:
     cmd = [
         str(FFPROBE),
         "-v",
@@ -234,7 +232,7 @@ def extract_frames(movie: Movie, dst: Path) -> list[Path]:
     return frames
 
 
-def start_encoder(movie: Movie) -> subprocess.Popen:
+def start_encoder(movie: Movie) -> subprocess.Popen[bytes]:
     movie.out.parent.mkdir(parents=True, exist_ok=True)
     fps = f"{movie.fps.numerator}/{movie.fps.denominator}"
     cmd = [
@@ -273,9 +271,16 @@ def start_encoder(movie: Movie) -> subprocess.Popen:
     return subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
 
 
-def feeder(enc: subprocess.Popen, work: queue.Queue) -> None:
+def feeder(
+    enc: subprocess.Popen[bytes],
+    work: queue.Queue[tuple[Path, int] | None],
+    errors: list[BaseException],
+) -> None:
     """Streams finished chunks into the encoder so the gpu can run the next chunk."""
     try:
+        sink = enc.stdin
+        if sink is None:
+            raise PipelineError("the encoder has no stdin pipe")
         while True:
             chunk = work.get()
             if chunk is None:
@@ -287,10 +292,10 @@ def feeder(enc: subprocess.Popen, work: queue.Queue) -> None:
                     f"upscaler produced {len(files)} of {expected} frames in {chunk_dir}"
                 )
             for f in files:
-                enc.stdin.write(f.read_bytes())
+                sink.write(f.read_bytes())
             shutil.rmtree(chunk_dir, ignore_errors=True)
     except BaseException as exc:  # noqa: BLE001  # surfaced by the main thread after join
-        feeder.error = exc  # type: ignore[attr-defined]
+        errors.append(exc)
         # keep draining so neither the producer's next put nor its sentinel can wedge
         # on the bounded queue while this thread is gone.
         while True:
@@ -305,9 +310,9 @@ def upscale(movie: Movie, work_dir: Path, chunk_size: int) -> None:
     frames = extract_frames(movie, src_dir)
 
     enc = start_encoder(movie)
-    work: queue.Queue = queue.Queue(maxsize=1)
-    feeder.error = None  # type: ignore[attr-defined]
-    thread = threading.Thread(target=feeder, args=(enc, work), daemon=True)
+    work: queue.Queue[tuple[Path, int] | None] = queue.Queue(maxsize=1)
+    errors: list[BaseException] = []
+    thread = threading.Thread(target=feeder, args=(enc, work, errors), daemon=True)
     thread.start()
 
     try:
@@ -342,8 +347,8 @@ def upscale(movie: Movie, work_dir: Path, chunk_size: int) -> None:
             )
             shutil.rmtree(chunk_in, ignore_errors=True)
             work.put((chunk_out, len(batch)))
-            if feeder.error:  # type: ignore[attr-defined]
-                raise feeder.error  # type: ignore[attr-defined,misc]
+            if errors:
+                raise errors[0]
             done = min(i + chunk_size, len(frames))
             print(f"    {movie.stem}: {done}/{len(frames)} frames", flush=True)
     finally:
@@ -354,8 +359,8 @@ def upscale(movie: Movie, work_dir: Path, chunk_size: int) -> None:
         err = enc.stderr.read().decode("utf-8", "replace") if enc.stderr else ""
         rc = enc.wait()
 
-    if feeder.error:  # type: ignore[attr-defined]
-        raise feeder.error  # type: ignore[attr-defined,misc]
+    if errors:
+        raise errors[0]
     if rc != 0:
         raise PipelineError(f"{movie.stem}: encoder failed ({rc})\n{err[-2000:]}")
 
@@ -364,7 +369,7 @@ def verify(movie: Movie) -> tuple[bool, str]:
     if not movie.out.is_file():
         return False, "missing"
     st = probe_stream(movie.out, "width,height,profile,pix_fmt,r_frame_rate")
-    problems = []
+    problems: list[str] = []
     if (int(st["width"]), int(st["height"])) != (movie.target_width, movie.target_height):
         problems.append(
             f"size {st['width']}x{st['height']} != {movie.target_width}x{movie.target_height}"
@@ -434,7 +439,7 @@ def main() -> int:
                     shutil.rmtree(work_dir, ignore_errors=True)
             shutil.rmtree(TMP_DIR, ignore_errors=True)
 
-        failed = []
+        failed: list[str] = []
         print("\nverification:")
         for m in movies:
             ok, detail = verify(m)

@@ -1,3 +1,4 @@
+#!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.15"
 # dependencies = ["pillow"]
@@ -19,19 +20,22 @@ boot -> skip movies -> title -> 1 Player -> Load Game -> the owner's save
 plus manifest.json (file/what/best_in/best_out/note). Restores
 settings.toml and kills the game on exit.
 
-Run:  python tools/capture_trailer.py [--only slug,slug] [--raw DIR] [--keep-open]
+Run:  uv run tools/capture_trailer.py [--only slug,slug] [--raw DIR] [--keep-open]
 Requires: out/build/release/Urbz.exe, tools/bin/ffmpeg.exe, PIL, and a save
 to load (hdd/E/UDATA/45410060/*/SaveGame beside the exe).
 """
 
+import argparse
 import ctypes
 import json
 import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from ctypes import wintypes
 from pathlib import Path
+from typing import TypedDict
 
 ROOT = Path(r"D:/Urbz")
 RUN = ROOT / "out/build/release"
@@ -46,19 +50,28 @@ sys.path.insert(0, str(ROOT / "tools"))
 import drive  # noqa: E402
 from PIL import Image, ImageStat  # noqa: E402
 
-user32 = ctypes.WinDLL("user32", use_last_error=True)
 VK = drive.VK
 RECT = {"x": 0, "y": 0, "w": 1920, "h": 1080}
-MANIFEST = []  # filled by keep()
+
+
+class ManifestEntry(TypedDict):
+    file: str
+    what: str
+    best_in: float
+    best_out: float
+    note: str
+
+
+MANIFEST: list[ManifestEntry] = []  # filled by keep()
 REQUIRE_HUD = False  # set once the save is loaded: gameplay takes must show the HUD
 
 
-def say(msg):
+def say(msg: str) -> None:
     print(f"[capture] {msg}", flush=True)
 
 
 # ---------------------------------------------------------------- settings
-def write_profile():
+def write_profile() -> None:
     BACKUP.parent.mkdir(parents=True, exist_ok=True)
     RAW.mkdir(parents=True, exist_ok=True)
     DBG.mkdir(parents=True, exist_ok=True)
@@ -83,8 +96,8 @@ def write_profile():
         "fps_cap": "60",
         "modern_hud": "true",
     }
-    seen = set()
-    out = []
+    seen: set[str] = set()
+    out: list[str] = []
     for ln in lines:
         key = ln.split("=")[0].strip() if "=" in ln else ""
         if key in want:
@@ -99,7 +112,7 @@ def write_profile():
     say(f"capture profile written (backup {BACKUP})")
 
 
-def restore_settings():
+def restore_settings() -> None:
     if BACKUP.exists():
         shutil.copy2(BACKUP, SETTINGS)
         BACKUP.unlink()
@@ -112,15 +125,16 @@ def restore_settings():
 
 
 # ------------------------------------------------------------------ window
-def client_rect(hwnd):
+def client_rect(hwnd: int) -> tuple[int, int, int, int]:
     pt = wintypes.POINT(0, 0)
     rc = wintypes.RECT()
-    user32.GetClientRect(hwnd, ctypes.byref(rc))
-    user32.ClientToScreen(hwnd, ctypes.byref(pt))
+    drive.user32().GetClientRect(hwnd, ctypes.byref(rc))
+    drive.user32().ClientToScreen(hwnd, ctypes.byref(pt))
     return pt.x, pt.y, rc.right - rc.left, rc.bottom - rc.top
 
 
-def place_window():
+def place_window() -> int:
+    user32 = drive.user32()
     hwnd = 0
     for _ in range(60):
         hwnd = drive.window()
@@ -155,11 +169,12 @@ def place_window():
     return hwnd
 
 
-def pin_topmost():
+def pin_topmost() -> int:
     """Keep the game above every other window (incl. this session's terminal)."""
     hwnd = drive.window()
     if not hwnd:
         return 0
+    user32 = drive.user32()
     x, y, w, h = client_rect(hwnd)
     if (w, h) != (1920, 1080):
         place_window()
@@ -174,7 +189,7 @@ def pin_topmost():
 # ----------------------------------------------------------------- capture
 
 
-def record(slug, seconds, action=None):
+def record(slug: str, seconds: float, action: Callable[[], object] | None = None) -> Path | None:
     """One gdigrab take of the client rect (game pinned topmost + foreground).
 
     OBS win-capture/WGC/game-capture/monitor all returned pure black for
@@ -236,10 +251,13 @@ def record(slug, seconds, action=None):
     return out if gate_take(slug, out) else None
 
 
-def key_hold(vk, seconds, pulses=None):
+def key_hold(
+    vk: int, seconds: float, pulses: tuple[int, float, float] | None = None
+) -> Callable[[], None]:
     hwnd = drive.window()
+    user32 = drive.user32()
 
-    def go():
+    def go() -> None:
         if pulses:
             n, on, off = pulses
             for _ in range(n):
@@ -255,7 +273,7 @@ def key_hold(vk, seconds, pulses=None):
     return go
 
 
-def probe(path, at=1.0):
+def probe(path: Path, at: float = 1.0) -> Path:
     out = DBG / f"probe_{path.stem}_{at}.png"
     subprocess.run(
         [str(FF), "-y", "-ss", str(at), "-i", str(path), "-frames:v", "1", str(out)],
@@ -265,21 +283,21 @@ def probe(path, at=1.0):
     return out
 
 
-def frame_stats(img_path):
+def frame_stats(img_path: Path) -> tuple[float, float, int]:
     im = Image.open(img_path).convert("L")
     stat = ImageStat.Stat(im)
     px = im.resize((64, 36))
-    colours = len(set(px.getdata()))
+    colours = len(set(px.tobytes()))
     return stat.mean[0], stat.stddev[0], colours
 
 
-def client_grab():
+def client_grab() -> Image.Image:
     """Screenshot cropped to the game client area (what gdigrab should see)."""
     full = drive.grab()
     return full.crop((RECT["x"], RECT["y"], RECT["x"] + RECT["w"], RECT["y"] + RECT["h"]))
 
 
-def gate_take(slug, path):
+def gate_take(slug: str, path: Path) -> bool:
     """A take ships only if it is verifiably the game. Failure deletes it."""
     s1, s2 = probe(path, 1.0), probe(path, 2.5)
     ok = s1.exists() and s2.exists()
@@ -331,7 +349,7 @@ def gate_take(slug, path):
     return True
 
 
-def hud_present(img, min_px=300):
+def hud_present(img: Image.Image, min_px: int = 300) -> tuple[bool, int]:
     """True when the modern HUD's motive bars are on screen.
 
     The bars are the one thing no menu or dialog draws: measured 883-2621 bright-green
@@ -342,11 +360,16 @@ def hud_present(img, min_px=300):
     im = img.convert("RGB")
     w, h = im.size
     band = im.crop((int(w * 0.02), int(h * 0.88), int(w * 0.40), int(h * 0.98)))
-    n = sum(1 for r, g, b in band.getdata() if g > 110 and g > r * 1.25 and g > b * 1.6)
+    raw = band.tobytes()
+    n = sum(
+        1
+        for r, g, b in zip(raw[0::3], raw[1::3], raw[2::3], strict=True)
+        if g > 110 and g > r * 1.25 and g > b * 1.6
+    )
     return n >= min_px, n
 
 
-def wait_for_gameplay(timeout=150):
+def wait_for_gameplay(timeout: float = 150) -> bool:
     """Block until the HUD says we are actually in the world."""
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -358,7 +381,7 @@ def wait_for_gameplay(timeout=150):
     return False
 
 
-def validity_gate():
+def validity_gate() -> None:
     say("validity gate: probe take")
     for attempt in range(3):
         p = record("__probe", 4)
@@ -373,7 +396,7 @@ def validity_gate():
 
 
 # ------------------------------------------------------------------ driving
-def snap(name):
+def snap(name: str) -> str:
     img = client_grab().resize((1280, 720))
     p = DBG / f"{name}.png"
     img.save(p)
@@ -382,13 +405,13 @@ def snap(name):
     return str(p)
 
 
-def press(key, after=0.8):
+def press(key: str | int, after: float = 0.8) -> None:
     pin_topmost()
     drive.tap(VK[key] if isinstance(key, str) else key, after=after)
     drive.settled(timeout=25)
 
 
-def keep(slug, what, best_in, best_out, note):
+def keep(slug: str, what: str, best_in: float, best_out: float, note: str) -> None:
     if not (RAW / f"{slug}.mp4").exists():
         say(f"skip {slug}: no gated clip on disk")
         return
@@ -404,25 +427,34 @@ def keep(slug, what, best_in, best_out, note):
     say(f"keep {slug} [{best_in}-{best_out}] {note}")
 
 
-def main():
+def main() -> None:
     global RAW, REQUIRE_HUD  # noqa: PLW0603
-    only = None
-    if "--only" in sys.argv:
-        only = set(sys.argv[sys.argv.index("--only") + 1].split(","))
-    if "--raw" in sys.argv:
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument("--only", metavar="LIST", help="record these shots only: slug,slug")
+    ap.add_argument("--raw", metavar="PATH", type=Path, help="folder that gets the clips")
+    ap.add_argument("--keep-open", action="store_true", help="leave the game running at the end")
+    args = ap.parse_args()
+    if sys.platform != "win32":
+        sys.exit("capture_trailer.py records the Windows build and runs on Windows only")
+    only: set[str] | None = None
+    if args.only is not None:
+        only = set(args.only.split(","))
+    if args.raw is not None:
         # a verification run must not clobber footage a trailer is already cut from
-        RAW = Path(sys.argv[sys.argv.index("--raw") + 1])
+        RAW = args.raw
         RAW.mkdir(parents=True, exist_ok=True)
 
-    def want(slug):
+    def want(slug: str) -> bool:
         return only is None or slug in only
 
-    crashes_before = set()
+    crashes_before: set[str] = set()
     cd = Path.home() / "AppData/Local/CrashDumps"
     if cd.exists():
         crashes_before = {p.name for p in cd.glob("Urbz*")}
 
-    def boot():
+    def boot() -> int:
         if drive.running():
             drive.kill()
         drive.launch()
@@ -431,7 +463,7 @@ def main():
         time.sleep(6)  # boot splash -> movies begin
         return hwnd
 
-    def to_menu():
+    def to_menu() -> None:
         """Skip movies, land on the main menu (1/2 Player, Credits)."""
         for _ in range(4):
             if drive.match(client_grab().resize((1280, 720)))[0] == "title":
@@ -513,7 +545,7 @@ def main():
             )
         if want("camera_zoom"):
 
-            def zoom():
+            def zoom() -> None:
                 key_hold(VK["F"], 3.2)()
                 time.sleep(0.4)
                 key_hold(VK["R"], 3.2)()
@@ -586,7 +618,7 @@ def main():
     finally:
         (RAW / "manifest.json").write_text(json.dumps(MANIFEST, indent=2))
         say(f"manifest: {len(MANIFEST)} entries")
-        if "--keep-open" not in sys.argv:
+        if not args.keep_open:
             drive.kill()
         restore_settings()
         cd = Path.home() / "AppData/Local/CrashDumps"

@@ -1,21 +1,19 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.15"
 # dependencies = []
 # ///
-"""Render the Urbz trailer: `python tools/trailer.py [--manifest PATH] [--out PATH]`.
+"""Render the Urbz trailer: `uv run tools/trailer.py [--manifest PATH] [--out PATH]`.
 
 Reads a capture manifest (JSON list of {file, what, best_in, best_out, note})
 plus the clips beside it, and renders a 25-35 s, 1920x1080 @ 60 fps,
 H.264/yuv420p trailer with title/end cards, lower-thirds, xfade dissolves
 and an audio bed taken from the game's own intro movie.
 
-`python tools/trailer.py --placeholders` first builds proof clips from
+`uv run tools/trailer.py --placeholders` first builds proof clips from
 stills in out/ (zoompan) into out/trailer/scratch/ and renders from those.
 Re-rendering after a clip changes is this one command.
 """
-
-from __future__ import annotations
 
 import argparse
 import json
@@ -23,6 +21,7 @@ import os
 import re
 import subprocess
 from pathlib import Path
+from typing import NotRequired, TypedDict
 
 # the repo root is the parent of tools/. every binary is invoked by absolute path
 # because the shells used here cannot exec a .exe through a relative path.
@@ -79,6 +78,21 @@ PLACEHOLDER_STILLS = [
 ]
 
 
+class ManifestEntry(TypedDict):
+    file: str
+    what: str
+    best_in: float
+    best_out: float
+    note: str
+
+
+class Shot(ManifestEntry):
+    avail: float
+    lt: tuple[str, str] | None
+    dur: NotRequired[float]
+    crop: NotRequired[str | None]
+
+
 def run(cmd: list[str]) -> None:
     print("+", " ".join(f'"{c}"' if " " in c else c for c in cmd))
     subprocess.run(cmd, check=True)
@@ -102,7 +116,7 @@ def make_placeholders() -> Path:
     """Build 6 s zoompan proof clips from out/ stills + a scratch manifest."""
     dest = SCRATCH / "placeholder"
     dest.mkdir(parents=True, exist_ok=True)
-    manifest = []
+    manifest: list[ManifestEntry] = []
     for name in PLACEHOLDER_STILLS:
         still = ROOT / "out" / name
         clip = dest / (still.stem + ".mp4")
@@ -149,10 +163,10 @@ def make_placeholders() -> Path:
     return mpath
 
 
-def plan_shots(entries: list[dict]) -> list[dict]:
+def plan_shots(entries: list[ManifestEntry]) -> list[Shot]:
     """Order the manifest by SHOT_PLAN, fill gaps from leftovers, size to 25-35 s."""
     by_file = {e["file"]: e for e in entries}
-    shots: list[dict] = []
+    shots: list[Shot] = []
     used: set[str] = set()
     for fname, lt in SHOT_PLAN:
         if fname in by_file:
@@ -220,7 +234,7 @@ def render(manifest_path: Path, out_path: Path) -> None:
         raise SystemExit(f"planned total {total:.1f}s outside 25-35s; adjust TARGET_TOTAL")
     work = SCRATCH / "build"
     work.mkdir(parents=True, exist_ok=True)
-    txt = {}
+    txt: dict[str, Path] = {}
 
     def tf(key: str, text: str) -> Path:
         p = work / f"{key}.txt"
@@ -257,7 +271,7 @@ def render(manifest_path: Path, out_path: Path) -> None:
             f += f"[v{i}]"
         filters.append(f)
 
-    def card(key: str, lines, dur: float, ys) -> str:
+    def card(key: str, lines: list[tuple[str, Path, int, str]], dur: float, ys: list[int]) -> str:
         parts = [f"color=c=0x0B0E13:s=1920x1080:r=60:d={dur},format=yuv420p"]
         for j, ((text, font, size, color), y) in enumerate(zip(lines, ys, strict=False)):
             parts.append(drawtext(font, size, color, tf(f"{key}{j}", text), "(w-text_w)/2", str(y)))

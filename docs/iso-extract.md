@@ -11,9 +11,9 @@
 ## Reproduce
 
 ```
-python tools/xiso_extract.py info "Urbz, The - Sims in the City (USA).iso"
-python tools/xiso_extract.py list "Urbz, The - Sims in the City (USA).iso"
-python tools/xiso_extract.py extract "Urbz, The - Sims in the City (USA).iso" assets
+uv run tools/xiso_extract.py info "Urbz, The - Sims in the City (USA).iso"
+uv run tools/xiso_extract.py list "Urbz, The - Sims in the City (USA).iso"
+uv run tools/xiso_extract.py extract "Urbz, The - Sims in the City (USA).iso" assets
 ```
 
 ## Volume geometry

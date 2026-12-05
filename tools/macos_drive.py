@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.15"
-# dependencies = ["pillow", "pyobjc-framework-Quartz"]
+# dependencies = ["pillow", "pyobjc-framework-Quartz; sys_platform == 'darwin'"]
 # ///
 """Drives the native macOS build of The Urbz for tools/check_macos.sh.
 
@@ -39,6 +39,7 @@ draw calls in a captured frame tells the screens apart.
 """
 
 import argparse
+import importlib
 import os
 import re
 import shutil
@@ -46,9 +47,9 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
-import Quartz
 from PIL import Image
 
 # Draw calls per frame, measured on the USA disc: boot movies 1 to 6, title 9 to 24, main menu 54,
@@ -77,7 +78,7 @@ WINDOW_SETTINGS = (
 )
 
 
-def say(text):
+def say(text: str) -> None:
     print(text, flush=True)
 
 
@@ -93,17 +94,17 @@ class Game:
 
     def __init__(
         self,
-        binary,
-        stage,
-        env,
-        code="library",
-        keep=False,
-        log="run.log",
-        xbe=None,
-        quarantined=False,
-        settings=None,
-        launcher_script=None,
-    ):
+        binary: Path | str,
+        stage: Path | str,
+        env: dict[str, str],
+        code: str = "library",
+        keep: bool = False,
+        log: str = "run.log",
+        xbe: bytes | None = None,
+        quarantined: bool = False,
+        settings: str | None = None,
+        launcher_script: str | None = None,
+    ) -> None:
         self.stage = Path(stage).resolve()
         allowed = (Path(__file__).resolve().parent.parent / "out" / "check").resolve()
         if self.stage == allowed or not self.stage.is_relative_to(allowed):
@@ -149,11 +150,11 @@ class Game:
             command += ["--launcher-script", str(script)]
         full.update(env)
         self.out = self.log.open("w", encoding="utf-8")
-        self.proc = subprocess.Popen(
+        self.proc: subprocess.Popen[bytes] = subprocess.Popen(
             command, cwd=self.stage, env=full, stdout=self.out, stderr=subprocess.STDOUT
         )
 
-    def fill(self, binary, code, xbe, settings):
+    def fill(self, binary: Path, code: str, xbe: bytes | None, settings: str | None) -> None:
         """A fresh stage folder.
 
         The game looks for its hard disk, logs and settings beside the executable.
@@ -190,7 +191,7 @@ class Game:
             )
         (self.stage / "settings.toml").write_text(settings)
 
-    def wait_log(self, pattern, timeout):
+    def wait_log(self, pattern: str, timeout: float) -> re.Match[str] | None:
         """The first match of the pattern in the log.
 
         None when the game ended or the time ran out.
@@ -204,14 +205,15 @@ class Game:
             time.sleep(0.2)
         return None
 
-    def objects(self):
+    def objects(self) -> list[Path]:
         """The compiled files the first-start build has kept."""
         return sorted(self.work.glob("*.o")) if self.work.is_dir() else []
 
-    def windows(self):
+    def windows(self) -> list[tuple[int, int]]:
         """(width, height) of each window of the game that macOS lists as on screen."""
-        listed = Quartz.CGWindowListCopyWindowInfo(
-            Quartz.kCGWindowListOptionOnScreenOnly, Quartz.kCGNullWindowID
+        quartz = importlib.import_module("Quartz")
+        listed = quartz.CGWindowListCopyWindowInfo(
+            quartz.kCGWindowListOptionOnScreenOnly, quartz.kCGNullWindowID
         )
         return [
             (int(w["kCGWindowBounds"]["Width"]), int(w["kCGWindowBounds"]["Height"]))
@@ -219,7 +221,7 @@ class Game:
             if w.get("kCGWindowOwnerPID") == self.proc.pid
         ]
 
-    def close(self):
+    def close(self) -> None:
         if self.proc.poll() is None:
             self.proc.send_signal(signal.SIGINT)
             try:
@@ -228,16 +230,16 @@ class Game:
                 self.proc.kill()
         self.out.close()
 
-    def text(self):
+    def text(self) -> str:
         return self.log.read_text(errors="replace")
 
-    def alive(self):
+    def alive(self) -> bool:
         return self.proc.poll() is None and not TRAP_RE.search(self.text())
 
-    def captures(self):
+    def captures(self) -> list[Path]:
         return sorted(d for d in (self.stage / "cap").iterdir() if (d / "final.bmp").exists())
 
-    def draws(self):
+    def draws(self) -> int:
         """Draw calls of the newest finished capture, or -1 before the first one."""
         done = self.captures()
         # The newest folder can still be in writing, so the one before it is read.
@@ -245,7 +247,9 @@ class Game:
             return -1
         return len(DRAW_RE.findall((done[-2] / "frame.txt").read_text(errors="replace")))
 
-    def wait_draws(self, want, timeout, press=None):
+    def wait_draws(
+        self, want: Callable[[int], bool], timeout: float, press: Callable[[], None] | None = None
+    ) -> bool:
         """Waits until want(draws) holds. press() runs every 3 s while it does not."""
         end = time.monotonic() + timeout
         last_press = 0.0
@@ -265,18 +269,18 @@ class Game:
 class StepPad:
     """The game's own scripted pad: one token in a file is one burst of button pulses."""
 
-    def __init__(self, path):
+    def __init__(self, path: Path) -> None:
         self.path = Path(path)
         self.path.write_text("NONE\n")
 
-    def press(self, token, hold=0.6):
+    def press(self, token: str, hold: float = 0.6) -> None:
         self.path.write_text(token + "\n")
         time.sleep(hold)
         self.path.write_text("NONE\n")
         time.sleep(0.3)
 
 
-def frame_ok(bmp, png):
+def frame_ok(bmp: Path, png: Path) -> bool:
     img = Image.open(bmp).convert("RGB")
     img.save(png)
     small = img.resize((160, 120))
@@ -288,7 +292,7 @@ def frame_ok(bmp, png):
     return lit >= MIN_LIT_FRACTION and colours >= MIN_COLOURS
 
 
-def to_title(game, press_start):
+def to_title(game: Game, press_start: Callable[[], None]) -> bool:
     if not game.wait_draws(lambda d: MOVIE_MAX_DRAWS < d <= TITLE_MAX_DRAWS, 90, press_start):
         return False
     # The title takes input a few seconds after it appears.
@@ -296,7 +300,7 @@ def to_title(game, press_start):
     return game.alive()
 
 
-def walk_to_scene(game, step_pad, png):
+def walk_to_scene(game: Game, step_pad: StepPad, png: Path) -> bool:
     """True when the walk reached the Create-an-Urb room and its frame, saved as png, is lit."""
     if not to_title(game, lambda: step_pad.press("START")):
         say("FAIL: the title screen did not appear")
@@ -333,7 +337,7 @@ def walk_to_scene(game, step_pad, png):
     return True
 
 
-def scene(args):
+def scene(args: argparse.Namespace) -> int:
     step = Path(args.stage).resolve().parent / "step.txt"
     step_pad = StepPad(step)
     game = Game(args.bin, args.stage, {"URBZ_STEP": str(step)})
@@ -345,7 +349,7 @@ def scene(args):
             shutil.copy2(game.log, Path(args.evidence) / "scene.log")
 
 
-def pad(args):
+def pad(args: argparse.Namespace) -> int:
     stage = Path(args.stage).resolve()
     state = stage.parent / "virtual_pad.txt"
     state.write_text("seq=0 buttons=\n")
@@ -354,7 +358,7 @@ def pad(args):
     game = Game(args.bin, args.stage, {"XBE_VIRTUAL_PAD": str(state), "URBZ_STEP": str(step)})
     seq = 0
 
-    def send(buttons):
+    def send(buttons: str) -> bool:
         nonlocal seq
         seq += 1
         state.write_text(f"seq={seq} buttons={buttons}\n")
@@ -399,9 +403,9 @@ def pad(args):
         if game.draws() >= MENU_MIN_DRAWS:
             say("FAIL: the main menu opened with no input")
             return 1
-        sent = []
+        sent: list[bool] = []
 
-        def start():
+        def start() -> None:
             sent.append(send("start"))
             time.sleep(0.3)
             send("")
@@ -420,13 +424,13 @@ def pad(args):
             shutil.copy2(game.log, Path(args.evidence) / "pad.log")
 
 
-def progress_ok(bmp):
+def progress_ok(bmp: Path) -> bool:
     """True when the picture is the first-start window with part of its bar filled."""
     img = Image.open(bmp).convert("RGB")
     raw = img.tobytes()
     px = [tuple(raw[i : i + 3]) for i in range(0, len(raw), 3)]
 
-    def count(colour):
+    def count(colour: tuple[int, int, int]) -> int:
         return sum(1 for p in px if max(abs(p[i] - colour[i]) for i in range(3)) <= 3)
 
     full, empty = count(BAR_FULL), count(BAR_EMPTY)
@@ -438,7 +442,7 @@ def progress_ok(bmp):
     return full > len(px) * 0.005 and empty > len(px) * 0.005 and text > 200
 
 
-def compile_log_tail(game, lines=15):
+def compile_log_tail(game: Game, lines: int = 15) -> str:
     try:
         return "\n".join(
             (game.stage / "logs" / "compile.log").read_text(errors="replace").splitlines()[-lines:]
@@ -447,7 +451,7 @@ def compile_log_tail(game, lines=15):
         return ""
 
 
-def wait_ready(game, timeout=3600):
+def wait_ready(game: Game, timeout: float = 3600) -> bool:
     """True when the first-start build finished. Says why when it did not."""
     if game.wait_log(r"Game code: ready", timeout):
         return True
@@ -456,7 +460,7 @@ def wait_ready(game, timeout=3600):
     return False
 
 
-def firststart(args):
+def firststart(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence)
     stage = Path(args.stage).resolve()
     step, state = stage.parent / "step.txt", stage.parent / "virtual_pad.txt"
@@ -489,6 +493,9 @@ def firststart(args):
         if not wait_ready(game):
             return 1
         took = re.search(r"\[\s*([\d.]+)\] Game code: ready", game.text())
+        if not took:
+            say("FAIL: the log line of the finished build has no time")
+            return 1
         say(f"PASS: the game code was built {took.group(1)} s after the start")
         for stage_name, png in (
             ("compiling_half", "firststart-compiling.png"),
@@ -553,14 +560,14 @@ LAUNCHER_PLAY = "wait 800\nexpect play on\npad start\n"
 LAUNCHER_TIME_RE = r"\[\s*([\d.]+)\] launcher: {}\n"
 
 
-def launcher_script_passed(game):
+def launcher_script_passed(game: Game) -> bool:
     failures = [line for line in game.text().splitlines() if "launcher-script: FAIL" in line]
     for line in failures:
         say(line)
     return not failures and "launcher-script: finished with 0 failures" in game.text()
 
 
-def launcherstart(args):
+def launcherstart(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence)
     stage = Path(args.stage).resolve()
     step = stage.parent / "step.txt"
@@ -636,7 +643,7 @@ def launcherstart(args):
         shutil.copy2(game.log, evidence / "launcher-second.log")
 
 
-def quarantine(args):
+def quarantine(args: argparse.Namespace) -> int:
     game = Game(args.bin, args.stage, {}, code="compiler", quarantined=True)
     try:
         if not game.wait_log(r"macOS still marks the game's files as downloaded", 30):
@@ -658,7 +665,7 @@ def quarantine(args):
         shutil.copy2(game.log, Path(args.evidence) / "quarantine.log")
 
 
-def tools(args):
+def tools(args: argparse.Namespace) -> int:
     """A Mac with no compiler: the game asks macOS for the Command Line Tools and waits for them."""
     real = Path("/Library/Developer/CommandLineTools")
     if not (real / "usr/bin/clang++").exists():
@@ -747,7 +754,7 @@ def tools(args):
         shutil.copy2(game.log, Path(args.evidence) / "tools-second.log")
 
 
-def update(args):
+def update(args: argparse.Namespace) -> int:
     """A release unpacked over an older one.
 
     Its files carry the day they were packed, which can be before the day the player's objects
@@ -756,7 +763,7 @@ def update(args):
     evidence = Path(args.evidence)
     old = (1577880000, 1577880000)  # 2020, before any object of this run
 
-    def release(*changed):
+    def release(*changed: Path) -> None:
         for path in changed:
             with Path(path).open("a", encoding="utf-8") as f:
                 f.write("\n// changed by the update check\n")
@@ -812,7 +819,7 @@ def update(args):
         shutil.copy2(game.log, evidence / "update-header.log")
 
 
-def interrupt(args):
+def interrupt(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence)
     # 1. The player quits in the middle of the compile.
     game = Game(args.bin, args.stage, {}, code="compiler")
@@ -937,7 +944,7 @@ def interrupt(args):
         shutil.rmtree(game.stage, ignore_errors=True)
 
 
-def picture_box(setting, width, height):
+def picture_box(setting: str, width: int, height: int) -> tuple[int, int, int, int]:
     wide = width * 2 >= height * 3 if setting == "auto" else setting != "4:3"
     aspect = 16 / 9 if wide else 4 / 3
     w = min(width, height * aspect)
@@ -945,19 +952,19 @@ def picture_box(setting, width, height):
     return round((width - w) / 2), round((height - h) / 2), round(w), round(h)
 
 
-def lit_box(bmp):
+def lit_box(bmp: Path) -> tuple[int, int, int, int] | None:
     box = Image.open(bmp).convert("L").point(lambda v: 255 if v > 24 else 0).getbbox()
     return (box[0], box[1], box[2] - box[0], box[3] - box[1]) if box else None
 
 
 class Panel:
-    def __init__(self, game, path):
+    def __init__(self, game: Game, path: Path) -> None:
         self.game = game
         self.path = path
         self.sent = 0
-        path.write_text("")
+        path.write_text("", encoding="utf-8")
 
-    def send(self, *commands):
+    def send(self, *commands: str) -> bool:
         with self.path.open("a", encoding="utf-8") as f:
             f.writelines(c + "\n" for c in commands)
         self.sent += len(commands)
@@ -969,7 +976,7 @@ class Panel:
         return False
 
 
-def fresh_present(game, timeout=15):
+def fresh_present(game: Game, timeout: float = 15) -> Path | None:
     seen = set(game.captures())
     end = time.monotonic() + timeout
     while time.monotonic() < end and game.proc.poll() is None:
@@ -980,7 +987,7 @@ def fresh_present(game, timeout=15):
     return None
 
 
-def measure(game, setting, width, height, png):
+def measure(game: Game, setting: str, width: int, height: int, png: Path) -> bool:
     want = picture_box(setting, width, height)
     got = None
     for _ in range(4):
@@ -1035,7 +1042,7 @@ DISPLAY_CHANGES = [
 ]
 
 
-def display(args):
+def display(args: argparse.Namespace) -> int:
     stage = Path(args.stage).resolve()
     evidence = Path(args.evidence) / "display"
     evidence.mkdir(parents=True, exist_ok=True)
@@ -1139,7 +1146,7 @@ def display(args):
         shutil.copy2(game.log, evidence / "display.log")
 
 
-def main():
+def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument(
         "mode",
@@ -1159,6 +1166,8 @@ def main():
     ap.add_argument("--stage", required=True)
     ap.add_argument("--evidence", required=True)
     args = ap.parse_args()
+    if sys.platform != "darwin":
+        sys.exit("macos_drive.py drives the macOS build and runs on macOS only")
     Path(args.evidence).mkdir(parents=True, exist_ok=True)
     Path(args.stage).parent.mkdir(parents=True, exist_ok=True)
     modes = {
