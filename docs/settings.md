@@ -50,5 +50,8 @@ has the rows. **Apply** uses them at once. **Save** also writes them to `setting
 | `hdd/` | the Xbox hard disk of the game: the saves |
 | `logs/` | one log for each run |
 | `shadercache/` | the compiled shaders of the Vulkan renderer |
-| `compiler/` | the tools and, after the first PLAY, the built game code |
+| `compiler/` | the tools that build the game code, and the work files of that build |
 | `CrashDumps/` | Windows: the dump of a crash |
+
+The first PLAY writes the built game code beside the executable: `Urbz.dll` on Windows,
+`Urbz.so` on Linux and `Urbz.dylib` on macOS, each with `Urbz_built.txt`.
