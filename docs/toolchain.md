@@ -1,5 +1,10 @@
 # Toolchain
 
+> **History.** The sections "Windows host", "Linux host", "Linux target", "One Release preset, two meanings - fixed"
+> and "Headless harness" are from 2026-10-14 to 2026-10-19, when the port ran on the abilliontokens/XboxXBERecomp
+> SDK. They can be wrong for the current SDK, which has no `sdk/harness`. The section "Windows target,
+> cross-compiled from Linux" describes the current SDK. [sdk.md](sdk.md) has the differences.
+
 Two targets, built from the same tree and the same recompiled code: Windows (Direct3D 12 +
 XAudio2) and Linux (Vulkan + SDL3). The recompiler's output is platform-neutral, so `generated/`
 is shared.

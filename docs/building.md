@@ -1,0 +1,238 @@
+# Build, check and release
+
+How to build the port from source, check it and change it. The player steps are in the
+[README](../README.md).
+
+## The disc
+
+| Field | Value |
+| --- | --- |
+| Title ID | `0x45410060` (EA, serial 96) |
+| Region | North America |
+| XBE | `default.xbe`, 3,035,136 bytes, SHA-1 `5712b6a3e2eaaacfcae228cf6154ade499a0033c` |
+| Linked | 2004-10-07 |
+| XDK | 5849 (XAPILIB, XBOXKRNL, LIBCMT, D3D8, XGRAPHC, DSOUND, XMV) |
+| Kernel imports | 124 |
+
+`config/game.toml` is written for this XBE, and the check scripts expect its SHA-1. Another
+region or revision needs its own analysis. The build hashes the XBE that it finds in `assets/`,
+and the executable runs that XBE only.
+
+## Build
+
+You supply the game: the USA Xbox release, in one of two shapes:
+
+- the whole disc image (`.iso`) on its own in `assets/`, or
+- the extracted files in `assets/`: `default.xbe` with its `DATA` and `movies` folders.
+
+The build itself needs `assets/default.xbe`, to hash and recompile it.
+
+1. Clone with the SDK: `git clone --recurse-submodules https://github.com/julian-perge/urbz-recomp`.
+2. Extract your disc image:
+   ```
+   uv run tools/xiso_extract.py info    "<your>.iso"
+   uv run tools/xiso_extract.py extract "<your>.iso" assets
+   ```
+3. Check that the XBE has the SHA-1 of the table above:
+   ```
+   uv run tools/xbe_info.py assets/default.xbe
+   ```
+4. Build for your platform.
+
+The first build is long: it compiles one C++ function for each function of the game (15,942 of
+them, `generated/game/x86_recomp_stats.txt`). `config/game.toml` is committed for this XBE, so
+the build does not write it again.
+
+### Windows
+
+Direct3D 12, Direct3D 11 and Vulkan, with XAudio2. On a Windows PC with Visual Studio (the C++
+workload):
+
+```
+tools\env.bat
+build.bat
+```
+
+`build.bat` configures the `release` preset, then recompiles the XBE and builds `Urbz.exe` into
+`out/build/release`. `release.bat` packs that exe with the README, the SDK's `THIRD_PARTY.txt`,
+the `compiler` folder and an empty `assets/` folder into `Urbz.zip`.
+
+The release zip is built on Linux with the `windows-cross` preset (clang and xwin).
+[toolchain.md](toolchain.md#windows-target-cross-compiled-from-linux) has the commands.
+
+### Windows with MinGW
+
+The same game, built with nothing from Visual Studio. In the MSYS2 UCRT64 shell:
+
+```
+pacman -S --needed mingw-w64-ucrt-x86_64-clang mingw-w64-ucrt-x86_64-lld \
+    mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja mingw-w64-ucrt-x86_64-7zip
+./build.sh
+```
+
+In that shell `build.sh` takes the `mingw-release` preset and builds `Urbz.exe` into
+`out/build/mingw-release` with the clang, `ld.lld` and `llvm-dlltool` of MSYS2. The exe links
+the C++ runtime statically and imports only DLLs of Windows. `./release.sh mingw` packs
+`Urbz-win64-mingw.zip`: the exe, the DXC DLLs, the README, `THIRD_PARTY.txt`, an empty
+`assets/` folder and the `compiler` folder, without `Urbz.dll`. The compiler folder holds
+`clang.exe` and `ld.lld.exe` of MSYS2 and the MSYS2 DLLs that they load (about 220 MB unpacked,
+most of it libLLVM), and the first start builds the game code with them. The zip needs no
+Visual C++ redistributable. Its first start takes longer than the one of the `windows-cross`
+zip, and the game runs at the same speed
+([#11](https://github.com/julian-perge/urbz-recomp/issues/11) has the numbers).
+
+### Linux
+
+Vulkan and SDL3, no Wine:
+
+```
+./build.sh
+```
+
+`build.sh` takes the `linux-release` preset and builds `Urbz` into `out/build/linux-release`.
+Pass a preset name to override it. You need clang, cmake and ninja on `PATH`, plus the Vulkan
+headers and loader, glslang and zlib of your distribution. `./release.sh` packs the binary with
+the README, the SDK's `THIRD_PARTY.txt` and an empty `assets/` folder into
+`Urbz-linux-x64.tar.zst`. The build also makes `Urbz.so`, the game's translated code. The
+tarball leaves it out and carries the `compiler` folder, with `clang` and `ld.lld` of LLVM's
+Linux release, and the first start builds the library from the player's disc.
+
+### macOS
+
+Apple Silicon, native arm64, Vulkan on Metal through MoltenVK, and SDL3:
+
+```
+brew install cmake ninja vulkan-loader vulkan-headers molten-vk
+./build.sh
+```
+
+On macOS `build.sh` takes the `macos-release` preset and builds `Urbz` and `Urbz.dylib` into
+`out/build/macos-release`. clang comes from the Xcode command line tools. Start the game with
+`./out/build/macos-release/Urbz`. `./release.sh macos` packs `Urbz-macos-arm64.zip`: the
+executable and the `compiler` folder, without the library. [macos.md](macos.md) has the
+details.
+
+## Checks
+
+Each check prints PASS or FAIL lines and exits 0 only when every criterion passed. The game
+checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evidence`.
+
+### tools/check_macos.sh
+
+`tools/check_macos.sh [build|scene|pad|display|firststart|interrupt|tools|update|package|all]`.
+Every mode but `build` needs `uv` and starts the game for some minutes. The checks start the game
+without the launcher (`XBE_SKIP_LAUNCHER=1`), except `package`.
+
+- `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in
+  `assets/`. It holds no `sub_` symbol of the translated code, loads no library from Homebrew and
+  is built for macOS 12.
+- `scene`: the game boots, is walked with scripted pad pulses from the boot movies into the
+  Create-an-Urb room, and the frame there is a lit 3D scene. The check saves it as `scene.png`.
+- `pad`: START from a virtual SDL gamepad takes the game from the title to the main menu.
+- `display`: in the Create-an-Urb room the aspect ratio, ultrawide and resolution rows of the F1
+  panel are changed, and after each change the picture in the window has the place and size that
+  the settings give it. The panel has no HDR row, and Save writes the rows to `settings.toml`.
+- `firststart`: the executable with the `compiler` folder and no library builds the library
+  behind its progress window, starts on A from the gamepad, reaches the Create-an-Urb room, and
+  builds nothing on the second start.
+- `interrupt`: a quit and a kill in the middle of that build each keep the compiled files, and
+  the next start carries on. A `default.xbe` of another release makes the game ask and build
+  nothing.
+- `tools`: with the Mac's compiler hidden from it, the game asks macOS for the Command Line
+  Tools, waits in its window, and builds once they are there.
+- `update`: after a first start, files of the compiler folder are changed, as when a newer
+  release is unpacked over the game. The game compiles one file again for a new build of the
+  executable, and every file for a changed header.
+- `package`: the zip of `./release.sh macos` holds no game files and no game code. Unpacked, it
+  names the `xattr` command while macOS still marks it as a download. Without the mark it opens
+  its launcher, builds the game code after PLAY, reaches the Create-an-Urb room, and builds
+  nothing on the second PLAY.
+
+`tools/macos_drive.py` does the work of each mode but `build`. It keeps the game's windows out
+of focus.
+
+### tools/check_windows.sh
+
+`tools/check_windows.sh [build|city|perf|ab|all]`, from MSYS2 or Git Bash after `build.bat`.
+
+- `build`: `out/build/release/Urbz.exe` exists, was made from `assets/default.xbe` and has its
+  game code DLL beside it.
+- `city [vulkan|d3d12|d3d11]`: the game boots in the named renderer, is walked from the boot
+  movies through Create-an-Urb into the city, and the frame it presents on the rooftop where the
+  game starts is not black.
+- `perf <renderer> <label>`: the same walk. The Urb stands on the rooftop, and the check reads
+  the `perf:` lines of the log and writes their median, lowest and highest value to
+  `perf-<label>.json`.
+- `ab <renderer> <label>`: the same walk. Two versions of the draw code then run in turns in
+  that one game. With `--still` the walk opens the pause menu, so both draw the same frames.
+- `all`: `build`, then `city` in Vulkan and in Direct3D 12.
+
+The head of the script lists the options of `perf` and `ab`. `tools/windows_drive.py` does the
+work.
+
+### tools/check_python.sh
+
+Checks the Python tools on macOS, Linux and in Git Bash on Windows: `ruff format --check`,
+`ruff check`, the `ty` type checker, `pylint` for shadowed names, and `uv run <script> --help`
+of each script. It needs only `uv`. `ruff.toml` and `ty.toml` hold the rules. Each script has a
+PEP 723 header and runs with `uv run tools/<script>.py`.
+
+### tools/check_docs.py
+
+`uv run tools/check_docs.py` checks each link of `README.md`, `docs/` and `tools/`: the file
+exists, and the heading of an `#anchor` exists. It also checks that `README.md` is ASCII. With
+`--external` it fetches each http link too.
+
+## Release
+
+`uv run tools/release/release.py publish <tag> --windows-zip <zip>` checks, packs and publishes a
+release of this fork. No package carries translated game code: each executable builds it from
+the player's disc at the first start. The script checks each package against the lists in
+`tools/release/` (the file list, the XBE SHA-1 in the executable, the libraries it loads, no game
+files), and checks that the macOS and Linux executables hold no `sub_` symbol and are below
+16 MB. [tools/release/README.md](../tools/release/README.md) has the steps, the Linux glibc
+floor and the MinGW zip.
+
+## Work on the port
+
+- Never edit anything in `generated/`. Each recompile writes it again.
+- Behaviour changes go in `src/game/` as `X86_FUNC(sub_XXXXXXXX)` overrides (call
+  `__imp__sub_XXXXXXXX` for the original) or as `[[hook]]` entries in `config/game.toml`.
+- Analysis mistakes are corrected in `config/game.toml` with `[[function]]`, `[[switch]]` and
+  `[xbe] data_ranges`.
+- `uv run sdk/tools/symbols/xbe2pe.py config/game.toml game.exe` writes a flat PE with the
+  recompiled functions as exports, for symbol work in Ghidra.
+- [sdk.md](sdk.md) says which SDK the port uses and how to move the pin.
+
+### Test switches
+
+Environment variables for test runs. Unset is the normal path.
+
+| Variable | Effect |
+| --- | --- |
+| `XBE_MUTE=1` | no sound output |
+| `XBE_SKIP_LAUNCHER=1` | starts the game without the launcher |
+| `XBE_PERF=1` | `perf:` lines in the log once a second: the frame times of the render thread and the title thread, and the counts (draws, shaders and pipelines built) |
+| `XBE_CAPTURE_DIR=<folder>` | F3 saves one frame capture into the folder: `final.bmp` and `frame.txt`, the list of the frame's draws. A relative path is taken from the executable's folder |
+| `XBE_CAPTURE_EVERY=<n>` | captures every nth frame without a key press, until the capture folder holds a file named `pause` |
+| `XBE_CAPTURE_PRESENT=1` | each capture of the Vulkan renderer also holds `present.bmp`, the picture as the window gets it, with the bars and the F1 panel |
+| `XBE_VIRTUAL_PAD=<file>` | SDL attaches a virtual gamepad, and each new line of the file sets its state (not on Windows) |
+| `XBE_PAD_TRACE=1` | logs each change of the XINPUT state that the game reads |
+| `XBE_NO_SHADER_CACHE=1` | the Vulkan renderer neither reads nor writes `shadercache/` beside the executable |
+| `XBE_NO_STATE_DIRTY=1`, `XBE_NO_DRAW_REUSE=1` | each turns one speed-up of the renderer off, to measure it |
+| `XBE_STATE_VERIFY=1` | logs a draw state write that the first speed-up would miss |
+| `XBE_D3D12_DEBUG=1` | the Direct3D 12 debug layer |
+| `XBE_DEVELOPER_DIR=<folder>` | macOS: the first-start build looks for the compiler in this folder alone |
+| `XBE_LAUNCHER_SCRIPT=<file>`, `XBE_LAUNCHER_SHOTS=<folder>` | the test mode of the launcher: one command a line, and the folder for its screenshots |
+| `XBE_BIND_LOG=1` | logs each handler that the game's input binding executor calls, once |
+| `XBE_BIND_SCALE=<addresses>` | the guest addresses of the handlers whose stick input the host scales to the frame time (`src/game/hooks.cpp`) |
+| `URBZ_STEP=<file>` | each token written to the file is one burst of presses on controller 1 (`START`, `A`, `UPx3`). The check scripts walk the menus with it |
+| `URBZ_PANEL=<file>` | each line written to the file is a command for the F1 panel. `check_macos.sh display` changes the rows with it |
+| `URBZ_AUTOSTART=1` | a scripted controller that repeats Start, Up, A |
+| `URBZ_NO_STEP=1` | turns the frame-step fix of `src/game/hooks.cpp` off: the game speed follows the frame rate again |
+| `URBZ_NO_ZOOM=1`, `URBZ_NO_REPEAT=1`, `URBZ_NO_UIGATE=1`, `URBZ_NO_IDLECAM=1`, `URBZ_NO_BINDINGS=1`, `URBZ_NO_SHOTCAM=1` | each turns one more frame-rate fix off: the camera zoom, the menu repeat, the menu cursor, the idle camera, the stick bindings, the shot camera |
+| `URBZ_NO_HUDHIDE=1`, `URBZ_NO_HUDREFRESH=1` | the modern HUD: the first leaves the game's own HUD drawing, the second stops the host reading the motive values |
+| `URBZ_UNLOCK_DISTRICTS=1` | opens the nine districts on the subway |
+
+[status.md](status.md) has the research for each fix. The SDK's README (`sdk/README.md`) has
+the commands of the launcher's test mode.

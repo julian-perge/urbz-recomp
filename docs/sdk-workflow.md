@@ -1,5 +1,10 @@
 # XboxXBERecomp SDK - workflow and contract
 
+> **History.** This file is research from 2026-10-14, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `urbz-port-fixes`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
+> switches and numbers below are from the old base and can be wrong for the current one.
+> [sdk.md](sdk.md) has the differences.
+
 SDK checkout: `sdk/`, commit `65e959d4a5fd0c171dc7b17f3f9b44bab00928e6` (2026-10-11), `SDK_VERSION` 0.1.0, MIT.
 Every claim below cites a path and line inside `sdk/`.
 

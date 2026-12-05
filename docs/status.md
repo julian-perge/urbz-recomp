@@ -1,5 +1,10 @@
 # Bring-up status
 
+> **History.** This file is research from 2026-10-14 to 2026-10-19, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `urbz-port-fixes`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
+> switches and numbers below are from the old base and can be wrong for the current one.
+> [sdk.md](sdk.md) has the differences.
+
 Recorded 2026-10-14. Every number below was observed on this machine; commands are reproducible from the
 repository root.
 
