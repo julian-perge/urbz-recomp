@@ -351,7 +351,9 @@ void DrawDisplay() {
     int mode = int(g_draft.mode);
     if (ImGui::Combo("##mode", &mode, kModeNames, int(std::size(kModeNames)))) g_draft.mode = app::DisplayMode(mode);
 
+    const bool borderless = g_draft.mode == app::DisplayMode::Borderless;
     Row("Resolution");
+    ImGui::BeginDisabled(borderless);
     char text[48];
     if (g_draft.width && g_draft.height) std::snprintf(text, sizeof text, "%u x %u", g_draft.width, g_draft.height);
     else std::snprintf(text, sizeof text, "Desktop (%u x %u)", g_desktop.width, g_desktop.height);
@@ -367,14 +369,12 @@ void DrawDisplay() {
         }
         ImGui::EndCombo();
     }
-#if defined(_WIN32)
-    Note("Windowed sizes the window and fullscreen switches the display mode; borderless always "
-         "fills the monitor and takes this as the render size alone.");
-#else
-    Note("Windowed sizes the window, and fullscreen presents at this size: a real display-mode switch "
-         "where the platform allows one, scaled to the display where it does not (Wayland). "
-         "Borderless always fills the monitor and takes this as the render size alone.");
-#endif
+    ImGui::EndDisabled();
+    Note(borderless ? "Borderless follows the display, so no resolution applies here. Choose "
+                      "Windowed or Fullscreen to set one."
+                    : "Windowed sizes the window to this. Fullscreen presents at this size: a real "
+                      "display-mode switch where the platform allows one, scaled to the display "
+                      "where it does not (Wayland). Desktop is the display's own size.");
 
     Row("Aspect ratio");
     ImGui::Combo("##aspect", &g_draft.aspect, app::kAspectNames, int(std::size(app::kAspectNames)));
@@ -383,9 +383,12 @@ void DrawDisplay() {
 
     Row("Ultrawide");
     ImGui::Checkbox("##ultrawide", &g_draft.ultrawide);
-    Note(app::kGame.hor_plus ? "Shows more of the world on a shape wider than 16:9."
-                             : "No effect in this build: the game has no wider view yet, so a shape wider than "
-                               "16:9 gets a 16:9 picture with side bars.");
+    const char* ultrawide = app::kGame.hor_plus
+                                ? "Shows more of the world on a shape wider than 16:9."
+                                : "No effect in this build: the game has no wider view yet, so a shape wider than "
+                                  "16:9 gets a 16:9 picture with side bars.";
+    Note(ultrawide);
+    if (g_log_rows) LOGR("overlay: the Ultrawide row says: %s", ultrawide);
 
     Row("Vertical sync");
     ImGui::Checkbox("##vsync", &g_draft.vsync);
@@ -419,6 +422,7 @@ void DrawHdr() {
     ImGui::PushTextWrapPos(0.0f);
     ImGui::TextUnformatted(status);
     ImGui::PopTextWrapPos();
+    if (g_log_rows) LOGR("overlay: the HDR row says: %s", status);
     Note("Auto uses HDR while Windows runs the display of the window in HDR. On asks for it on any display. "
          "It needs the Direct3D 12 renderer.");
 
@@ -605,6 +609,16 @@ void PanelCommand(const char* command) {
             if (!std::strcmp(command + 13, app::kAspectNames[i])) g_draft.aspect = i;
     } else if (!std::strncmp(command, "ultrawide=", 10)) {
         g_draft.ultrawide = command[10] == '1';
+    } else if (!std::strncmp(command, "display_mode=", 13)) {
+        for (int i = 0; i < int(std::size(kModeNames)); i++)
+            if (!std::strcmp(command + 13, kModeNames[i])) g_draft.mode = app::DisplayMode(i);
+    } else if (!std::strncmp(command, "hdr=", 4)) {
+        for (int i = 0; i < int(std::size(app::kHdrNames)); i++)
+            if (!std::strcmp(command + 4, app::kHdrNames[i])) g_draft.hdr = i;
+    } else if (!std::strncmp(command, "paper_white=", 12)) {
+        g_draft.paper_white_nits = std::atoi(command + 12);
+    } else if (!std::strncmp(command, "peak=", 5)) {
+        g_draft.peak_nits = std::atoi(command + 5);
     } else if (!std::strncmp(command, "resolution=", 11)) {
         unsigned width = 0, height = 0;
         if (std::sscanf(command + 11, "%ux%u", &width, &height) == 2) {
