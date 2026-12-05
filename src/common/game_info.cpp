@@ -155,6 +155,8 @@ void PadHook(int port, input::Pad& pad) {
 
 }  // namespace
 
+const app::Launcher kLauncher{};
+
 // what the runtime asks of the game; strings must be set, hooks may stay null
 const app::GameInfo app::kGame = {
     .title = L"The Urbz: Sims in the City",  // window and splash
@@ -187,4 +189,5 @@ const app::GameInfo app::kGame = {
     // 16 to 463 and nothing else.
     .picture_top = 16,
     .picture_height = 448,
+    .launcher = &kLauncher,
 };

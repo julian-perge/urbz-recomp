@@ -20,7 +20,8 @@ You supply the game: the USA Xbox release, as a disc image or as the files from 
 2. Put your disc image in the `assets` folder beside `Urbz.exe`, so you have
    `Urbz.exe` and `assets\<anything>.iso`. A whole-disc dump or a plain xiso both work, and so do
    extracted files (`default.xbe` with its `DATA` and `movies` folders beside it).
-3. Run `Urbz.exe`. It mounts the image as the console's `D:` and boots the game.
+3. Run `Urbz.exe`. The launcher opens: choose a preset or change a setting, then press **PLAY**. The
+   game mounts the image as the console's `D:` and boots.
 
 You need Windows 10/11 x64 and a Direct3D 12 GPU. Play it with a controller (Xbox, PlayStation and
 Switch pads all work, through SDL) or with the keyboard and mouse - see **Controls** below. The first
@@ -28,6 +29,10 @@ run writes `settings.toml`, `logs\` and `hdd\` (where saves go) beside the exe. 
 settings (display mode, resolution, aspect ratio, ultrawide, vsync, frame cap, HDR, render scale,
 anisotropic filtering, the modern HUD) and the game's own console cheats, which are off until ticked
 and never saved, and **F2** the frame-time graph.
+
+To start straight into the game, turn on **Skip the launcher** on the Launcher page of the launcher
+(`skip_launcher` in `settings.toml`). Hold Shift, or Back on a controller, while the game starts to
+see the launcher again.
 
 ## Run it on Linux
 
@@ -37,8 +42,9 @@ Same deal: you supply the game.
    [Releases](https://github.com/abilliontokens/urbz-recomp/releases/latest) and unpack it
    (`tar --zstd -xf Urbz-linux-x64.tar.zst`).
 2. Put your disc image in the `assets` folder beside `Urbz`, exactly as on Windows.
-3. Run `./Urbz`. The first start translates and compiles the game's code from your disc with the
-   `clang` in the `compiler` folder, behind a progress window. That happens once.
+3. Run `./Urbz` and press **PLAY** in the launcher. The first PLAY translates and compiles the
+   game's code from your disc with the `clang` in the `compiler` folder, and the launcher shows the
+   progress. That happens once.
 
 You need an x86-64 machine with Ubuntu 22.04, Debian 12 or a newer distribution (glibc 2.35 and the
 libstdc++ of GCC 12 or newer), a Vulkan 1.3 driver and the Vulkan loader (`vulkan-icd-loader`,
@@ -96,8 +102,10 @@ is offered as a warning you have to confirm, and will not run properly if you ta
 `./release.sh macos` packs `Urbz-macos-arm64.zip`, which holds the executable and a `compiler`
 folder and none of the game's translated code. Its `READ_ME_FIRST.txt` has the steps: install
 `vulkan-loader` and `molten-vk` from Homebrew, clear the download flag with `xattr`, and put the
-game in `assets`. The first start then translates and compiles the game's code from your disc
-with Apple's Command Line Tools, behind a progress window, into `Urbz.dylib`.
+game in `assets`. The first PLAY in the launcher then translates and compiles the game's code from
+your disc with Apple's Command Line Tools into `Urbz.dylib`, and the launcher shows the progress.
+`tools/check_macos.sh` starts the game without the launcher (`XBE_SKIP_LAUNCHER=1`), where the first
+start builds the library behind a progress window.
 
 To build it from source on an Apple Silicon Mac:
 
@@ -126,7 +134,8 @@ files, and the next start carries on. A `default.xbe` of another release makes t
 build nothing. `tools`: with the Mac's compiler hidden from it, the game asks macOS for the
 Command Line Tools, waits in its window, and builds once they are there. `package`: the zip of
 `./release.sh macos` holds no game files and no game code. Unpacked, it names the `xattr`
-command while macOS still marks it as a download, and passes `firststart`.
+command while macOS still marks it as a download. Without the mark it opens its launcher, builds
+the game code after PLAY, reaches the Create-an-Urb room, and builds nothing on the second PLAY.
 
 Measured on an M2 Pro with macOS 27.2: in the menus a capture of every 120th frame arrived every
 2.0 s, which is 60 frames per second. In the Create-an-Urb room (585 draws per frame) a capture
