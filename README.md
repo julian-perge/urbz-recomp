@@ -91,7 +91,7 @@ writes them to `settings.toml`.
 | Section | Row | Values |
 | --- | --- | --- |
 | Display | Display mode | Fullscreen, Borderless, Windowed |
-| | Resolution | Desktop, or 1280 x 720 to 5120 x 1440. Borderless fills its display and takes this as the render size |
+| | Resolution | Desktop, or 1280 x 720 to 5120 x 1440. Greyed out in Borderless, which has the size of its display |
 | | Aspect ratio | auto, 4:3, 16:9, 16:10, 21:9, 32:9. The game draws a 4:3 or a 16:9 picture, and black bars fill the rest. A change between those two is complete after a restart |
 | | Ultrawide | no effect in this build: a shape wider than 16:9 gets a 16:9 picture with side bars |
 | | Vertical sync | on, off |
