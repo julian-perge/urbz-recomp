@@ -1,5 +1,9 @@
 # ISO Extraction Record
 
+> **History.** This file is from 2026-10-14, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `urbz-port-fixes`). Its facts about the disc and the XBE do not depend on the SDK. Its lines
+> about the SDK are from the old base. [sdk.md](sdk.md) has the differences.
+
 ## Image
 
 `Urbz, The - Sims in the City (USA).iso`, 1,594,687,488 bytes, located in `D:/Urbz`.
@@ -11,9 +15,9 @@
 ## Reproduce
 
 ```
-python tools/xiso_extract.py info "Urbz, The - Sims in the City (USA).iso"
-python tools/xiso_extract.py list "Urbz, The - Sims in the City (USA).iso"
-python tools/xiso_extract.py extract "Urbz, The - Sims in the City (USA).iso" assets
+uv run tools/xiso_extract.py info "Urbz, The - Sims in the City (USA).iso"
+uv run tools/xiso_extract.py list "Urbz, The - Sims in the City (USA).iso"
+uv run tools/xiso_extract.py extract "Urbz, The - Sims in the City (USA).iso" assets
 ```
 
 ## Volume geometry

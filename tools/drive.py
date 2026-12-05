@@ -1,3 +1,8 @@
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.15"
+# dependencies = ["pillow"]
+# ///
 """Drive the built game from the host: launch, send keys, grab frames, match menu states.
 
 Timing-blind key sequences desync whenever a load takes longer than the sleep, so every step here
@@ -6,6 +11,7 @@ press. Reference frames live in out/shots/ref/ and are captured from a real run.
 """
 
 import ctypes
+import functools
 import os
 import subprocess
 import time
@@ -18,43 +24,59 @@ ROOT = Path(r"D:/Urbz")
 RUN = ROOT / "out/build/release"
 SHOTS = ROOT / "out/shots"
 REF = SHOTS / "ref"
-SHOTS.mkdir(parents=True, exist_ok=True)
-REF.mkdir(parents=True, exist_ok=True)
-
-user32 = ctypes.WinDLL("user32", use_last_error=True)
 
 VK = {
-    "ENTER": 0x0D, "ESC": 0x1B, "SPACE": 0x20, "TAB": 0x09,
-    "LEFT": 0x25, "UP": 0x26, "RIGHT": 0x27, "DOWN": 0x28,
-    "F1": 0x70, "F2": 0x71,
+    "ENTER": 0x0D,
+    "ESC": 0x1B,
+    "SPACE": 0x20,
+    "TAB": 0x09,
+    "LEFT": 0x25,
+    "UP": 0x26,
+    "RIGHT": 0x27,
+    "DOWN": 0x28,
+    "F1": 0x70,
+    "F2": 0x71,
     **{c: ord(c) for c in "WASDQERFZXCV"},
 }
 
 WM_KEYDOWN, WM_KEYUP, WM_CHAR = 0x100, 0x101, 0x102
 
 
-def launch():
+@functools.cache
+def user32() -> ctypes.WinDLL:
+    return ctypes.WinDLL("user32", use_last_error=True)
+
+
+def launch() -> subprocess.Popen[bytes]:
     """Start the game detached so it outlives this call."""
-    return subprocess.Popen([str(RUN / "Urbz.exe")], cwd=str(RUN),
-                            env=dict(os.environ, XBE_SKIP_LAUNCHER="1"),
-                            creationflags=0x8 | 0x200)
+    return subprocess.Popen(
+        [str(RUN / "Urbz.exe")],
+        cwd=str(RUN),
+        env=dict(os.environ, XBE_SKIP_LAUNCHER="1"),
+        creationflags=0x8 | 0x200,
+    )
 
 
-def running():
-    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Urbz.exe"],
-                         capture_output=True, text=True).stdout
+def running() -> bool:
+    out = subprocess.run(
+        ["tasklist", "/FI", "IMAGENAME eq Urbz.exe"], capture_output=True, text=True, check=False
+    ).stdout
     return "Urbz.exe" in out
 
 
-def kill():
-    subprocess.run(["taskkill", "/F", "/IM", "Urbz.exe"], capture_output=True)
+def kill() -> None:
+    subprocess.run(["taskkill", "/F", "/IM", "Urbz.exe"], capture_output=True, check=False)
     time.sleep(2)
 
 
-def _game_pids():
-    out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Urbz.exe", "/FO", "CSV", "/NH"],
-                         capture_output=True, text=True).stdout
-    pids = set()
+def _game_pids() -> set[int]:
+    out = subprocess.run(
+        ["tasklist", "/FI", "IMAGENAME eq Urbz.exe", "/FO", "CSV", "/NH"],
+        capture_output=True,
+        text=True,
+        check=False,
+    ).stdout
+    pids: set[int] = set()
     for ln in out.splitlines():
         parts = [p.strip('"') for p in ln.split('","')]
         if len(parts) > 1 and parts[1].isdigit():
@@ -62,7 +84,7 @@ def _game_pids():
     return pids
 
 
-def window():
+def window() -> int:
     """Top-level window of the running game, or 0.
 
     Matched by owning process (Urbz.exe PID), never by title: a terminal
@@ -72,21 +94,21 @@ def window():
     pids = _game_pids()
     if not pids:
         return 0
-    found = []
+    found: list[int] = []
 
     @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
-    def each(hwnd, _):
+    def each(hwnd: int, _: int) -> bool:
         pid = wintypes.DWORD()
-        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-        if pid.value in pids and user32.IsWindowVisible(hwnd):
+        user32().GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value in pids and user32().IsWindowVisible(hwnd):
             found.append(hwnd)
         return True
 
-    user32.EnumWindows(each, 0)
+    user32().EnumWindows(each, 0)
     return found[0] if found else 0
 
 
-def focus(hwnd=None, verify=True):
+def focus(hwnd: int | None = None, verify: bool = True) -> int:
     """Really take the foreground.
 
     The game drops every key unless its window has focus (input_kbm gates on WM_SETFOCUS /
@@ -97,56 +119,61 @@ def focus(hwnd=None, verify=True):
     hwnd = hwnd or window()
     if not hwnd:
         return 0
-    SW_RESTORE = 9
+    sw_restore = 9
     me = ctypes.windll.kernel32.GetCurrentThreadId()
-    other = user32.GetWindowThreadProcessId(hwnd, None)
-    user32.ShowWindow(hwnd, SW_RESTORE)
-    user32.AttachThreadInput(me, other, True)
-    user32.BringWindowToTop(hwnd)
-    user32.SetForegroundWindow(hwnd)
-    user32.SetActiveWindow(hwnd)
-    user32.SetFocus(hwnd)
-    user32.AttachThreadInput(me, other, False)
-    if verify and user32.GetForegroundWindow() != hwnd:
+    u32 = user32()
+    other = u32.GetWindowThreadProcessId(hwnd, None)
+    u32.ShowWindow(hwnd, sw_restore)
+    u32.AttachThreadInput(me, other, True)
+    u32.BringWindowToTop(hwnd)
+    u32.SetForegroundWindow(hwnd)
+    u32.SetActiveWindow(hwnd)
+    u32.SetFocus(hwnd)
+    u32.AttachThreadInput(me, other, False)
+    if verify and u32.GetForegroundWindow() != hwnd:
         time.sleep(0.3)
-        user32.SetForegroundWindow(hwnd)
+        u32.SetForegroundWindow(hwnd)
     return hwnd
 
 
-def tap(vk, after=0.4, hold=0.06, hwnd=None):
+def tap(vk: int, after: float = 0.4, hold: float = 0.06, hwnd: int | None = None) -> bool:
     """Post a keystroke to the game window (it reads host keyboard messages)."""
     hwnd = hwnd or window()
     if not hwnd:
         return False
-    user32.PostMessageW(hwnd, WM_KEYDOWN, vk, 0x00000001)
+    user32().PostMessageW(hwnd, WM_KEYDOWN, vk, 0x00000001)
     time.sleep(hold)
-    user32.PostMessageW(hwnd, WM_KEYUP, vk, 0xC0000001)
+    user32().PostMessageW(hwnd, WM_KEYUP, vk, 0xC0000001)
     time.sleep(after)
     return True
 
 
-def grab():
+def grab() -> Image.Image:
     return ImageGrab.grab()
 
 
-def shot(name):
+def shot(name: str) -> str:
+    SHOTS.mkdir(parents=True, exist_ok=True)
     path = SHOTS / f"{name}.png"
     grab().resize((1280, 720)).save(path)
     return str(path)
 
 
-def _sig(img, n=24):
+def _sig(img: Image.Image, n: int = 24) -> list[int]:
     """Small grayscale signature used for frame comparison."""
-    return list(img.convert("L").resize((n, n), Image.BILINEAR).getdata())
+    return list(img.convert("L").resize((n, n), Image.Resampling.BILINEAR).tobytes())
 
 
-def _dist(a, b):
-    return sum(abs(x - y) for x, y in zip(a, b)) / len(a)
+def _dist(a: list[int], b: list[int]) -> float:
+    return sum(abs(x - y) for x, y in zip(a, b, strict=False)) / len(a)
 
 
-def settled(timeout=90, quiet=1.6, poll=0.5, tol=4.0):
+def settled(
+    timeout: float = 90, quiet: float = 1.6, poll: float = 0.5, tol: float = 4.0
+) -> Image.Image:
     """Wait until consecutive frames stop changing; returns the settled frame."""
-    last, stable_since = None, None
+    last: list[int] | None = None
+    stable_since: float | None = None
     deadline = time.time() + timeout
     while time.time() < deadline:
         img = grab()
@@ -163,15 +190,17 @@ def settled(timeout=90, quiet=1.6, poll=0.5, tol=4.0):
     return grab()
 
 
-def save_ref(name, img=None):
+def save_ref(name: str, img: Image.Image | None = None) -> None:
+    REF.mkdir(parents=True, exist_ok=True)
     (img or grab()).resize((1280, 720)).save(REF / f"{name}.png")
 
 
-def match(img=None, tol=14.0):
+def match(img: Image.Image | None = None, tol: float = 14.0) -> tuple[str | None, float]:
     """Nearest reference frame for the current screen, or None."""
     img = img or grab()
     sig = _sig(img)
-    best, best_d = None, 1e9
+    best: str | None = None
+    best_d = 1e9
     for p in sorted(REF.glob("*.png")):
         d = _dist(sig, _sig(Image.open(p)))
         if d < best_d:
@@ -179,13 +208,13 @@ def match(img=None, tol=14.0):
     return (best, round(best_d, 1)) if best_d <= tol else (None, round(best_d, 1))
 
 
-def log_path():
-    return sorted((RUN / "logs").glob("urbz_*.log"), key=lambda f: f.stat().st_mtime)[-1]
+def log_path() -> Path:
+    return sorted((RUN / "logs").glob("urbz_*.log"), key=lambda f: f.stat().st_mtime)[-1]  # noqa: FURB192
 
 
-def log_lines(*needles, limit=40, strip=True):
+def log_lines(*needles: str, limit: int = 40, strip: bool = True) -> list[str]:
     txt = log_path().read_text(errors="ignore")
-    out = [l for l in txt.splitlines() if any(n in l for n in needles)]
+    out = [line for line in txt.splitlines() if any(n in line for n in needles)]
     if strip:
-        out = [l.split("] ")[-1] for l in out]
+        out = [line.split("] ")[-1] for line in out]
     return out[:limit]

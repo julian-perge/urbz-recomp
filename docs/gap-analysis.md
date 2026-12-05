@@ -1,5 +1,10 @@
 # Coverage of this game's console surface
 
+> **History.** This file is research from 2026-10-14, when the port ran on the abilliontokens/XboxXBERecomp SDK
+> (branch `urbz-port-fixes`). Since 2026-12-02 the port uses julian-perge/XboxXBERecomp. The paths, commits,
+> switches and numbers below are from the old base and can be wrong for the current one.
+> [sdk.md](sdk.md) has the differences.
+
 What the SDK runtime already answers for *The Urbz* specifically, and what it does not. Ordinal and
 symbol numbers come from `tools/kernel_coverage.py`, `config/game.toml` and `sdk/xdk/5849/`.
 
@@ -13,7 +18,7 @@ Imports are bound by ordinal: the runtime registers exports into a 400-slot tabl
 Nothing is silently stubbed.
 
 ```
-python tools/kernel_coverage.py assets/default.xbe --markdown docs/kernel-coverage.md
+uv run tools/kernel_coverage.py assets/default.xbe --markdown docs/kernel-coverage.md
 default.xbe: 124 kernel imports
   implemented by the SDK runtime: 124
   not implemented (traps if called): 0
