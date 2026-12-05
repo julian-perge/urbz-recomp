@@ -25,9 +25,10 @@ The downloads hold **no game code and no game files**. You need your own copy of
 The first PLAY builds the game code from your disc, and the launcher shows the progress. On
 Windows and Linux the package brings the compiler for it. Later starts build nothing.
 
-A disc in another folder works too: choose **Change** on the launcher's home page and then
-**Find the disc**, or drop the disc image on the window. The port is made for the USA release
-(title ID `0x45410060`). The launcher asks before it starts a disc of another release.
+A disc in another folder works too: choose **Change** on the launcher's home page, then
+**Disc image...** or **Folder...**. You can also drop the disc image on the window. The port is
+made for the USA release (title ID `0x45410060`). The launcher asks before it starts a disc of
+another release.
 
 ## Status
 
