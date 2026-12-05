@@ -1,6 +1,6 @@
 #!/usr/bin/env -S uv run --script
 # /// script
-# requires-python = ">=3.13"
+# requires-python = ">=3.15"
 # dependencies = ["numpy", "pillow", "pycaw"]
 # ///
 """Drive the native Windows build for tools/check_windows.sh and judge what it shows.
@@ -49,11 +49,11 @@ Each run uses a fresh stage folder inside out/check. The sound is off: the PC's 
 until the game's log shows that it read XBE_MUTE.
 """
 
-import _winapi
 import argparse
 import contextlib
 import ctypes
-import ctypes.wintypes as wt
+import functools
+import importlib
 import json
 import os
 import re
@@ -62,12 +62,26 @@ import statistics
 import subprocess
 import sys
 import time
+from collections.abc import Callable
+from ctypes import wintypes
 from pathlib import Path
+from typing import Any, Self, TypedDict
 
 import numpy as np
-from comtypes import CLSCTX_ALL
+from numpy.typing import NDArray
 from PIL import Image, ImageGrab
-from pycaw.pycaw import AudioUtilities, IAudioEndpointVolume
+
+type Picture = NDArray[np.int_]
+type PerfSample = dict[str, float]
+type Box = tuple[int, int, int, int]
+
+
+class FrameStats(TypedDict):
+    lit: float
+    mean: float
+    colours: int
+    size: str
+
 
 GAME_LOG = "urbz.log"
 STEP_SWITCH = "URBZ_STEP"
@@ -78,8 +92,8 @@ MIN_LIT_FRACTION = 0.50  # share of pixels with luma above 24
 MIN_MEAN_LUMA = 20.0
 MIN_COLOURS = 1000
 # Draw calls per frame, measured on this build: a movie is 1, the title 19, the main menu 54, the
-# new game dialog 214, the Gender page of Create-an-Urb 585 to 618, its Hair page 353 to 376 and the
-# rooftop in the city 801.
+# new game dialog 214, the Gender page of Create-an-Urb 585 to 618, its Hair page 353 to 376 and
+# the rooftop in the city 801.
 MOVIE_MAX_DRAWS = 6
 TITLE_MAX_DRAWS = 30
 MENU_MIN_DRAWS = 40
@@ -92,15 +106,15 @@ DRAW_RE = re.compile(r"^\d+ draw ", re.MULTILINE)
 TRAP_RE = re.compile(r"guest trap|unhandled exception|failed to start|could not reserve")
 
 
-def say(text):
+def say(text: str) -> None:
     print(text, flush=True)
 
 
-def load(path):
+def load(path: Path) -> Picture:
     return np.asarray(Image.open(path).convert("RGB")).astype(int)
 
 
-def frame_stats(img):
+def frame_stats(img: Picture) -> FrameStats:
     luma = img[:, :, 0] * 0.299 + img[:, :, 1] * 0.587 + img[:, :, 2] * 0.114
     packed = (img[::2, ::2, 0] << 16) | (img[::2, ::2, 1] << 8) | img[::2, ::2, 2]
     return {
@@ -111,7 +125,7 @@ def frame_stats(img):
     }
 
 
-def picture_verdict(img):
+def picture_verdict(img: Picture) -> tuple[bool, str]:
     """(True, text) when the frame is a picture, (False, reason) when it is black or flat."""
     s = frame_stats(img)
     text = f"{s['size']}, lit {s['lit']:.2f}, mean luma {s['mean']:.1f}, {s['colours']} colours"
@@ -124,28 +138,49 @@ def picture_verdict(img):
     return True, text
 
 
-user32 = ctypes.WinDLL("user32", use_last_error=True)
-kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-EnumWindowsProc = ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)
-user32.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
-user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
 WM_CLOSE = 0x0010
 ES_CONTINUOUS, ES_SYSTEM_REQUIRED, ES_DISPLAY_REQUIRED = 0x80000000, 0x1, 0x2
+
+
+@functools.cache
+def user32() -> ctypes.WinDLL:
+    dll = ctypes.WinDLL("user32", use_last_error=True)
+    dll.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    dll.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+    dll.SetWindowPos.argtypes = [
+        wintypes.HWND,
+        wintypes.HWND,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        wintypes.UINT,
+    ]
+    dll.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
+    dll.MonitorFromWindow.restype = wintypes.HMONITOR
+    return dll
+
+
+@functools.cache
+def kernel32() -> ctypes.WinDLL:
+    return ctypes.WinDLL("kernel32", use_last_error=True)
 
 
 class Mute:
     """Mutes the default output device and puts its mute state back."""
 
-    def __enter__(self):
-        self.volume = None
+    def __enter__(self) -> Self:
+        self.volume: Any = None
         try:
-            dev = AudioUtilities.GetSpeakers()
+            pycaw = importlib.import_module("pycaw.pycaw")
+            dev = pycaw.AudioUtilities.GetSpeakers()
             try:
                 self.volume = dev.EndpointVolume
             except AttributeError:
+                context = importlib.import_module("comtypes").CLSCTX_ALL
+                interface: type[Any] = pycaw.IAudioEndpointVolume
                 self.volume = ctypes.cast(
-                    dev.Activate(IAudioEndpointVolume._iid_, CLSCTX_ALL, None),
-                    ctypes.POINTER(IAudioEndpointVolume),
+                    dev.Activate(interface._iid_, context, None), ctypes.POINTER(interface)
                 )
             self.was = self.volume.GetMute()
             self.volume.SetMute(1, None)
@@ -157,24 +192,24 @@ class Mute:
                 raise
         return self
 
-    def __exit__(self, *_):
+    def __exit__(self, *_: object) -> None:
         if self.volume is not None:
             self.volume.SetMute(self.was, None)
 
 
-def junction(target, link):
-    _winapi.CreateJunction(str(target), str(link))
+def junction(target: Path, link: Path) -> None:
+    importlib.import_module("_winapi").CreateJunction(str(target), str(link))
 
 
-def wipe(stage):
+def wipe(stage: Path) -> None:
     """Deletes a stage folder.
 
     Its links to the game files and the shader cache go first, as links.
     """
     for name in ("assets", "shadercache"):
         link = stage / name
-        if os.path.isjunction(link):
-            Path(link).rmdir()
+        if link.is_junction():
+            link.rmdir()
     if (stage / "assets").exists() or (stage / "shadercache").exists():
         raise SystemExit(
             f"refusing to delete {stage}: assets or shadercache in it is a real folder"
@@ -191,14 +226,14 @@ class Game:
 
     def __init__(
         self,
-        binary,
-        stage,
-        renderer,
-        extra_env,
-        settings="fps_cap = 60\nvsync = true\n",
-        width=1280,
-        height=960,
-    ):
+        binary: str | Path,
+        stage: str | Path,
+        renderer: str,
+        extra_env: dict[str, str],
+        settings: str = "fps_cap = 60\nvsync = true\n",
+        width: int = 1280,
+        height: int = 960,
+    ) -> None:
         self.binary = Path(binary).resolve()
         self.stage = Path(stage).resolve()
         repo = Path(__file__).resolve().parent.parent
@@ -207,8 +242,7 @@ class Game:
             raise SystemExit(
                 f"refusing to wipe a stage folder that is not inside {allowed}: {self.stage}"
             )
-        self.proc = None
-        self.seen = set()
+        self.seen: set[str] = set()
         self.last_press = 0.0
         self.exe = self.stage / self.binary.name
         wipe(self.stage)
@@ -220,17 +254,17 @@ class Game:
         for dll in self.binary.parent.glob("*.dll"):
             if dll != code:
                 shutil.copy2(dll, self.stage)
-        # After the executable, with the time of the copy: the game takes build.bat's DLL as current
-        # only when it is the newer of the two, and the stage has no compiler folder to build
-        # another.
+        # After the executable, with the time of the copy: the game takes build.bat's DLL as
+        # current only when it is the newer of the two, and the stage has no compiler folder to
+        # build another.
         shutil.copy(code, self.stage)
         junction((repo / "assets").resolve(), self.stage / "assets")
         cache = self.binary.parent / "shadercache"
         cache.mkdir(exist_ok=True)
         junction(cache, self.stage / "shadercache")
         (self.stage / "settings.toml").write_text(
-            f'renderer = "{renderer}"\ndisplay_mode = "windowed"\nwidth = {width}\nheight = '
-            f"{height}\n{settings}"
+            f'renderer = "{renderer}"\ndisplay_mode = "windowed"\n'
+            f"width = {width}\nheight = {height}\n{settings}"
         )
         self.step = self.stage / "step.txt"
         self.step.write_text("NONE")
@@ -253,7 +287,7 @@ class Game:
         )
         env.update(extra_env)
         # The owner can be away: keep the display awake so the game keeps presenting.
-        kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
+        kernel32().SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED)
         with Mute():
             self.proc = subprocess.Popen(
                 [str(self.exe)],
@@ -271,39 +305,40 @@ class Game:
                 self.stop()
                 raise SystemExit("FAIL: the game did not log that its sound is off (XBE_MUTE)")
 
-    def alive(self):
+    def alive(self) -> bool:
         return self.proc.poll() is None
 
-    def text(self):
+    def text(self) -> str:
         try:
             return self.log.read_text(errors="replace")
         except OSError:
             return ""
 
-    def lines(self):
+    def lines(self) -> list[str]:
         return self.text().splitlines()
 
-    def trapped(self):
+    def trapped(self) -> str | None:
         for line in self.lines():
             if TRAP_RE.search(line):
                 return line
         return None
 
-    def windows(self):
+    def windows(self) -> list[int]:
         """The visible top-level windows of the game."""
-        found = []
+        found: list[int] = []
 
-        def each(hwnd, _):
-            pid = wt.DWORD()
-            user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
-            if pid.value == self.proc.pid and user32.IsWindowVisible(hwnd):
+        @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        def each(hwnd: int, _: int) -> bool:
+            pid = wintypes.DWORD()
+            user32().GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            if pid.value == self.proc.pid and user32().IsWindowVisible(hwnd):
                 found.append(hwnd)
             return True
 
-        user32.EnumWindows(EnumWindowsProc(each), 0)
+        user32().EnumWindows(each, 0)
         return found
 
-    def captures(self):
+    def captures(self) -> list[Path]:
         """The capture folders that are completely written, oldest first. Old ones are deleted."""
         dirs = sorted(d for d in self.cap.iterdir() if d.is_dir())
         # The game writes final.bmp last, so the newest folder can still be in writing.
@@ -312,27 +347,27 @@ class Game:
             shutil.rmtree(old, ignore_errors=True)
         return done[-12:]
 
-    def draws(self, last=1):
+    def draws(self, last: int = 1) -> list[int]:
         """Draw calls of the newest captured frames, one number per frame."""
-        found = []
+        found: list[int] = []
         for d in self.captures()[-last:]:
             with contextlib.suppress(OSError):
                 found.append(len(DRAW_RE.findall((d / "frame.txt").read_text(errors="replace"))))
         return found
 
-    def frame(self):
+    def frame(self) -> Path | None:
         """The newest captured picture, or None."""
         done = self.captures()
         return done[-1] / "final.bmp" if done else None
 
-    def pause_captures(self, paused):
+    def pause_captures(self, paused: bool) -> None:
         """The game takes no timed capture while its capture folder holds the file pause."""
         if paused:
             (self.cap / "pause").write_text("")
         else:
             (self.cap / "pause").unlink(missing_ok=True)
 
-    def press(self, token, count=1):
+    def press(self, token: str, count: int = 1) -> None:
         """One pulse of a button, or count pulses. The game sends them on its own poll clock."""
         self.seen = {d.name for d in self.cap.iterdir() if d.is_dir()}
         self.write_step(token if count == 1 else f"{token}x{count}")
@@ -341,7 +376,7 @@ class Game:
         time.sleep(0.3)
         self.last_press = time.time()
 
-    def fresh(self, timeout=8.0):
+    def fresh(self, timeout: float = 8.0) -> Picture | None:
         """The picture of a frame that the game presented after the last press, or None.
 
         Each call gives a later frame.
@@ -355,7 +390,9 @@ class Game:
             time.sleep(0.2)
         return None
 
-    def wait_draws(self, want, timeout, token=None):
+    def wait_draws(
+        self, want: Callable[[int], bool], timeout: float, token: str | None = None
+    ) -> bool:
         """Waits until want(draws) holds for the newest captured frame.
 
         Presses token every 3 s while it does not.
@@ -370,7 +407,7 @@ class Game:
             time.sleep(0.5)
         return False
 
-    def fresh_frame(self, timeout=10.0):
+    def fresh_frame(self, timeout: float = 10.0) -> Path | None:
         """The folder of a frame capture that the game finished after this call, or None."""
         seen = set(self.captures())
         end = time.time() + timeout
@@ -381,7 +418,7 @@ class Game:
             time.sleep(0.2)
         return None
 
-    def write_step(self, token):
+    def write_step(self, token: str) -> None:
         # The game opens the file every 50 ms, and Windows refuses a write while it is open.
         for _ in range(20):
             try:
@@ -390,16 +427,16 @@ class Game:
             except OSError:
                 time.sleep(0.02)
 
-    def stop(self):
-        if self.proc is not None and self.alive():
+    def stop(self) -> None:
+        if self.alive():
             for hwnd in self.windows():
-                user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)
+                user32().PostMessageW(hwnd, WM_CLOSE, 0, 0)
             try:
                 self.proc.wait(timeout=8)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
                 self.proc.wait()
-        kernel32.SetThreadExecutionState(ES_CONTINUOUS)
+        kernel32().SetThreadExecutionState(ES_CONTINUOUS)
 
 
 # Where the game draws a control in a 640 by 480 frame. It draws the selected control in orange.
@@ -409,13 +446,13 @@ CONTROLS = {
     "Enter": (478, 416, 535, 438),  # the last key in that column
     "Yes": (500, 252, 555, 276),  # in "Are you ready to enter the City with this Urb?"
 }
-# The name keyboard writes the name that it asks for in orange: "Enter your Urb's first name." and
-# then "last name."
+# The name keyboard writes the name that it asks for in orange: "Enter your Urb's first name."
+# and then "last name."
 CONTROLS["first name"] = (175, 98, 268, 116)
 CONTROLS["last name"] = (175, 170, 262, 188)
 
 
-def selected(img, control):
+def selected(img: Picture, control: str) -> bool:
     """True when the control is the selected one."""
     h, w, _ = img.shape
     x0, y0, x1, y1 = CONTROLS[control]
@@ -423,14 +460,14 @@ def selected(img, control):
     return float(((box[:, :, 0] - box[:, :, 2]) > 60).mean()) > 0.08
 
 
-def cutscene(img):
+def cutscene(img: Picture) -> bool:
     """True for a frame with the black bars that the game puts above and below a cutscene."""
     h = img.shape[0]
     band = img[h * 30 // 480 : h * 95 // 480]
     return float((band.sum(axis=2) > 72).mean()) < 0.05
 
 
-def look(game, controls, frames=4):
+def look(game: Game, controls: tuple[str, ...], frames: int = 4) -> str | None:
     """The first of the controls that one of the next frames shows selected, or None.
 
     The game fades the selected control between orange and white, so one frame can show none.
@@ -445,10 +482,10 @@ def look(game, controls, frames=4):
     return None
 
 
-def move_to(game, control, token, count):
+def move_to(game: Game, control: str, token: str, count: int) -> bool:
     """Moves the cursor to a control.
 
-    Count pulses at once, then single ones until a frame shows it selected.
+    It sends count pulses at once, then single ones until a frame shows the control selected.
     """
     game.press(token, count)
     for _ in range(count + 4):
@@ -458,38 +495,38 @@ def move_to(game, control, token, count):
     return False
 
 
-def save_png(bmp, png):
+def save_png(bmp: Path, png: Path) -> tuple[bool, str]:
     png.parent.mkdir(parents=True, exist_ok=True)
     Image.open(bmp).convert("RGB").save(png)
     return picture_verdict(load(png))
 
 
-def count_draws(folder):
+def count_draws(folder: Path) -> int:
     try:
         return len(DRAW_RE.findall((folder / "frame.txt").read_text(errors="replace")))
     except OSError:
         return 0
 
 
-def walk_to_city(game):
+def walk_to_city(game: Game) -> Path | None:
     """The frame of the rooftop in the city, or None.
 
     The walk makes a new game and an Urb with the looks and the names that the game offers.
     """
 
-    def stopped():
+    def stopped() -> str | None:
         if not game.alive():
             return f"the game exited with code {game.proc.returncode}"
         if line := game.trapped():
             return f"the game log reports a crash: {line.strip()}"
         return None
 
-    def fail(text):
+    def fail(text: str) -> None:
         say(f"FAIL: {stopped() or text}")
         if path := game.frame():
             shutil.copy2(path, game.stage / "walk_fail.bmp")
 
-    def note(text):
+    def note(text: str) -> None:
         say(f"  [{time.time() - game.started:6.1f} s] {text}")
 
     if not game.wait_draws(lambda d: MOVIE_MAX_DRAWS < d <= TITLE_MAX_DRAWS, 90, "START"):
@@ -514,8 +551,8 @@ def walk_to_city(game):
         return fail(f"the Create-an-Urb room did not load (last frame had {game.draws()} draws)")
     note("Create-an-Urb room")
     time.sleep(3)
-    # A press can be lost, so each page is left only when a frame shows the next one. The Hair page
-    # has no room behind it, so it has fewer draws than the Gender page.
+    # A press can be lost, so each page is left only when a frame shows the next one. The Hair
+    # page has no room behind it, so it has fewer draws than the Gender page.
     arrived = {
         "Gender": lambda: game.wait_draws(lambda d: d < HAIR_MAX_DRAWS, 8),
         "Hair": lambda: look(game, ("first name",), frames=6) is not None,
@@ -554,7 +591,8 @@ def walk_to_city(game):
             len(recent) == 5
             and min(recent) >= CITY_MIN_DRAWS
             and max(recent) - min(recent) <= 0.02 * min(recent)
-            and not cutscene(load(game.frame()))
+            and (last := game.frame()) is not None
+            and not cutscene(load(last))
         ):
             say(f"PASS: the Urb stands in the city, {recent} draws in the last 5 captured frames")
             return game.frame()
@@ -564,12 +602,13 @@ def walk_to_city(game):
     )
 
 
-def switches(args):
+def switches(args: argparse.Namespace) -> dict[str, str]:
     """The --env switches as a dict."""
-    return dict(pair.partition("=")[::2] for pair in args.env or [])
+    pairs = (pair.partition("=") for pair in args.env or [])
+    return {name: value for name, _, value in pairs}
 
 
-def city(args):
+def city(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
     shot = evidence / f"city-{args.renderer}.png"
     shot.unlink(missing_ok=True)
@@ -597,28 +636,27 @@ def city(args):
 
 PERF_FRAME_RE = re.compile(
     r"\[\s*(?P<t>[\d.]+)\] perf: (?P<fps>[\d.]+) fps (?P<frame>[\d.]+) ms/frame \| host "
-    r"(?P<host>[\d.]+) "
-    r"\(draw (?P<draw>[\d.]+): assemble (?P<assemble>[\d.]+) bind (?P<bind>[\d.]+) \[check "
-    r"(?P<check>[\d.]+), "
-    r"upload (?P<upload>[\d.]+)\] compile (?P<compile>[\d.]+); clear (?P<clear>[\d.]+) copy "
-    r"(?P<copy>[\d.]+) "
-    r"sync (?P<sync>[\d.]+) present (?P<present>[\d.]+) \[swap (?P<swap>[\d.]+) wait "
+    r"(?P<host>[\d.]+) \(draw (?P<draw>[\d.]+): assemble (?P<assemble>[\d.]+) bind "
+    r"(?P<bind>[\d.]+) \[check (?P<check>[\d.]+), upload (?P<upload>[\d.]+)\] compile "
+    r"(?P<compile>[\d.]+); clear (?P<clear>[\d.]+) copy (?P<copy>[\d.]+) sync "
+    r"(?P<sync>[\d.]+) present (?P<present>[\d.]+) \[swap (?P<swap>[\d.]+) wait "
     r"(?P<gpu_wait>[\d.]+)\]\)"
 )
 PERF_TITLE_RE = re.compile(
     r"perf: title thread per frame: recording (?P<recording>[\d.]+) ms \(state "
-    r"(?P<state>[\d.]+)\), "
-    r"waiting (?P<waiting>[\d.]+) ms .* next frame (?P<next_frame>[\d.]+)\)"
+    r"(?P<state>[\d.]+)\), waiting (?P<waiting>[\d.]+) ms .* next frame "
+    r"(?P<next_frame>[\d.]+)\)"
 )
 PERF_COUNT_RE = re.compile(
-    r"perf: per frame (?P<draws>\d+) draws .* \| (?P<shaders>\d+) shaders (?P<psos>\d+) psos this "
-    r"second"
+    r"perf: per frame (?P<draws>\d+) draws .* \| (?P<shaders>\d+) shaders (?P<psos>\d+) psos "
+    r"this second"
 )
 
 
-def perf_samples(lines):
+def perf_samples(lines: list[str]) -> list[PerfSample]:
     """One dict for each second the game logged: the three perf lines of that second together."""
-    samples, cur = [], None
+    samples: list[PerfSample] = []
+    cur: PerfSample | None = None
     for line in lines:
         if m := PERF_FRAME_RE.search(line):
             cur = {k: float(v) for k, v in m.groupdict().items()}
@@ -646,7 +684,7 @@ PERF_COLUMNS = (
 )
 
 
-def perf(args):
+def perf(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
     evidence.mkdir(parents=True, exist_ok=True)
     extra = {"XBE_PERF": "1", **switches(args)}
@@ -681,7 +719,7 @@ def perf(args):
     if not draws_with(game, args.renderer):
         say(f"FAIL: the game log does not show that it draws with {args.renderer}")
         return 1
-    result = {
+    result: dict[str, object] = {
         "label": args.label,
         "renderer": args.renderer,
         "uncapped": args.uncapped,
@@ -699,23 +737,22 @@ def perf(args):
     counts = sorted(s["draws"] for s in window)
     if counts[-1] - counts[0] > 0.02 * counts[0]:
         say(
-            f"FAIL: the scene did not hold still: {counts[0]:.0f} to {counts[-1]:.0f} draws per "
-            "frame"
+            "FAIL: the scene did not hold still: "
+            f"{counts[0]:.0f} to {counts[-1]:.0f} draws per frame"
         )
         failed = True
     middle = statistics.median(counts)
     if args.draws and abs(middle - args.draws) > 0.01 * args.draws:
         say(
-            f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: another run to "
-            "compare with drew "
-            "other frames"
+            f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: "
+            "another run to compare with drew other frames"
         )
         failed = True
     built = sum(s["shaders"] + s["psos"] for s in window)
     if built:
         say(
-            f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds: use a "
-            "longer --settle"
+            f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds: "
+            "use a longer --settle"
         )
         failed = True
     if samples[start]["t"] <= pressed_at:
@@ -737,7 +774,7 @@ def perf(args):
         if not ok or draws < CITY_MIN_DRAWS:
             say(f"FAIL: the frame after the measurement is not the city ({text}, {draws} draws)")
             failed = True
-    stats = {}
+    stats: dict[str, dict[str, float]] = {}
     for name in sorted(window[0]):
         values = [s[name] for s in window]
         stats[name] = {
@@ -756,8 +793,8 @@ def perf(args):
     for row in ("median", "min", "max"):
         say(f"  {row:<16} " + " ".join(f"{stats[c][row]:9.2f}" for c in PERF_COLUMNS))
     say(
-        f"{'FAIL' if failed else 'PASS'}: perf {args.label}, wrote "
-        f"{evidence / f'perf-{args.label}.json'}"
+        f"{'FAIL' if failed else 'PASS'}: perf {args.label}, "
+        f"wrote {evidence / f'perf-{args.label}.json'}"
     )
     return 1 if failed else 0
 
@@ -769,7 +806,7 @@ DRAW_LINE_RE = re.compile(r"\d+ (draw|clear) ")
 STILL_MAX_CHANGE = 0.02
 
 
-def draw_list(folder):
+def draw_list(folder: Path) -> list[str]:
     """The clear and draw lines of a captured frame.
 
     A line names the target, the shaders, the textures, the vertex count and the render states of
@@ -779,11 +816,11 @@ def draw_list(folder):
     return [line.rstrip() for line in text.splitlines() if DRAW_LINE_RE.match(line)]
 
 
-def pause_in_city(game):
+def pause_in_city(game: Game) -> bool:
     """True when the pause menu is open over the rooftop.
 
-    The game opens no pause menu before the talk with the guitar player ends. A starts that talk and
-    moves it on, so the walk presses START and then A until two frames in a row are the same
+    The game opens no pause menu before the talk with the guitar player ends. A starts that talk
+    and moves it on, so the walk presses START and then A until two frames in a row are the same
     picture.
     """
     game.press("A")
@@ -793,7 +830,7 @@ def pause_in_city(game):
         time.sleep(2.0)
         one = game.fresh_frame()
         two = game.fresh_frame() if one else None
-        if two is None:
+        if one is None or two is None:
             break
         img = load(two / "final.bmp")
         moved = float((np.abs(img - load(one / "final.bmp")).sum(axis=2) > 0).mean())
@@ -810,16 +847,16 @@ def pause_in_city(game):
     return False
 
 
-def ab(args):
+def ab(args: argparse.Namespace) -> int:
     """The old code and the new code in one run of the game, in turns, on one scene.
 
-    The files no_state_dirty and no_draw_reuse in the capture folder turn the old code on while the
-    game runs. A frame is captured before the measurement and after each turn. With --still the game
-    is paused first, which stops the people on the rooftop, and the check fails when one of the
-    later frames is not the first frame. Then both codes drew the same frames.
+    The files no_state_dirty and no_draw_reuse in the capture folder turn the old code on while
+    the game runs. A frame is captured before the measurement and after each turn. With --still
+    the game is paused first, which stops the people on the rooftop, and the check fails when one
+    of the later frames is not the first frame. Then both codes drew the same frames.
     """
-    # Only the Vulkan renderer set all the state of every draw before the change. Direct3D 12 reused
-    # it already.
+    # Only the Vulkan renderer set all the state of every draw before the change. Direct3D 12
+    # reused it already.
     args.switch = args.switch or ["no_state_dirty"] + (
         ["no_draw_reuse"] if args.renderer == "vulkan" else []
     )
@@ -827,8 +864,8 @@ def ab(args):
     evidence.mkdir(parents=True, exist_ok=True)
     settings = "fps_cap = 0\nvsync = false\n" if args.uncapped else "fps_cap = 60\nvsync = true\n"
     game = Game(args.bin, args.stage, args.renderer, {"XBE_PERF": "1"}, settings=settings)
-    windows = []
-    shots = []
+    windows: list[tuple[str, list[PerfSample]]] = []
+    shots: list[Path] = []
     try:
         if walk_to_city(game) is None:
             return 1
@@ -860,8 +897,8 @@ def ab(args):
             while not any(SWITCH_RE.search(line) for line in game.lines()[mark:]):
                 if time.time() > end or not game.alive():
                     say(
-                        "FAIL: the game did not log that it changed the switches: its SDK is older "
-                        "than this mode"
+                        "FAIL: the game did not log that it changed the switches: "
+                        "its SDK is older than this mode"
                     )
                     return 1
                 time.sleep(0.2)
@@ -902,7 +939,7 @@ def ab(args):
     if built:
         say(f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds")
         failed = True
-    result = {
+    result: dict[str, object] = {
         "label": args.label,
         "renderer": args.renderer,
         "switches": args.switch,
@@ -918,15 +955,15 @@ def ab(args):
     middle = statistics.median(counts)
     if args.draws and abs(middle - args.draws) > 0.01 * args.draws:
         say(
-            f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: another run to "
-            "compare with drew "
-            "other frames"
+            f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: "
+            "another run to compare with drew other frames"
         )
         failed = True
     save_png(shots[0] / "final.bmp", evidence / f"ab-{args.label}-first.png")
     ok, text = save_png(shots[-1] / "final.bmp", evidence / f"ab-{args.label}-last.png")
     base, one = load(shots[0] / "final.bmp"), draw_list(shots[0])
-    moved, other = [], []
+    moved: list[float] = []
+    other: list[int] = []
     for shot in shots[1:]:
         two = draw_list(shot)
         moved.append(float((np.abs(load(shot / "final.bmp") - base).sum(axis=2) > 0).mean()))
@@ -938,10 +975,9 @@ def ab(args):
         "draw_lines_changed": other,
     }
     say(
-        f"{len(moved)} frames, one after each turn, against the frame before the measurement: at "
-        "most "
-        f"{max(moved):.4f} of the pixels changed, at most {max(other)} of {len(one)} draw lines "
-        "changed"
+        f"{len(moved)} frames, one after each turn, against the frame before the measurement: "
+        f"at most {max(moved):.4f} of the pixels changed, "
+        f"at most {max(other)} of {len(one)} draw lines changed"
     )
     if not ok or len(draw_list(shots[-1])) < CITY_MIN_DRAWS:
         say(f"FAIL: the frame after the measurement is not the city ({text})")
@@ -949,7 +985,7 @@ def ab(args):
     if args.still and (max(moved) > STILL_MAX_CHANGE or max(other)):
         say("FAIL: --still: the scene moved while it was measured")
         failed = True
-    stats = {}
+    stats: dict[str, PerfSample] = {}
     for code in ("old", "new"):
         samples = [s for c, part in windows if c == code for s in part]
         stats[code] = {
@@ -968,12 +1004,12 @@ def ab(args):
             + " ".join(f"{stats[code][c]:9.2f}" for c in PERF_COLUMNS)
         )
     say(
-        f"  frames per second, median: old code {stats['old']['fps']:.1f}, new code "
-        f"{stats['new']['fps']:.1f}"
+        "  frames per second, median: "
+        f"old code {stats['old']['fps']:.1f}, new code {stats['new']['fps']:.1f}"
     )
     say(
-        f"{'FAIL' if failed else 'PASS'}: ab {args.label}, wrote "
-        f"{evidence / f'ab-{args.label}.json'}"
+        f"{'FAIL' if failed else 'PASS'}: ab {args.label}, "
+        f"wrote {evidence / f'ab-{args.label}.json'}"
     )
     return 1 if failed else 0
 
@@ -1008,18 +1044,9 @@ DISPLAY_CHANGES = [
 NO_UI_EFFECT = "No effect in this build"
 HWND_TOPMOST, HWND_NOTOPMOST = -1, -2
 SWP_NOSIZE, SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE = 0x1, 0x2, 0x4, 0x10
-user32.SetWindowPos.argtypes = [
-    wt.HWND,
-    wt.HWND,
-    ctypes.c_int,
-    ctypes.c_int,
-    ctypes.c_int,
-    ctypes.c_int,
-    wt.UINT,
-]
 
 
-def picture_box(setting, wider, width, height):
+def picture_box(setting: str, wider: bool, width: int, height: int) -> Box:
     shape = width / height if setting == "auto" else ASPECTS[setting]
     aspect = 16 / 9 if shape >= 1.5 else 4 / 3
     if wider and shape > 16 / 9 * 1.01:
@@ -1029,12 +1056,12 @@ def picture_box(setting, wider, width, height):
     return round((width - w) / 2), round((height - h) / 2), round(w), round(h)
 
 
-def lit_box(bmp):
+def lit_box(bmp: Path) -> Box | None:
     box = Image.open(bmp).convert("L").point(lambda v: 255 if v > 24 else 0).getbbox()
     return (box[0], box[1], box[2] - box[0], box[3] - box[1]) if box else None
 
 
-def box_matches(got, want):
+def box_matches(got: Box | None, want: Box) -> bool:
     return (
         got is not None
         and all(0 <= g - w <= 2 for g, w in zip(got[:2], want[:2], strict=False))
@@ -1042,24 +1069,24 @@ def box_matches(got, want):
     )
 
 
-def desktop(game):
+def desktop(game: Game) -> tuple[int, int]:
     hwnds = game.windows()
-    handle = user32.MonitorFromWindow(hwnds[0] if hwnds else None, MONITOR_DEFAULTTOPRIMARY)
+    handle = user32().MonitorFromWindow(hwnds[0] if hwnds else None, MONITOR_DEFAULTTOPRIMARY)
     info = MonitorInfo()
     info.size = ctypes.sizeof(info)
-    user32.GetMonitorInfoW(handle, ctypes.byref(info))
+    user32().GetMonitorInfoW(handle, ctypes.byref(info))
     r = info.monitor
     return r.right - r.left, r.bottom - r.top
 
 
 class Panel:
-    def __init__(self, game):
+    def __init__(self, game: Game) -> None:
         self.game = game
         self.path = game.stage / "panel.txt"
         self.path.write_text("")
         self.sent = 0
 
-    def send(self, *commands):
+    def send(self, *commands: str) -> bool:
         for _ in range(50):
             try:
                 with Path(self.path).open("a", encoding="utf-8") as f:
@@ -1075,7 +1102,7 @@ class Panel:
             time.sleep(0.1)
         return False
 
-    def open(self):
+    def open(self) -> tuple[list[str], dict[str, str]] | None:
         mark = len(self.game.lines())
         if not self.send("open"):
             return None
@@ -1089,7 +1116,7 @@ class Panel:
         return None
 
 
-def fresh_present(game, timeout=15):
+def fresh_present(game: Game, timeout: float = 15) -> Path | None:
     seen = set(game.captures())
     end = time.monotonic() + timeout
     while time.monotonic() < end and game.alive():
@@ -1100,7 +1127,9 @@ def fresh_present(game, timeout=15):
     return None
 
 
-def measure(game, label, want, width, height, png, tries=4):
+def measure(
+    game: Game, label: str, want: Box, width: int, height: int, png: Path, tries: int = 4
+) -> bool:
     got = None
     for _ in range(tries):
         bmp = fresh_present(game)
@@ -1115,7 +1144,7 @@ def measure(game, label, want, width, height, png, tries=4):
             )
             return False
         got = lit_box(bmp)
-        if box_matches(got, want):
+        if got is not None and box_matches(got, want):
             say(
                 f"PASS: {label}: picture {got[2]}x{got[3]} at x={got[0]} y={got[1]}"
                 f" (expected {want[2]}x{want[3]} at x={want[0]} y={want[1]})"
@@ -1125,7 +1154,7 @@ def measure(game, label, want, width, height, png, tries=4):
     return False
 
 
-def wait_line(game, pattern, since, timeout=10):
+def wait_line(game: Game, pattern: str, since: int, timeout: float = 10) -> re.Match[str] | None:
     end = time.monotonic() + timeout
     while time.monotonic() < end and game.alive():
         if m := re.search(pattern, "\n".join(game.lines()[since:])):
@@ -1134,29 +1163,29 @@ def wait_line(game, pattern, since, timeout=10):
     return None
 
 
-def window_shot(game, png):
+def window_shot(game: Game, png: Path) -> Picture | None:
     hwnds = game.windows()
     if not hwnds:
         return None
     hwnd = hwnds[0]
     flags = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
-    user32.SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags)
+    user32().SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags)
     try:
         time.sleep(1.0)
-        rect, origin = wt.RECT(), wt.POINT(0, 0)
-        user32.GetClientRect(hwnd, ctypes.byref(rect))
-        user32.ClientToScreen(hwnd, ctypes.byref(origin))
+        rect, origin = wintypes.RECT(), wintypes.POINT(0, 0)
+        user32().GetClientRect(hwnd, ctypes.byref(rect))
+        user32().ClientToScreen(hwnd, ctypes.byref(origin))
         shot = ImageGrab.grab(
             bbox=(origin.x, origin.y, origin.x + rect.right, origin.y + rect.bottom),
             all_screens=True,
         ).convert("RGB")
     finally:
-        user32.SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, flags)
+        user32().SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, flags)
     shot.save(png)
     return np.asarray(shot).astype(int)
 
 
-def panel_seen(img):
+def panel_seen(img: Picture) -> tuple[bool, str]:
     h, w, _ = img.shape
     middle = img[int(h * 0.3) : int(h * 0.7), int(w * 0.4) : int(w * 0.6)].reshape(-1, 3)
     median = np.median(middle, axis=0)
@@ -1168,7 +1197,7 @@ def panel_seen(img):
     return dark and even >= 0.6, text
 
 
-def check_rows(labels, says, renderer):
+def check_rows(labels: list[str], says: dict[str, str], renderer: str) -> bool:
     if missing := [row for row in DISPLAY_ROWS if row not in labels]:
         say(f"FAIL: {renderer}: the settings panel has no row {missing}: it draws {labels}")
         return False
@@ -1180,7 +1209,7 @@ def check_rows(labels, says, renderer):
     return True
 
 
-def loaded_keys(game, renderer):
+def loaded_keys(game: Game, renderer: str) -> bool:
     for line in START_KEYS.splitlines()[:5]:
         if line.replace('"', "'") not in game.text():
             say(f"FAIL: {renderer}: the log does not show the loaded setting {line}")
@@ -1189,7 +1218,7 @@ def loaded_keys(game, renderer):
     return True
 
 
-def saved(game, want):
+def saved(game: Game, want: list[str]) -> bool:
     lines = (game.stage / "settings.toml").read_text().splitlines()
     if missing := [line for line in want if line not in lines]:
         say(f"FAIL: settings.toml after Save has no line {missing}")
@@ -1198,7 +1227,7 @@ def saved(game, want):
     return True
 
 
-def display_vulkan(game, evidence):
+def display_vulkan(game: Game, evidence: Path) -> bool:
     width, height, setting, ultrawide = WINDOW_W, WINDOW_H, "auto", False
     if not loaded_keys(game, "vulkan"):
         return False
@@ -1286,86 +1315,96 @@ def display_vulkan(game, evidence):
 
 
 class LUID(ctypes.Structure):
-    _fields_ = [("low", wt.DWORD), ("high", wt.LONG)]
+    _fields_ = [("low", wintypes.DWORD), ("high", wintypes.LONG)]
 
 
 class PathSource(ctypes.Structure):
-    _fields_ = [("adapter", LUID), ("id", wt.UINT), ("mode", wt.UINT), ("status", wt.UINT)]
+    _fields_ = [
+        ("adapter", LUID),
+        ("id", wintypes.UINT),
+        ("mode", wintypes.UINT),
+        ("status", wintypes.UINT),
+    ]
 
 
 class PathTarget(ctypes.Structure):
     _fields_ = [
         ("adapter", LUID),
-        ("id", wt.UINT),
-        ("mode", wt.UINT),
-        ("technology", wt.UINT),
-        ("rotation", wt.UINT),
-        ("scaling", wt.UINT),
-        ("refresh_num", wt.UINT),
-        ("refresh_den", wt.UINT),
-        ("scan_line", wt.UINT),
-        ("available", wt.BOOL),
-        ("status", wt.UINT),
+        ("id", wintypes.UINT),
+        ("mode", wintypes.UINT),
+        ("technology", wintypes.UINT),
+        ("rotation", wintypes.UINT),
+        ("scaling", wintypes.UINT),
+        ("refresh_num", wintypes.UINT),
+        ("refresh_den", wintypes.UINT),
+        ("scan_line", wintypes.UINT),
+        ("available", wintypes.BOOL),
+        ("status", wintypes.UINT),
     ]
 
 
 class PathInfo(ctypes.Structure):
-    _fields_ = [("source", PathSource), ("target", PathTarget), ("flags", wt.UINT)]
+    _fields_ = [("source", PathSource), ("target", PathTarget), ("flags", wintypes.UINT)]
 
 
 class ModeInfo(ctypes.Structure):
-    _fields_ = [("type", wt.UINT), ("id", wt.UINT), ("adapter", LUID), ("data", ctypes.c_byte * 48)]
+    _fields_ = [
+        ("type", wintypes.UINT),
+        ("id", wintypes.UINT),
+        ("adapter", LUID),
+        ("data", ctypes.c_byte * 48),
+    ]
 
 
 class InfoHeader(ctypes.Structure):
-    _fields_ = [("type", wt.UINT), ("size", wt.UINT), ("adapter", LUID), ("id", wt.UINT)]
+    _fields_ = [
+        ("type", wintypes.UINT),
+        ("size", wintypes.UINT),
+        ("adapter", LUID),
+        ("id", wintypes.UINT),
+    ]
 
 
 class AdvancedColor(ctypes.Structure):
     _fields_ = [
         ("header", InfoHeader),
-        ("value", wt.UINT),
-        ("encoding", wt.UINT),
-        ("bits", wt.UINT),
+        ("value", wintypes.UINT),
+        ("encoding", wintypes.UINT),
+        ("bits", wintypes.UINT),
     ]
 
 
 class SourceName(ctypes.Structure):
-    _fields_ = [("header", InfoHeader), ("gdi_name", wt.WCHAR * 32)]
+    _fields_ = [("header", InfoHeader), ("gdi_name", wintypes.WCHAR * 32)]
 
 
 class MonitorInfo(ctypes.Structure):
     _fields_ = [
-        ("size", wt.DWORD),
-        ("monitor", wt.RECT),
-        ("work", wt.RECT),
-        ("flags", wt.DWORD),
-        ("device", wt.WCHAR * 32),
+        ("size", wintypes.DWORD),
+        ("monitor", wintypes.RECT),
+        ("work", wintypes.RECT),
+        ("flags", wintypes.DWORD),
+        ("device", wintypes.WCHAR * 32),
     ]
 
 
-MonitorEnumProc = ctypes.WINFUNCTYPE(
-    wt.BOOL, wt.HMONITOR, wt.HDC, ctypes.POINTER(wt.RECT), wt.LPARAM
-)
 MONITOR_DEFAULTTOPRIMARY = 1
-user32.MonitorFromWindow.argtypes = [wt.HWND, wt.DWORD]
-user32.MonitorFromWindow.restype = wt.HMONITOR
 QDC_ONLY_ACTIVE_PATHS = 2
 GET_SOURCE_NAME, GET_ADVANCED_COLOR_INFO = 1, 9
 ADVANCED_COLOR_ENABLED = 2
 
 
-def hdr_displays():
-    paths, modes = wt.UINT(), wt.UINT()
-    user32.GetDisplayConfigBufferSizes(
+def hdr_displays() -> list[str]:
+    paths, modes = wintypes.UINT(), wintypes.UINT()
+    user32().GetDisplayConfigBufferSizes(
         QDC_ONLY_ACTIVE_PATHS, ctypes.byref(paths), ctypes.byref(modes)
     )
     path = (PathInfo * paths.value)()
     mode = (ModeInfo * modes.value)()
-    user32.QueryDisplayConfig(
+    user32().QueryDisplayConfig(
         QDC_ONLY_ACTIVE_PATHS, ctypes.byref(paths), path, ctypes.byref(modes), mode, None
     )
-    found = []
+    found: list[str] = []
     for p in path[: paths.value]:
         colour = AdvancedColor()
         colour.header = InfoHeader(
@@ -1376,46 +1415,61 @@ def hdr_displays():
             GET_SOURCE_NAME, ctypes.sizeof(name), p.source.adapter, p.source.id
         )
         if (
-            user32.DisplayConfigGetDeviceInfo(ctypes.byref(colour)) == 0
+            user32().DisplayConfigGetDeviceInfo(ctypes.byref(colour)) == 0
             and colour.value & ADVANCED_COLOR_ENABLED
-            and user32.DisplayConfigGetDeviceInfo(ctypes.byref(name)) == 0
+            and user32().DisplayConfigGetDeviceInfo(ctypes.byref(name)) == 0
         ):
             found.append(name.gdi_name)
     return found
 
 
-def monitor_rects():
-    rects = {}
+def monitor_rects() -> dict[str, Box]:
+    rects: dict[str, Box] = {}
 
-    def each(handle, _dc, _rect, _param):
+    @ctypes.WINFUNCTYPE(
+        wintypes.BOOL,
+        wintypes.HMONITOR,
+        wintypes.HDC,
+        ctypes.POINTER(wintypes.RECT),
+        wintypes.LPARAM,
+    )
+    def each(handle: int, _dc: int, _rect: object, _param: int) -> bool:
         info = MonitorInfo()
         info.size = ctypes.sizeof(info)
-        user32.GetMonitorInfoW(handle, ctypes.byref(info))
+        user32().GetMonitorInfoW(handle, ctypes.byref(info))
         r = info.monitor
         rects[info.device] = (r.left, r.top, r.right - r.left, r.bottom - r.top)
         return True
 
-    user32.EnumDisplayMonitors(None, None, MonitorEnumProc(each), 0)
+    user32().EnumDisplayMonitors(None, None, each, 0)
     return rects
 
 
-def move_to_display(game, rect):
+def move_to_display(game: Game, rect: Box) -> bool:
     end = time.monotonic() + 30
     while not game.windows() and time.monotonic() < end and game.alive():
         time.sleep(0.2)
     if not game.windows():
         return False
     hwnd = game.windows()[0]
-    box = wt.RECT()
-    user32.GetWindowRect(hwnd, ctypes.byref(box))
+    box = wintypes.RECT()
+    user32().GetWindowRect(hwnd, ctypes.byref(box))
     w, h = box.right - box.left, box.bottom - box.top
     x, y = rect[0] + max((rect[2] - w) // 2, 0), rect[1] + max((rect[3] - h) // 2, 0)
     return bool(
-        user32.SetWindowPos(hwnd, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER)
+        user32().SetWindowPos(hwnd, None, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER)
     )
 
 
-def hdr_state(game, panel, evidence, name, commands, want_log, want_says):
+def hdr_state(
+    game: Game,
+    panel: Panel,
+    evidence: Path,
+    name: str | None,
+    commands: list[str],
+    want_log: str,
+    want_says: str,
+) -> bool:
     mark = len(game.lines()) if commands else 0
     if commands and not panel.send("open", *commands, "apply", "close"):
         say(f"FAIL: d3d12: the game did not take the panel commands {commands}")
@@ -1451,7 +1505,7 @@ def hdr_state(game, panel, evidence, name, commands, want_log, want_says):
     return panel.send("close")
 
 
-def display_d3d12(game, evidence, hdr_display):
+def display_d3d12(game: Game, evidence: Path, hdr_display: bool) -> bool:
     if not loaded_keys(game, "d3d12"):
         return False
     before = window_shot(game, evidence / "20-city-d3d12.png")
@@ -1521,7 +1575,7 @@ def display_d3d12(game, evidence, hdr_display):
     return saved(game, ["hdr = 'on'", "hdr_paper_white = 300", "hdr_peak = 800"])
 
 
-def display(args):
+def display(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve() / "display"
     shutil.rmtree(evidence, ignore_errors=True)
     evidence.mkdir(parents=True)
@@ -1589,13 +1643,13 @@ def display(args):
 RENDERER_LINES = {"vulkan": "Vulkan device:", "d3d12": "D3D12 adapter:", "d3d11": "D3D11 adapter:"}
 
 
-def draws_with(game, renderer):
+def draws_with(game: Game, renderer: str) -> bool:
     """True when the log shows that this renderer started and that no other one took its place."""
     text = game.text()
     return RENDERER_LINES[renderer] in text and not re.search(r"\] (error: )?Renderer: ", text)
 
 
-def main():
+def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="mode", required=True)
     for mode in ("city", "perf"):
@@ -1632,9 +1686,11 @@ def main():
     f.add_argument("file")
     args = ap.parse_args()
     if args.mode == "frame":
-        ok, text = picture_verdict(load(args.file))
+        ok, text = picture_verdict(load(Path(args.file)))
         say(f"{'picture' if ok else 'NOT a picture'} ({text})")
         return 0 if ok else 1
+    if sys.platform != "win32":
+        sys.exit(f"windows_drive.py: the {args.mode} mode runs on Windows only")
     Path(args.evidence).mkdir(parents=True, exist_ok=True)
     return {"city": city, "perf": perf, "ab": ab, "display": display}[args.mode](args)
 
