@@ -134,7 +134,8 @@ files, and the next start carries on. A `default.xbe` of another release makes t
 build nothing. `tools`: with the Mac's compiler hidden from it, the game asks macOS for the
 Command Line Tools, waits in its window, and builds once they are there. `package`: the zip of
 `./release.sh macos` holds no game files and no game code. Unpacked, it names the `xattr`
-command while macOS still marks it as a download, and passes `firststart`.
+command while macOS still marks it as a download. Without the mark it opens its launcher, builds
+the game code after PLAY, reaches the Create-an-Urb room, and builds nothing on the second PLAY.
 
 Measured on an M2 Pro with macOS 27.2: in the menus a capture of every 120th frame arrived every
 2.0 s, which is 60 frames per second. In the Create-an-Urb room (585 draws per frame) a capture
