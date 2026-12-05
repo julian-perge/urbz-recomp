@@ -89,7 +89,7 @@ class Game:
     """
 
     def __init__(self, binary, stage, env, code="library", keep=False, log="run.log", xbe=None, quarantined=False,
-                 settings=None):
+                 settings=None, launcher_script=None):
         self.stage = Path(stage).resolve()
         allowed = (Path(__file__).resolve().parent.parent / "out" / "check").resolve()
         if self.stage == allowed or not self.stage.is_relative_to(allowed):
@@ -106,11 +106,19 @@ class Game:
                             str(self.exe), str(self.stage / "compiler")], check=True)
         self.log = self.stage / log
         full = {k: v for k, v in os.environ.items() if k not in SCRUBBED}
-        full.update(XBE_MUTE="1", XBE_SKIP_LAUNCHER="1", XBE_CAPTURE_DIR=str(self.stage / "cap"),
-                    XBE_CAPTURE_EVERY="60")
+        full.update(XBE_MUTE="1", XBE_CAPTURE_DIR=str(self.stage / "cap"), XBE_CAPTURE_EVERY="60")
+        command = [str(self.exe)]
+        if launcher_script is None:
+            full["XBE_SKIP_LAUNCHER"] = "1"
+        else:
+            full.pop("XBE_SKIP_LAUNCHER", None)
+            script = self.stage / "launcher.txt"
+            script.write_text(launcher_script)
+            full["XBE_LAUNCHER_SHOTS"] = str(self.stage)
+            command += ["--launcher-script", str(script)]
         full.update(env)
         self.out = open(self.log, "w")
-        self.proc = subprocess.Popen([str(self.exe)], cwd=self.stage, env=full,
+        self.proc = subprocess.Popen(command, cwd=self.stage, env=full,
                                      stdout=self.out, stderr=subprocess.STDOUT)
 
     def fill(self, binary, code, xbe, settings):
@@ -457,6 +465,80 @@ def firststart(args):
     finally:
         game.close()
         shutil.copy2(game.log, evidence / "firststart-second.log")
+
+
+LAUNCHER_FIRST_PLAY = "wait 800\nexpect play on\nshot launcher-home\npad start\nwait 1500\nshot launcher-build\n"
+LAUNCHER_PLAY = "wait 800\nexpect play on\npad start\n"
+LAUNCHER_TIME_RE = r"\[\s*([\d.]+)\] launcher: {}\n"
+
+
+def launcher_script_passed(game):
+    failures = [line for line in game.text().splitlines() if "launcher-script: FAIL" in line]
+    for line in failures:
+        say(line)
+    return not failures and "launcher-script: finished with 0 failures" in game.text()
+
+
+def launcherstart(args):
+    evidence = Path(args.evidence)
+    stage = Path(args.stage).resolve()
+    step = stage.parent / "step.txt"
+    pad = StepPad(step)
+    shots = ("launcher-home.png", "launcher-build.png")
+    game = Game(args.bin, args.stage, {"URBZ_STEP": str(step)}, code="compiler", launcher_script=LAUNCHER_FIRST_PLAY)
+    try:
+        m = game.wait_log(r"launcher: open, (.*)", 60)
+        if not m:
+            say("FAIL: the game did not open its launcher")
+            return 1
+        say(f"PASS: the game opens its launcher: {m.group(1)}")
+        began = game.wait_log(LAUNCHER_TIME_RE.format("the game code is built first"), 60)
+        if not began:
+            launcher_script_passed(game)
+            say("FAIL: PLAY in the launcher did not start to build the game code")
+            return 1
+        say("PASS: with no game code library beside it, PLAY in the launcher builds one")
+        played = game.wait_log(LAUNCHER_TIME_RE.format("PLAY"), 3600)
+        if not played:
+            say("FAIL: the launcher did not start the game")
+            say(compile_log_tail(game))
+            return 1
+        if not launcher_script_passed(game):
+            say("FAIL: the launcher script did not finish with 0 failures")
+            return 1
+        say(f"PASS: the launcher built the game code in {float(played.group(1)) - float(began.group(1)):.1f} s")
+        for name in shots:
+            if not (game.stage / name).exists():
+                say(f"FAIL: the launcher saved no picture {name}")
+                return 1
+            shutil.copy2(game.stage / name, evidence / name)
+        say(f"PASS: the launcher saved its home page and its build page: {evidence / shots[1]}")
+        if not game.library.exists() or not game.stamp.exists():
+            say(f"FAIL: the build left no {game.library.name} with its {game.stamp.name}")
+            return 1
+        say(f"PASS: {game.library.name} is beside the executable, {game.library.stat().st_size} bytes")
+        if not game.wait_log(r"Vulkan device", 60):
+            say("FAIL: PLAY did not start the game after the build")
+            return 1
+        say("PASS: PLAY started the game after the build")
+        if not walk_to_scene(game, pad, evidence / "launcher-scene.png"):
+            return 1
+    finally:
+        game.close()
+        shutil.copy2(game.log, evidence / "launcher.log")
+    game = Game(args.bin, args.stage, {}, keep=True, log="second.log", launcher_script=LAUNCHER_PLAY)
+    try:
+        if not game.wait_log(LAUNCHER_TIME_RE.format("PLAY"), 120) or not game.wait_log(r"Vulkan device", 60):
+            say("FAIL: the second PLAY did not reach the renderer")
+            return 1
+        if "launcher: the game code is built first" in game.text():
+            say("FAIL: the second PLAY built the game code again")
+            return 1
+        say("PASS: the second PLAY used the library of the first and built nothing")
+        return 0
+    finally:
+        game.close()
+        shutil.copy2(game.log, evidence / "launcher-second.log")
 
 
 def quarantine(args):
@@ -844,15 +926,16 @@ def display(args):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("mode",
-                    choices=["scene", "pad", "firststart", "interrupt", "quarantine", "tools", "update", "display"])
+                    choices=["scene", "pad", "firststart", "launcherstart", "interrupt", "quarantine", "tools", "update",
+                             "display"])
     ap.add_argument("--bin", required=True)
     ap.add_argument("--stage", required=True)
     ap.add_argument("--evidence", required=True)
     args = ap.parse_args()
     Path(args.evidence).mkdir(parents=True, exist_ok=True)
     Path(args.stage).parent.mkdir(parents=True, exist_ok=True)
-    modes = {"scene": scene, "pad": pad, "firststart": firststart, "interrupt": interrupt, "quarantine": quarantine,
-             "tools": tools, "update": update, "display": display}
+    modes = {"scene": scene, "pad": pad, "firststart": firststart, "launcherstart": launcherstart,
+             "interrupt": interrupt, "quarantine": quarantine, "tools": tools, "update": update, "display": display}
     sys.exit(modes[args.mode](args))
 
 

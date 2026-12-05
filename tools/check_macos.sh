@@ -32,8 +32,9 @@
 #        again for a new build of the executable, and every file for a changed header.
 # package     "./release.sh macos" makes the zip a player downloads. Unpacked, its executable
 #        must pass the checks of build. With the download mark of macOS on its files the game
-#        must name the command that clears it. Without the mark it must pass firststart:
-#        build its code and reach the Create-an-Urb room.
+#        must name the command that clears it. Without the mark it must open its launcher,
+#        build its code after PLAY, reach the Create-an-Urb room, and build nothing on the
+#        second PLAY.
 #
 # URBZ_SETTINGS holds lines that every mode but display adds to the settings.toml of its runs,
 # for example URBZ_SETTINGS='aspect_ratio = "21:9"'.
@@ -143,7 +144,7 @@ check_package() {
     BIN="$unpacked/Urbz-macos-arm64/Urbz"
     EVIDENCE="$EVIDENCE/package"
     run_driver quarantine
-    run_driver firststart
+    run_driver launcherstart
     pass "package"
 }
 
