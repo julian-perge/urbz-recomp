@@ -6,9 +6,10 @@
 """Capture trailer footage from the built game, unattended.
 
 Owns the live session end to end: backs up settings.toml, writes a capture
-profile (windowed 1920x1080, 60 fps cap, modern HUD), launches Urbz.exe,
-moves its window (found by PID, never title) to the top-left of the primary
-display and pins it topmost, then records with ffmpeg gdigrab on the
+profile (1920x1080, borderless on a 1920x1080 display and windowed on a larger
+one, 60 fps cap, modern HUD), launches Urbz.exe, moves its window (found by
+PID, never title) to the bottom-right corner of the primary display's work area
+and pins it topmost, then records with ffmpeg gdigrab on the
 client-area desktop region. (OBS win-capture/WGC/game-capture/monitor all
 returned pure black for this game on this machine while GDI grabs were
 bright, so gdigrab under the topmost pin is the working path.) Every take
@@ -27,6 +28,7 @@ to load (hdd/E/UDATA/45410060/*/SaveGame beside the exe).
 
 import argparse
 import ctypes
+import functools
 import json
 import shutil
 import subprocess
@@ -45,6 +47,7 @@ FF = ROOT / "tools/bin/ffmpeg.exe"
 FFP = ROOT / "tools/bin/ffprobe.exe"
 SETTINGS = RUN / "settings.toml"
 BACKUP = ROOT / "out/trailer/settings.toml.bak"
+NO_SETTINGS = ROOT / "out/trailer/settings.toml.none"
 
 sys.path.insert(0, str(ROOT / "tools"))
 import drive  # noqa: E402
@@ -71,6 +74,41 @@ def say(msg: str) -> None:
 
 
 # ---------------------------------------------------------------- settings
+class MonitorInfo(ctypes.Structure):
+    _fields_ = (
+        ("cbSize", wintypes.DWORD),
+        ("rcMonitor", wintypes.RECT),
+        ("rcWork", wintypes.RECT),
+        ("dwFlags", wintypes.DWORD),
+    )
+
+
+@functools.cache
+def primary_monitor() -> MonitorInfo:
+    user32 = drive.user32()
+    user32.MonitorFromPoint.argtypes = [wintypes.POINT, wintypes.DWORD]
+    user32.MonitorFromPoint.restype = wintypes.HMONITOR
+    user32.GetMonitorInfoW.argtypes = [wintypes.HMONITOR, ctypes.POINTER(MonitorInfo)]
+    user32.GetMonitorInfoW.restype = wintypes.BOOL
+    info = MonitorInfo(cbSize=ctypes.sizeof(MonitorInfo))
+    monitor_defaulttoprimary = 1
+    user32.GetMonitorInfoW(
+        user32.MonitorFromPoint(wintypes.POINT(0, 0), monitor_defaulttoprimary), ctypes.byref(info)
+    )
+    return info
+
+
+def display_is_capture_size() -> bool:
+    mon = primary_monitor().rcMonitor
+    return (mon.right - mon.left, mon.bottom - mon.top) == (1920, 1080)
+
+
+def capture_origin() -> tuple[int, int]:
+    info = primary_monitor()
+    area = info.rcMonitor if display_is_capture_size() else info.rcWork
+    return max(area.left, area.right - 1920), max(area.top, area.bottom - 1080)
+
+
 def write_profile() -> None:
     BACKUP.parent.mkdir(parents=True, exist_ok=True)
     RAW.mkdir(parents=True, exist_ok=True)
@@ -80,16 +118,18 @@ def write_profile() -> None:
         # died between write_profile() and restore_settings() would otherwise make the
         # capture profile the "original" and the owner's real settings unrecoverable.
         cur = SETTINGS.read_text()
-        if 'display_mode = "windowed"' in cur and "width = 1920" in cur and "fps_cap = 60" in cur:
+        if "width = 1920" in cur and "fps_cap = 60" in cur and "modern_hud = true" in cur:
             say(
                 "WARNING: settings.toml already looks like the capture profile; not "
                 "overwriting the backup. Restore the owner's settings by hand if needed."
             )
         else:
             shutil.copy2(SETTINGS, BACKUP)
+    if not SETTINGS.exists():
+        NO_SETTINGS.touch()
     lines = SETTINGS.read_text().splitlines() if SETTINGS.exists() else []
     want = {
-        "display_mode": '"windowed"',
+        "display_mode": '"borderless"' if display_is_capture_size() else '"windowed"',
         "width": "1920",
         "height": "1080",
         "vsync": "false",
@@ -117,10 +157,14 @@ def restore_settings() -> None:
         shutil.copy2(BACKUP, SETTINGS)
         BACKUP.unlink()
         say("settings.toml restored")
+    elif NO_SETTINGS.exists():
+        SETTINGS.unlink(missing_ok=True)
+        NO_SETTINGS.unlink()
+        say("settings.toml removed: the game had none before the capture")
     else:
         say(
             "WARNING: no settings backup to restore - settings.toml still holds the "
-            "capture profile (windowed 1920x1080, 60 fps cap)"
+            "capture profile (1920x1080, 60 fps cap)"
         )
 
 
@@ -144,9 +188,7 @@ def place_window() -> int:
     if not hwnd:
         raise RuntimeError("game window never appeared")
     user32.ShowWindow(hwnd, 9)  # SW_RESTORE
-    cx, cy = 1920, 1024  # client origin: bottom-right quadrant, bottom edge
-    # above the taskbar (owner's overlay bars sit over the top-left, and the
-    # taskbar overlays the screen's bottom strip; the game owns this rect)
+    cx, cy = capture_origin()
     for _ in range(10):
         wr = wintypes.RECT()
         user32.GetWindowRect(hwnd, ctypes.byref(wr))
