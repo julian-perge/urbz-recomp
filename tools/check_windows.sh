@@ -2,7 +2,7 @@
 # Proof that the native Windows build runs the owner's disc into the city, and the frame times
 # the game has there. Run it from MSYS2 or Git Bash after build.bat.
 #
-#   tools/check_windows.sh [build|city|perf|ab|all]     (default: all)
+#   tools/check_windows.sh [build|city|display|perf|ab|all]     (default: all)
 #
 # build  out/build/release/Urbz.exe exists, was made from assets/default.xbe and has its game
 #        code DLL beside it. The check does not build: run build.bat first.
@@ -11,6 +11,16 @@
 #        the city with scripted pad pulses (URBZ_STEP), and the frame it presents on the rooftop
 #        where the game starts is not black. The frame is written to
 #        <evidence>/city-<renderer>.png.
+# display The game starts in a 1280x960 window with aspect_ratio "auto" and hdr "on". In Vulkan the
+#        city must fill the window, and the aspect ratio, ultrawide, resolution and display mode
+#        rows of the F1 panel are changed through URBZ_PANEL. After
+#        each change the picture the game presents (XBE_CAPTURE_PRESENT) must have the place and
+#        size that the settings give it. What the Ultrawide row says decides what a shape wider
+#        than 16:9 must show. Then in Direct3D 12, on a display that Windows runs in HDR when one is
+#        connected, the HDR rows are changed: the swap chain line of the log and the status line of
+#        the HDR row must follow each change, and a picture of the window must show the panel. On
+#        an HDR display Paper white and Peak brightness must change the white of the picture. Save
+#        must write the rows to settings.toml. The pictures go to <evidence>/display.
 # perf   perf <renderer> <label> [options]. The same walk. The Urb stands on the rooftop and the
 #        game waits for the player, so every run draws the same scene. The people there move, so
 #        two runs do not draw the same frames. The check reads the lines the game logs once a
@@ -31,7 +41,7 @@
 #        default 15), --windows N (turns for each code, default 2), --switch no_state_dirty or
 #        --switch no_draw_reuse (only that speed-up changes. The default is both in vulkan and
 #        no_state_dirty in d3d12, which reused the state of the draw before already).
-# all    build, then city in vulkan and in d3d12.
+# all    build, then city in vulkan and in d3d12, then display.
 #
 # Each run mutes the sound (XBE_MUTE). Evidence goes to $URBZ_EVIDENCE_DIR, or out/evidence
 # when that is unset. Each mode prints PASS or FAIL lines and exits 0 only when every
@@ -82,6 +92,12 @@ check_city() {
     drive city --bin "$BIN" --stage "out/check/city-$renderer" --evidence "$EVIDENCE" --renderer "$renderer"
 }
 
+check_display() {
+    need_xbe
+    need_binary
+    drive display --bin "$BIN" --stage out/check/display --evidence "$EVIDENCE" "$@"
+}
+
 check_perf() {
     [ "$#" -ge 2 ] || { echo "usage: tools/check_windows.sh perf <renderer> <label> [options]" >&2; exit 2; }
     local renderer="$1" label="$2"
@@ -111,11 +127,12 @@ case "$MODE" in
             exit "$rc"
         fi
         ;;
+    display) shift; check_display "$@" ;;
     perf) shift; check_perf "$@" ;;
     ab) shift; check_ab "$@" ;;
     all)
         rc=0
-        for m in build "city vulkan" "city d3d12"; do
+        for m in build "city vulkan" "city d3d12" display; do
             echo "=== tools/check_windows.sh $m ==="
             # shellcheck disable=SC2086
             ( "$SELF" $m ) || rc=1
@@ -124,5 +141,5 @@ case "$MODE" in
         if [ "$rc" -eq 0 ]; then echo "ALL PASS"; else echo "SOME CHECKS FAILED"; fi
         exit "$rc"
         ;;
-    *) echo "usage: tools/check_windows.sh [build|city|perf|ab|all]" >&2; exit 2 ;;
+    *) echo "usage: tools/check_windows.sh [build|city|display|perf|ab|all]" >&2; exit 2 ;;
 esac
