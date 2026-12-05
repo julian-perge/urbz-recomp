@@ -53,6 +53,9 @@ def launch() -> subprocess.Popen[bytes]:
         [str(RUN / "Urbz.exe")],
         cwd=str(RUN),
         env=dict(os.environ, XBE_SKIP_LAUNCHER="1"),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
         creationflags=0x8 | 0x200,
     )
 
