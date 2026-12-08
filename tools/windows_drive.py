@@ -1505,6 +1505,7 @@ def ab_report(
             name: statistics.median(s[name] for s in samples) for name in sorted(samples[0])
         }
     result["median"] = stats
+    result["passed"] = not failed
     scaled: dict[str, PerfSample] = {}
     if args.draws and middle:
         scaled = {
@@ -1557,6 +1558,9 @@ def ab(args: argparse.Namespace) -> int:
     )
     evidence = Path(args.evidence).resolve()
     evidence.mkdir(parents=True, exist_ok=True)
+    if args.then_uncapped and (args.uncapped or args.then_uncapped == args.label):
+        say("FAIL: --then-uncapped needs a run with the frame cap and a label of its own")
+        return 1
     settings = "fps_cap = 0\nvsync = false\n" if args.uncapped else "fps_cap = 60\nvsync = true\n"
     game = Game(
         args.bin,
@@ -1568,6 +1572,7 @@ def ab(args: argparse.Namespace) -> int:
     )
     game.walk_name = f"ab-{args.label}"
     runs: list[tuple[str, bool, Measured]] = []
+    finished = False
     try:
         city_shot = evidence / f"ab-{args.label}-city.png"
         city_shot.unlink(missing_ok=True)
@@ -1580,24 +1585,31 @@ def ab(args: argparse.Namespace) -> int:
         if measured is None:
             return 1
         runs.append((args.label, args.uncapped, measured))
-        if args.then_uncapped:
-            if not turn_uncapped(game):
-                return 1
+        finished = not args.then_uncapped
+        if args.then_uncapped and turn_uncapped(game):
             game.pause_captures(False)
-            measured = measured_turns(game, args)
-            if measured is None:
-                return 1
-            runs.append((args.then_uncapped, True, measured))
+            again = measured_turns(game, args)
+            if again is not None:
+                shots = [measured.shots[0], *again.shots]
+                runs.append((args.then_uncapped, True, Measured(again.windows, shots)))
+                finished = True
     finally:
         game.stop()
         if game.log.exists():
             shutil.copy2(game.log, evidence / f"ab-{args.label}.log")
-    failed = False
+    failed = not finished
     if not draws_with(game, args.renderer):
         say(f"FAIL: the game log does not show that it draws with {args.renderer}")
         failed = True
     passed = [ab_report(game, args, *run, failed=failed) for run in runs]
-    return 0 if all(passed) else 1
+    if args.then_uncapped:
+        parts = [
+            f"{run[0]} {'PASS' if ok else 'FAIL'}" for run, ok in zip(runs, passed, strict=True)
+        ]
+        if not finished:
+            parts.append(f"{args.then_uncapped} not measured")
+        say(f"{'PASS' if finished and all(passed) else 'FAIL'}: ab {', '.join(parts)}")
+    return 0 if finished and all(passed) else 1
 
 
 WINDOW_W, WINDOW_H = 1280, 960
