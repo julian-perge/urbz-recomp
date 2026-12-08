@@ -37,7 +37,7 @@ way, and ab gives the median of each code. Without --switch it is both files in 
 no_state_dirty alone in the other renderers, which reused the state of the draw before already.
 --uncapped runs the game without frame cap and vsync, to read frames per second.
 It takes a frame capture before the measurement and after each turn, and no capture in a measured
-second. --draws N is the gate of perf.
+second. --draws N is the reference draw count, see below.
 With --still the walk goes on: A starts the talk with the guitar player, and after that talk START
 opens the pause menu, which stops everything on the rooftop (741 to 744 draws per frame). Then
 both codes draw the same frames, and --still fails the run when one of the later captures differs
@@ -1382,6 +1382,7 @@ def ab(args: argparse.Namespace) -> int:
     shots: list[Path] = []
     try:
         city_shot = evidence / f"ab-{args.label}-city.png"
+        city_shot.unlink(missing_ok=True)
         path = walk_to_city(game)
         if path is None or not city_frame_passed(game, path, city_shot, args.renderer):
             return 1
@@ -1529,7 +1530,7 @@ def ab(args: argparse.Namespace) -> int:
         )
     if scaled and middle != args.draws:
         say(
-            f"  scaled from {middle:.0f} to {args.draws} draws per frame:"
+            f"  scaled from {middle:g} to {args.draws} draws per frame:"
             + "".join(
                 f" {name} {scaled['old'][name]:.2f} -> {scaled['new'][name]:.2f},"
                 for name in PER_DRAW_COLUMNS
