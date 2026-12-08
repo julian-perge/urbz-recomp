@@ -180,7 +180,15 @@ of focus.
   game code DLL beside it.
 - `city [vulkan|d3d12|d3d11]`: the game boots in the named renderer, is walked from the boot
   movies through Create-an-Urb into the city, and the frame it presents on the rooftop where the
-  game starts is not black.
+  game starts is not black. From the main menu to the Create-an-Urb room the walk reads each
+  screen from its frame (the draw count and the control drawn in orange) before it presses the
+  button that leaves that screen. When it sees a screen that it does not know and that is not a
+  dialog for 12 s, it presses A, as on a loading screen that does not end
+  ([#61](https://github.com/julian-perge/urbz-recomp/issues/61)). A walk that fails keeps its game
+  log, and its last frame when the game captured one, in the evidence folder as
+  `walk-fail-<time>-<name>.log` and `.png`, so the next run does not write over them. The name is
+  the stage folder, or `perf-<label>` and `ab-<label>`. This holds for each mode that walks.
+  Nothing deletes these files.
 - `display`: the game starts in a 1280x960 window. In Vulkan the city must fill the window, and
   the Aspect ratio, Ultrawide, Resolution and Display mode rows of the F1 panel are changed. After
   each change the presented picture must have the place and size that the settings give it. What
