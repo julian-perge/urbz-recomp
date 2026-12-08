@@ -213,6 +213,8 @@ of focus.
   both draw the same frames. The pause lands on a frame with 728 to 865 draws, most often 741 to
   744. `--draws 743` keeps a run on another frame and also gives its medians of `state` and
   `draw` scaled to 743 draws, and it fails a run more than 20 percent away from 743.
+  `--then-uncapped LABEL` then turns the frame cap and vsync off in the same game and measures
+  again for LABEL, so one walk gives the numbers with and without them.
 - `all`: `build`, then `city` in Vulkan and in Direct3D 12, then `display`, then `launcher`.
 
 The head of the script lists the options of `perf` and `ab`. `tools/windows_drive.py` does the

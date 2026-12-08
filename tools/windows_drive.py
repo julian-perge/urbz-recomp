@@ -12,7 +12,8 @@
                         [--env NAME=VALUE ...]
   windows_drive.py ab   --bin EXE --stage DIR --evidence DIR --renderer R
                         [--label NAME] [--seconds S] [--windows N] [--still] [--uncapped]
-                        [--draws N] [--switch no_state_dirty|no_draw_reuse ...]
+                        [--then-uncapped LABEL] [--draws N]
+                        [--switch no_state_dirty|no_draw_reuse ...]
   windows_drive.py launcher --bin EXE --stage DIR --evidence DIR [--env NAME=VALUE ...]
   windows_drive.py frame FILE
 
@@ -1353,100 +1354,95 @@ def pause_in_city(game: Game) -> bool:
     return False
 
 
-def ab(args: argparse.Namespace) -> int:
-    """The old code and the new code in one run of the game, in turns, on one scene.
+class Measured(NamedTuple):
+    windows: list[tuple[str, list[PerfSample]]]
+    shots: list[Path]
 
-    The files no_state_dirty and no_draw_reuse in the capture folder turn the old code on while
-    the game runs. A frame is captured before the measurement and after each turn. With --still
-    the game is paused first, which stops the people on the rooftop, and the check fails when one
-    of the later frames is not the first frame. Then both codes drew the same frames.
-    """
-    # Only the Vulkan renderer set all the state of every draw before the change. Direct3D 12
-    # reused it already.
-    args.switch = args.switch or ["no_state_dirty"] + (
-        ["no_draw_reuse"] if args.renderer == "vulkan" else []
-    )
-    evidence = Path(args.evidence).resolve()
-    evidence.mkdir(parents=True, exist_ok=True)
-    settings = "fps_cap = 0\nvsync = false\n" if args.uncapped else "fps_cap = 60\nvsync = true\n"
-    game = Game(
-        args.bin,
-        args.stage,
-        args.renderer,
-        {"XBE_PERF": "1"},
-        settings=settings,
-        evidence=evidence,
-    )
-    game.walk_name = f"ab-{args.label}"
+
+UNCAPPED_LINE = "perf: from here the frame cap is 0 and vsync is off"
+
+
+def measured_turns(game: Game, args: argparse.Namespace) -> Measured | None:
+    first = game.fresh_frame()
+    if first is None:
+        say("FAIL: no frame capture before the measurement")
+        return None
+    if args.draws and not draws_near(count_draws(first), args.draws):
+        say(
+            f"FAIL: the scene has {count_draws(first)} draws per frame, more than "
+            f"{DRAWS_MAX_OFF:.0%} away from {args.draws}: it is another scene"
+        )
+        return None
+    shots = [first]
     windows: list[tuple[str, list[PerfSample]]] = []
-    shots: list[Path] = []
-    try:
-        city_shot = evidence / f"ab-{args.label}-city.png"
-        city_shot.unlink(missing_ok=True)
-        path = walk_to_city(game)
-        if path is None or not city_frame_passed(game, path, city_shot, args.renderer):
-            return 1
-        if args.still and not pause_in_city(game):
-            return 1
-        first = game.fresh_frame()
-        if first is None:
-            say("FAIL: no frame capture before the measurement")
-            return 1
-        if args.draws and not draws_near(count_draws(first), args.draws):
-            say(
-                f"FAIL: the scene has {count_draws(first)} draws per frame, more than "
-                f"{DRAWS_MAX_OFF:.0%} away from {args.draws}: it is another scene"
-            )
-            return 1
-        shots.append(first)
-        game.pause_captures(True)
-        for turn in range(2 * args.windows):
-            old = turn % 2 == 0
-            mark = len(game.lines())
-            for name in args.switch:
-                if old:
-                    (game.cap / name).write_text("")
-                else:
-                    (game.cap / name).unlink(missing_ok=True)
-            # The game looks for the files once a second and logs each change. The seconds after
-            # that line ran one way.
-            end = time.time() + 10
-            while not any(SWITCH_RE.search(line) for line in game.lines()[mark:]):
-                if time.time() > end or not game.alive():
-                    say(
-                        "FAIL: the game did not log that it changed the switches: "
-                        "its SDK is older than this mode"
-                    )
-                    return 1
-                time.sleep(0.2)
-            mark += next(i for i, line in enumerate(game.lines()[mark:]) if SWITCH_RE.search(line))
-            while len(perf_samples(game.lines()[mark:])) < 1 + args.seconds:
-                if not game.alive() or game.trapped():
-                    say("FAIL: the game stopped or crashed while it was measured")
-                    return 1
-                time.sleep(0.5)
-            windows.append(
-                ("old" if old else "new", perf_samples(game.lines()[mark:])[1 : 1 + args.seconds])
-            )
-            # A capture after each turn shows that the turn drew the frame from before the
-            # measurement.
-            game.pause_captures(False)
-            shot = game.fresh_frame(30.0)
-            game.pause_captures(True)
-            if shot is None:
-                say("FAIL: no frame capture after a turn")
-                return 1
-            shots.append(shot)
+    game.pause_captures(True)
+    for turn in range(2 * args.windows):
+        old = turn % 2 == 0
+        mark = len(game.lines())
         for name in args.switch:
-            (game.cap / name).unlink(missing_ok=True)
-    finally:
-        game.stop()
-        if game.log.exists():
-            shutil.copy2(game.log, evidence / f"ab-{args.label}.log")
-    failed = False
-    if not draws_with(game, args.renderer):
-        say(f"FAIL: the game log does not show that it draws with {args.renderer}")
-        failed = True
+            if old:
+                (game.cap / name).write_text("")
+            else:
+                (game.cap / name).unlink(missing_ok=True)
+        # The game looks for the files once a second and logs each change. The seconds after
+        # that line ran one way.
+        end = time.time() + 10
+        while not any(SWITCH_RE.search(line) for line in game.lines()[mark:]):
+            if time.time() > end or not game.alive():
+                say(
+                    "FAIL: the game did not log that it changed the switches: "
+                    "its SDK is older than this mode"
+                )
+                return None
+            time.sleep(0.2)
+        mark += next(i for i, line in enumerate(game.lines()[mark:]) if SWITCH_RE.search(line))
+        while len(perf_samples(game.lines()[mark:])) < 1 + args.seconds:
+            if not game.alive() or game.trapped():
+                say("FAIL: the game stopped or crashed while it was measured")
+                return None
+            time.sleep(0.5)
+        windows.append(
+            ("old" if old else "new", perf_samples(game.lines()[mark:])[1 : 1 + args.seconds])
+        )
+        # A capture after each turn shows that the turn drew the frame from before the
+        # measurement.
+        game.pause_captures(False)
+        shot = game.fresh_frame(30.0)
+        game.pause_captures(True)
+        if shot is None:
+            say("FAIL: no frame capture after a turn")
+            return None
+        shots.append(shot)
+    for name in args.switch:
+        (game.cap / name).unlink(missing_ok=True)
+    return Measured(windows, shots)
+
+
+def turn_uncapped(game: Game) -> bool:
+    mark = len(game.lines())
+    (game.cap / "uncapped").write_text("")
+    end = time.time() + 10
+    while not any(UNCAPPED_LINE in line for line in game.lines()[mark:]):
+        if time.time() > end or not game.alive():
+            say(
+                "FAIL: the game did not log that it turned the frame cap and vsync off: "
+                "its SDK is older than --then-uncapped"
+            )
+            return False
+        time.sleep(0.2)
+    return True
+
+
+def ab_report(
+    game: Game,
+    args: argparse.Namespace,
+    label: str,
+    uncapped: bool,
+    measured: Measured,
+    failed: bool,
+) -> bool:
+    evidence = Path(args.evidence).resolve()
+    windows, shots = measured
     every = [s for _, samples in windows for s in samples]
     counts = sorted(s["draws"] for s in every)
     if counts[0] < CITY_MIN_DRAWS or counts[-1] - counts[0] > 0.02 * counts[0]:
@@ -1457,11 +1453,11 @@ def ab(args: argparse.Namespace) -> int:
         say(f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds")
         failed = True
     result: dict[str, object] = {
-        "label": args.label,
+        "label": label,
         "renderer": args.renderer,
         "switches": args.switch,
         "seconds": args.seconds,
-        "uncapped": args.uncapped,
+        "uncapped": uncapped,
         "draws": [counts[0], counts[-1]],
         "windows": [{"code": code, "samples": samples} for code, samples in windows],
     }
@@ -1476,8 +1472,8 @@ def ab(args: argparse.Namespace) -> int:
             f"{DRAWS_MAX_OFF:.0%} away from {args.draws}: it is another scene"
         )
         failed = True
-    save_png(shots[0] / "final.bmp", evidence / f"ab-{args.label}-first.png")
-    ok, text = save_png(shots[-1] / "final.bmp", evidence / f"ab-{args.label}-last.png")
+    save_png(shots[0] / "final.bmp", evidence / f"ab-{label}-first.png")
+    ok, text = save_png(shots[-1] / "final.bmp", evidence / f"ab-{label}-last.png")
     base, one = load(shots[0] / "final.bmp"), draw_list(shots[0])
     moved: list[float] = []
     other: list[int] = []
@@ -1517,9 +1513,9 @@ def ab(args: argparse.Namespace) -> int:
         }
         result["reference_draws"] = args.draws
         result["median_at_reference_draws"] = scaled
-    (evidence / f"ab-{args.label}.json").write_text(json.dumps(result, indent=1))
+    (evidence / f"ab-{label}.json").write_text(json.dumps(result, indent=1))
     say(
-        f"ab {args.label}: {args.renderer}, {' and '.join(args.switch)}, "
+        f"ab {label}: {args.renderer}, {' and '.join(args.switch)}, "
         f"{args.windows} windows of {args.seconds} s for each code"
     )
     say("  per frame, ms    " + " ".join(f"{c:>9}" for c in PERF_COLUMNS))
@@ -1540,11 +1536,68 @@ def ab(args: argparse.Namespace) -> int:
         "  frames per second, median: "
         f"old code {stats['old']['fps']:.1f}, new code {stats['new']['fps']:.1f}"
     )
-    say(
-        f"{'FAIL' if failed else 'PASS'}: ab {args.label}, "
-        f"wrote {evidence / f'ab-{args.label}.json'}"
+    say(f"{'FAIL' if failed else 'PASS'}: ab {label}, wrote {evidence / f'ab-{label}.json'}")
+    return not failed
+
+
+def ab(args: argparse.Namespace) -> int:
+    """The old code and the new code in one run of the game, in turns, on one scene.
+
+    The files no_state_dirty and no_draw_reuse in the capture folder turn the old code on while
+    the game runs. A frame is captured before the measurement and after each turn. With --still
+    the game is paused first, which stops the people on the rooftop, and the check fails when one
+    of the later frames is not the first frame. Then both codes drew the same frames.
+    With --then-uncapped LABEL the same game then turns the frame cap and vsync off with the file
+    uncapped in the capture folder and measures both codes again, for LABEL.
+    """
+    # Only the Vulkan renderer set all the state of every draw before the change. Direct3D 12
+    # reused it already.
+    args.switch = args.switch or ["no_state_dirty"] + (
+        ["no_draw_reuse"] if args.renderer == "vulkan" else []
     )
-    return 1 if failed else 0
+    evidence = Path(args.evidence).resolve()
+    evidence.mkdir(parents=True, exist_ok=True)
+    settings = "fps_cap = 0\nvsync = false\n" if args.uncapped else "fps_cap = 60\nvsync = true\n"
+    game = Game(
+        args.bin,
+        args.stage,
+        args.renderer,
+        {"XBE_PERF": "1"},
+        settings=settings,
+        evidence=evidence,
+    )
+    game.walk_name = f"ab-{args.label}"
+    runs: list[tuple[str, bool, Measured]] = []
+    try:
+        city_shot = evidence / f"ab-{args.label}-city.png"
+        city_shot.unlink(missing_ok=True)
+        path = walk_to_city(game)
+        if path is None or not city_frame_passed(game, path, city_shot, args.renderer):
+            return 1
+        if args.still and not pause_in_city(game):
+            return 1
+        measured = measured_turns(game, args)
+        if measured is None:
+            return 1
+        runs.append((args.label, args.uncapped, measured))
+        if args.then_uncapped:
+            if not turn_uncapped(game):
+                return 1
+            game.pause_captures(False)
+            measured = measured_turns(game, args)
+            if measured is None:
+                return 1
+            runs.append((args.then_uncapped, True, measured))
+    finally:
+        game.stop()
+        if game.log.exists():
+            shutil.copy2(game.log, evidence / f"ab-{args.label}.log")
+    failed = False
+    if not draws_with(game, args.renderer):
+        say(f"FAIL: the game log does not show that it draws with {args.renderer}")
+        failed = True
+    passed = [ab_report(game, args, *run, failed=failed) for run in runs]
+    return 0 if all(passed) else 1
 
 
 WINDOW_W, WINDOW_H = 1280, 960
@@ -2217,6 +2270,7 @@ def main() -> int:
     a.add_argument("--windows", type=int, default=2)
     a.add_argument("--still", action="store_true")
     a.add_argument("--uncapped", action="store_true")
+    a.add_argument("--then-uncapped", metavar="LABEL")
     a.add_argument("--draws", type=int, default=0)
     f = sub.add_parser("frame")
     f.add_argument("file")
