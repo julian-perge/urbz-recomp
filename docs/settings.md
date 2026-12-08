@@ -19,7 +19,9 @@ the file at each start.
 | `renderer` | Graphics | Windows only: `d3d12`, `d3d11`, `vulkan` ([windows.md](windows.md#renderer)) |
 | `custom_textures`, `dump_textures`, `texture_dump_format` | Graphics | Windows only: [windows.md](windows.md#texture-packs) |
 | `audio_output` | Audio (Speakers) | `0` automatic (default), `1` stereo, `2` 5.1 surround, `3` mono |
-| `modern_hud` | none (F1 panel, HUD) | `true` (default) draws the modern HUD, `false` the game's own 640 x 480 HUD |
+| `modern_hud` | Game (also the F1 panel, HUD) | `true` (default) draws the modern HUD, `false` the game's own 640 x 480 HUD |
+| `keyboard_mouse` | Controls | `true` (default): the keyboard and the mouse play as the first controller. `false` turns both off while a controller is connected. With no controller the keyboard always plays |
+| `mouse_camera` | Controls | the speed of the mouse camera in percent: 25 to 300, default `100`. No preset sets it |
 | `skip_launcher` | Launcher | `true` starts straight into the game. Hold Shift, or Back on a controller, while the game starts to see the launcher again |
 | `disc` | home page (Change) | the path of the chosen disc image or disc folder |
 | `join_ip` | none | the address of a system link host outside the LAN (empty by default) |
@@ -28,12 +30,23 @@ the file at each start.
 
 | Preset | What it sets |
 | --- | --- |
-| Recommended | a borderless window at the desktop's resolution, 60 fps cap, vsync, 16x anisotropic filtering, automatic aspect ratio, texture packs on |
-| Original Xbox | 4:3, 60 fps cap, vsync, textures filtered as the game asks, no texture packs, HDR off |
-| Steam Deck | fullscreen at 1280 x 800, 60 fps cap, vsync, 4x anisotropic filtering, HDR off |
+| Recommended | a borderless window at the desktop's resolution, 60 fps cap, vsync, 16x anisotropic filtering, automatic aspect ratio, texture packs on, the modern HUD, keyboard and mouse on |
+| Original Xbox | 4:3, 60 fps cap, vsync, textures filtered as the game asks, no texture packs, HDR off, the original HUD, keyboard and mouse off |
+| Steam Deck | fullscreen at 1280 x 800, 60 fps cap, vsync, 4x anisotropic filtering, HDR off, the modern HUD, keyboard and mouse on |
 
 The first start, with no `settings.toml`, applies Recommended, or Steam Deck on a Steam Deck.
 The home page shows "Custom" when no preset matches.
+
+## The look of the launcher
+
+`launcher/skin.rcss` and `launcher/disc.rcss` are the skin, and the build puts them into the
+executable. The launcher uses `disc.rcss` only while a disc that can start is chosen. Its
+pictures come from `DATA/textures.arc` of that disc: the logo, the night skyline of the boot
+screen and one loading picture, which changes each day. `src/common/launcher_skin.cpp` reads
+them and measures the colours: the orange and the blue of the game's button pieces, the purple of
+its title bars and the dark of the skyline. A word such as `$(accent)` in `disc.rcss` stands for
+one measured colour. To change the skin without a build, put a copy of the `launcher` folder
+beside the executable.
 
 ## The F1 panel
 
