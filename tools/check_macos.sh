@@ -117,12 +117,13 @@ check_build() {
 
 run_driver() {
     local mode="$1"
+    shift
     need_macos
     need_xbe
     need_binary
     command -v uv >/dev/null 2>&1 || fail "uv is not installed (tools/macos_drive.py runs through uv)"
     mkdir -p "$EVIDENCE"
-    uv run --quiet --script tools/macos_drive.py "$mode" --bin "$BIN" --stage "out/check/$mode" --evidence "$EVIDENCE"
+    uv run --quiet --script tools/macos_drive.py "$mode" --bin "$BIN" --stage "out/check/$mode" --evidence "$EVIDENCE" "$@"
     local rc=$?
     [ "$rc" -eq 0 ] || fail "$mode (driver exited $rc)"
     pass "$mode"
@@ -158,6 +159,8 @@ case "$MODE" in
     package) check_package ;;
     pad) run_driver pad ;;
     display) run_driver display ;;
+    ab) shift; run_driver ab "$@" ;;
+    verify) shift; run_driver verify "$@" ;;
     all)
         rc=0
         for m in build scene pad display firststart interrupt tools update package; do
@@ -168,5 +171,9 @@ case "$MODE" in
         if [ "$rc" -eq 0 ]; then echo "ALL PASS"; else echo "SOME CHECKS FAILED"; fi
         exit "$rc"
         ;;
-    *) echo "usage: tools/check_macos.sh [build|scene|pad|display|firststart|interrupt|tools|update|package|all]" >&2; exit 2 ;;
+    *)
+        echo "usage: tools/check_macos.sh [build|scene|pad|display|firststart|interrupt|tools|update|package|all]" >&2
+        echo "       tools/check_macos.sh ab|verify [options]   (tools/macos_drive.py --help lists them)" >&2
+        exit 2
+        ;;
 esac
