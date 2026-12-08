@@ -251,6 +251,7 @@ class Game:
         self.binary = Path(binary).resolve()
         self.stage = Path(stage).resolve()
         self.evidence = evidence
+        self.walk_name = self.stage.name
         self.failed_walk: Path | None = None
         repo = Path(__file__).resolve().parent.parent
         allowed = (repo / "out" / "check").resolve()
@@ -504,10 +505,10 @@ class Screen(NamedTuple):
     selected_control: str
     draws: range
     token_that_leaves_it: str
+    press_again_after: float = 4.0
 
 
 DIALOG_DRAWS = range(DIALOG_MIN_DRAWS, STYLE_MIN_DRAWS)
-PRESS_AGAIN_AFTER = 4.0
 NEXT_MENU_PATIENCE = 90.0
 UNKNOWN_SCREEN_PRESS_AFTER = 12.0
 SCREENS_BEFORE_THE_ROOM = (
@@ -521,6 +522,7 @@ SCREENS_BEFORE_THE_ROOM = (
         "Central Station",
         range(STYLE_MIN_DRAWS, ROOM_MIN_DRAWS),
         "A",
+        press_again_after=10.0,
     ),
 )
 
@@ -595,9 +597,10 @@ def walk_fail(game: Game, text: str) -> None:
     if game.evidence is not None:
         game.evidence.mkdir(parents=True, exist_ok=True)
         stamp = time.strftime("%Y%m%d-%H%M%S")
-        game.failed_walk = game.evidence / f"walk-fail-{stamp}-{game.stage.name}.png"
+        game.failed_walk = game.evidence / f"walk-fail-{stamp}-{game.walk_name}.png"
         if path:
-            Image.open(path).convert("RGB").save(game.failed_walk)
+            with contextlib.suppress(OSError):
+                Image.open(path).convert("RGB").save(game.failed_walk)
         say(
             "  the log and the last frame of this walk stay in "
             f"{game.failed_walk.with_suffix('.log')} and .png"
@@ -640,11 +643,14 @@ def walk_to_room(game: Game) -> bool:
             return True
         screen = screen_before_the_room(folder)
         if screen is None:
-            if time.time() - game.last_press >= UNKNOWN_SCREEN_PRESS_AFTER:
+            if (
+                count_draws(folder) not in DIALOG_DRAWS
+                and time.time() - game.last_press >= UNKNOWN_SCREEN_PRESS_AFTER
+            ):
                 walk_note(game, f"a screen the walk does not know ({count_draws(folder)} draws): A")
                 game.press("A")
             continue
-        if screen.name == last_screen and time.time() - game.last_press < PRESS_AGAIN_AFTER:
+        if screen.name == last_screen and time.time() - game.last_press < screen.press_again_after:
             continue
         if screen.name != last_screen:
             walk_note(game, screen.name)
@@ -652,7 +658,7 @@ def walk_to_room(game: Game) -> bool:
         game.press(screen.token_that_leaves_it)
     walk_fail(
         game,
-        f"the Create-an-Urb room did not load: the last screen was {last_screen}"
+        f"the Create-an-Urb room did not load: the last screen the walk knew was {last_screen}"
         f" (last frame had {game.draws()} draws)",
     )
     return False
@@ -1176,6 +1182,7 @@ def perf(args: argparse.Namespace) -> int:
     extra = {"XBE_PERF": "1", **switches(args)}
     settings = "fps_cap = 0\nvsync = false\n" if args.uncapped else "fps_cap = 60\nvsync = true\n"
     game = Game(args.bin, args.stage, args.renderer, extra, settings=settings, evidence=evidence)
+    game.walk_name = f"perf-{args.label}"
     try:
         if walk_to_city(game) is None:
             return 1
@@ -1357,6 +1364,7 @@ def ab(args: argparse.Namespace) -> int:
         settings=settings,
         evidence=evidence,
     )
+    game.walk_name = f"ab-{args.label}"
     windows: list[tuple[str, list[PerfSample]]] = []
     shots: list[Path] = []
     try:
