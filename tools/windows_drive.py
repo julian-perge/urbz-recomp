@@ -75,7 +75,7 @@ import tomllib
 from collections.abc import Callable
 from ctypes import wintypes
 from pathlib import Path
-from typing import Any, Self, TypedDict
+from typing import Any, NamedTuple, Self, TypedDict
 
 import numpy as np
 from numpy.typing import NDArray
@@ -108,6 +108,7 @@ MOVIE_MAX_DRAWS = 6
 TITLE_MAX_DRAWS = 30
 MENU_MIN_DRAWS = 40
 DIALOG_MIN_DRAWS = 150
+STYLE_MIN_DRAWS = 450
 ROOM_MIN_DRAWS = 550
 HAIR_MAX_DRAWS = 450
 CITY_MIN_DRAWS = 700
@@ -245,9 +246,12 @@ class Game:
         height: int = 960,
         launcher_script: str | None = None,
         launcher_shots: Path | None = None,
+        evidence: Path | None = None,
     ) -> None:
         self.binary = Path(binary).resolve()
         self.stage = Path(stage).resolve()
+        self.evidence = evidence
+        self.failed_walk: Path | None = None
         repo = Path(__file__).resolve().parent.parent
         allowed = (repo / "out" / "check").resolve()
         if self.stage == allowed or not self.stage.is_relative_to(allowed):
@@ -441,6 +445,17 @@ class Game:
             time.sleep(0.2)
         return None
 
+    def frame_after_press(self, settle: float = 0.7, timeout: float = 10.0) -> Path | None:
+        time.sleep(max(0.0, self.last_press + settle - time.time()))
+        old = {d.name for d in self.cap.iterdir() if d.is_dir()}
+        end = time.time() + timeout
+        while time.time() < end and self.alive():
+            new = [d for d in self.captures() if d.name not in old]
+            if new:
+                return new[-1]
+            time.sleep(0.1)
+        return None
+
     def write_step(self, token: str) -> None:
         # The game opens the file every 50 ms, and Windows refuses a write while it is open.
         for _ in range(20):
@@ -460,6 +475,9 @@ class Game:
                 self.proc.kill()
                 self.proc.wait()
         kernel32().SetThreadExecutionState(ES_CONTINUOUS)
+        if self.failed_walk is not None and self.log.exists():
+            shutil.copy2(self.log, self.failed_walk.with_suffix(".log"))
+            self.failed_walk = None
 
 
 # Where the game draws a control in a 640 by 480 frame. It draws the selected control in orange.
@@ -473,6 +491,38 @@ CONTROLS = {
 # and then "last name."
 CONTROLS["first name"] = (175, 98, 268, 116)
 CONTROLS["last name"] = (175, 170, 262, 188)
+CONTROLS["1 Player"] = (458, 222, 548, 242)
+CONTROLS["first choice of a dialog"] = (446, 233, 526, 250)
+CONTROLS["new game Yes"] = (508, 254, 548, 273)
+CONTROLS["new game No"] = (508, 277, 538, 297)
+CONTROLS["Add an Urb"] = (150, 122, 265, 142)
+CONTROLS["Central Station"] = (56, 98, 180, 116)
+
+
+class Screen(NamedTuple):
+    name: str
+    selected_control: str
+    draws: range
+    token_that_leaves_it: str
+
+
+DIALOG_DRAWS = range(DIALOG_MIN_DRAWS, STYLE_MIN_DRAWS)
+PRESS_AGAIN_AFTER = 4.0
+NEXT_MENU_PATIENCE = 90.0
+UNKNOWN_SCREEN_PRESS_AFTER = 12.0
+SCREENS_BEFORE_THE_ROOM = (
+    Screen("the main menu on 1 Player", "1 Player", range(MENU_MIN_DRAWS, DIALOG_MIN_DRAWS), "A"),
+    Screen("the new game question on No", "new game No", DIALOG_DRAWS, "UP"),
+    Screen("the new game question on Yes", "new game Yes", DIALOG_DRAWS, "A"),
+    Screen("a dialog on its first choice", "first choice of a dialog", DIALOG_DRAWS, "A"),
+    Screen("Select the Urb on Add an Urb", "Add an Urb", DIALOG_DRAWS, "A"),
+    Screen(
+        "Select a Style on Central Station",
+        "Central Station",
+        range(STYLE_MIN_DRAWS, ROOM_MIN_DRAWS),
+        "A",
+    ),
+)
 
 
 def selected(img: Picture, control: str) -> bool:
@@ -540,9 +590,28 @@ def walk_stopped(game: Game) -> str | None:
 
 
 def walk_fail(game: Game, text: str) -> None:
-    say(f"FAIL: {walk_stopped(game) or text}")
     if path := game.frame():
         shutil.copy2(path, game.stage / "walk_fail.bmp")
+    if game.evidence is not None:
+        game.evidence.mkdir(parents=True, exist_ok=True)
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        game.failed_walk = game.evidence / f"walk-fail-{stamp}-{game.stage.name}.png"
+        if path:
+            Image.open(path).convert("RGB").save(game.failed_walk)
+        say(
+            "  the log and the last frame of this walk stay in "
+            f"{game.failed_walk.with_suffix('.log')} and .png"
+        )
+    say(f"FAIL: {walk_stopped(game) or text}")
+
+
+def screen_before_the_room(folder: Path) -> Screen | None:
+    draws = count_draws(folder)
+    img = load(folder / "final.bmp")
+    for screen in SCREENS_BEFORE_THE_ROOM:
+        if draws in screen.draws and selected(img, screen.selected_control):
+            return screen
+    return None
 
 
 def walk_note(game: Game, text: str) -> None:
@@ -559,26 +628,50 @@ def walk_to_room(game: Game) -> bool:
         walk_fail(game, "START did not open the main menu")
         return False
     walk_note(game, "main menu")
-    time.sleep(2)
-    game.press("A")  # 1 Player
-    if not game.wait_draws(lambda d: d >= DIALOG_MIN_DRAWS, 30):
-        walk_fail(game, "the new game dialog did not open")
-        return False
-    time.sleep(3)
-    game.press("A")  # new game
-    time.sleep(4)
-    game.press("UP")  # the confirm dialog starts on No
-    game.press("A")
-    time.sleep(6)
-    # Add an Urb, Create Urb, the first style: one A each.
-    if not game.wait_draws(lambda d: d >= ROOM_MIN_DRAWS, 90, "A"):
-        walk_fail(
-            game, f"the Create-an-Urb room did not load (last frame had {game.draws()} draws)"
-        )
-        return False
-    walk_note(game, "Create-an-Urb room")
-    time.sleep(3)
-    return True
+    last_screen = "the main menu"
+    end = time.time() + 120
+    while time.time() < end and not walk_stopped(game):
+        folder = game.frame_after_press()
+        if folder is None:
+            continue
+        if count_draws(folder) >= ROOM_MIN_DRAWS:
+            walk_note(game, "Create-an-Urb room")
+            time.sleep(3)
+            return True
+        screen = screen_before_the_room(folder)
+        if screen is None:
+            if time.time() - game.last_press >= UNKNOWN_SCREEN_PRESS_AFTER:
+                walk_note(game, f"a screen the walk does not know ({count_draws(folder)} draws): A")
+                game.press("A")
+            continue
+        if screen.name == last_screen and time.time() - game.last_press < PRESS_AGAIN_AFTER:
+            continue
+        if screen.name != last_screen:
+            walk_note(game, screen.name)
+            last_screen = screen.name
+        game.press(screen.token_that_leaves_it)
+    walk_fail(
+        game,
+        f"the Create-an-Urb room did not load: the last screen was {last_screen}"
+        f" (last frame had {game.draws()} draws)",
+    )
+    return False
+
+
+def leave_page(game: Game, rows: int, left: Callable[[], bool]) -> str | None:
+    if not move_to(game, "Next Menu", "DOWN", rows):
+        return "the cursor did not reach Next Menu"
+    end = time.time() + NEXT_MENU_PATIENCE
+    while time.time() < end and not walk_stopped(game):
+        game.press("A")
+        if left():
+            return None
+        if look(game, ("Next Menu",)) is None:
+            if left():
+                return None
+            if not move_to(game, "Next Menu", "DOWN", 1):
+                return "the cursor left Next Menu and did not come back"
+    return f"A on Next Menu did not leave the page in {NEXT_MENU_PATIENCE:.0f} s"
 
 
 def walk_to_city(game: Game) -> Path | None:
@@ -594,19 +687,13 @@ def walk_to_city(game: Game) -> Path | None:
         return None
     # A press can be lost, so each page is left only when a frame shows the next one. The Hair
     # page has no room behind it, so it has fewer draws than the Gender page.
-    arrived = {
-        "Gender": lambda: game.wait_draws(lambda d: d < HAIR_MAX_DRAWS, 8),
+    left = {
+        "Gender": lambda: game.wait_draws(lambda d: d < HAIR_MAX_DRAWS, 5),
         "Hair": lambda: look(game, ("first name",), frames=6) is not None,
     }
     for page, rows in (("Gender", 3), ("Hair", 6)):
-        for _ in range(3):
-            if not move_to(game, "Next Menu", "DOWN", rows):
-                return fail(f"the cursor did not reach Next Menu on the {page} page")
-            game.press("A")
-            if arrived[page]():
-                break
-        else:
-            return fail(f"Next Menu did not leave the {page} page")
+        if why := leave_page(game, rows, left[page]):
+            return fail(f"{why} on the {page} page")
         walk_note(game, f"{page} page done")
     if not move_to(game, "Backspace", "RIGHT", 10) or not move_to(game, "Enter", "DOWN", 4):
         return fail("the cursor did not reach Enter on the name keyboard")
@@ -653,7 +740,7 @@ def city(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
     shot = evidence / f"city-{args.renderer}.png"
     shot.unlink(missing_ok=True)
-    game = Game(args.bin, args.stage, args.renderer, switches(args))
+    game = Game(args.bin, args.stage, args.renderer, switches(args), evidence=evidence)
     try:
         path = walk_to_city(game)
         if path is None:
@@ -964,7 +1051,13 @@ def launcher(args: argparse.Namespace) -> int:
     script = launcher_commands(stage / "assets")
     try:
         game = Game(
-            args.bin, stage, "", switches(args), launcher_script=script, launcher_shots=evidence
+            args.bin,
+            stage,
+            "",
+            switches(args),
+            launcher_script=script,
+            launcher_shots=evidence,
+            evidence=evidence,
         )
     except SystemExit:
         with contextlib.suppress(OSError):
@@ -1082,7 +1175,7 @@ def perf(args: argparse.Namespace) -> int:
     evidence.mkdir(parents=True, exist_ok=True)
     extra = {"XBE_PERF": "1", **switches(args)}
     settings = "fps_cap = 0\nvsync = false\n" if args.uncapped else "fps_cap = 60\nvsync = true\n"
-    game = Game(args.bin, args.stage, args.renderer, extra, settings=settings)
+    game = Game(args.bin, args.stage, args.renderer, extra, settings=settings, evidence=evidence)
     try:
         if walk_to_city(game) is None:
             return 1
@@ -1256,7 +1349,14 @@ def ab(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
     evidence.mkdir(parents=True, exist_ok=True)
     settings = "fps_cap = 0\nvsync = false\n" if args.uncapped else "fps_cap = 60\nvsync = true\n"
-    game = Game(args.bin, args.stage, args.renderer, {"XBE_PERF": "1"}, settings=settings)
+    game = Game(
+        args.bin,
+        args.stage,
+        args.renderer,
+        {"XBE_PERF": "1"},
+        settings=settings,
+        evidence=evidence,
+    )
     windows: list[tuple[str, list[PerfSample]]] = []
     shots: list[Path] = []
     try:
@@ -1983,6 +2083,7 @@ def display(args: argparse.Namespace) -> int:
         settings=START_KEYS,
         width=WINDOW_W,
         height=WINDOW_H,
+        evidence=evidence.parent,
     )
     try:
         ok = walk_to_city(game) is not None and display_vulkan(game, evidence)
@@ -2009,6 +2110,7 @@ def display(args: argparse.Namespace) -> int:
         settings=START_KEYS,
         width=WINDOW_W,
         height=WINDOW_H,
+        evidence=evidence.parent,
     )
     try:
         ok = True
