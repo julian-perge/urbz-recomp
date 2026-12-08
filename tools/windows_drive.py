@@ -550,7 +550,6 @@ def walk_note(game: Game, text: str) -> None:
 
 
 def walk_to_room(game: Game) -> bool:
-    """True when a new game stands in the Create-an-Urb room, on its Gender page."""
     if not game.wait_draws(lambda d: MOVIE_MAX_DRAWS < d <= TITLE_MAX_DRAWS, 90, "START"):
         walk_fail(game, "the title screen did not appear")
         return False
@@ -735,6 +734,8 @@ SAVED_BY_PLAY: dict[str, object] = {
     "fps_cap": 60,
     "vsync": True,
     "anisotropic_filtering": 16,
+    "render_percent": 100,
+    "custom_textures": True,
     "modern_hud": False,
     "keyboard_mouse": True,
     "mouse_camera": 125,
@@ -876,6 +877,38 @@ def disc_look_share(with_disc: Path, without_disc: Path) -> float | None:
     return float((np.abs(a - b).max(axis=2) > 24).mean())
 
 
+def skin_drawn_from_disc(lines: list[str]) -> bool:
+    text = "\n".join(lines)
+    wanted = ["launcher skin: colours from the disc:"] + [
+        f"launcher: picture disc:{name}, {size.replace('x', ' by ')}"
+        for name, size in LAUNCHER_PICTURES.items()
+    ]
+    missing = [line for line in wanted if line not in text]
+    if missing:
+        say(f"FAIL: the log lacks the lines of a skin that draws from the disc: {missing}")
+        return False
+    say(
+        "PASS: the log shows the colours measured from the disc and the pictures"
+        f" {sorted(LAUNCHER_PICTURES)} loaded for the page"
+    )
+    return True
+
+
+def shots_are_pictures(evidence: Path) -> bool:
+    ok = True
+    for name in LAUNCHER_SHOTS:
+        colours = frame_stats(load(evidence / name))["colours"]
+        if colours < MIN_COLOURS:
+            say(f"FAIL: {name} is flat: {colours} colours, a page has at least {MIN_COLOURS}")
+            ok = False
+    if ok:
+        say(
+            f"PASS: each of the {len(LAUNCHER_SHOTS)} pictures shows a page: none has fewer than"
+            f" {MIN_COLOURS} colours"
+        )
+    return ok
+
+
 def saved_by_play(game: Game) -> bool:
     try:
         written = tomllib.loads((game.stage / "settings.toml").read_text(encoding="utf-8"))
@@ -905,8 +938,11 @@ def room_frame(game: Game, shot: Path) -> bool:
         say("FAIL: the game captured no frame in the Create-an-Urb room")
         return False
     draws = count_draws(folder)
-    if draws < ROOM_MIN_DRAWS:
-        say(f"FAIL: the frame after the walk has {draws} draws, the room has {ROOM_MIN_DRAWS}")
+    if not ROOM_MIN_DRAWS <= draws < CITY_MIN_DRAWS:
+        say(
+            f"FAIL: the frame after the walk has {draws} draws, the room has {ROOM_MIN_DRAWS}"
+            f" to {CITY_MIN_DRAWS - 1}"
+        )
         return False
     picture, text = save_png(folder / "final.bmp", shot)
     if not picture:
@@ -943,6 +979,7 @@ def launcher(args: argparse.Namespace) -> int:
             say("FAIL: the game did not open its launcher")
             ok = False
         ok = launcher_script_passed(lines, script) and ok
+        ok = skin_drawn_from_disc(lines) and ok
         broken = [line.strip() for line in lines if "launcher: rmlui:" in line]
         if broken:
             say(f"FAIL: RmlUi warns about the pages or the style of the launcher: {broken[:5]}")
@@ -958,6 +995,7 @@ def launcher(args: argparse.Namespace) -> int:
                 f"PASS: the launcher saved {len(LAUNCHER_SHOTS)} pictures of its pages"
                 f" in {evidence}"
             )
+            ok = shots_are_pictures(evidence) and ok
             share = disc_look_share(evidence / LAUNCHER_SHOTS[0], evidence / LAUNCHER_SHOTS[1])
             if share is None:
                 say("FAIL: the home page with the disc and without it have different sizes")

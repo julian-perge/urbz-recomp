@@ -1,12 +1,10 @@
 #include "common/launcher_skin.h"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <filesystem>
@@ -111,14 +109,19 @@ bool Texture(const Bytes& arc, const Entry& entry, app::Picture& out) {
     out.width = Le16(file, at + kWidthAt);
     out.height = Le16(file, at + kHeightAt);
     if (!out.width || !out.height || out.width > kLargestSide || out.height > kLargestSide) return false;
-    out.rgba.assign(size_t(out.width) * out.height * 4, 0);
     at += kHeader;
-    bool decoded = false;
-    if (format == kRgba32) decoded = Swizzled(file, at, nullptr, out);
-    else if (format == kPalette8 && Fits(file, at, size_t(out.width) * out.height + kPaletteBytes))
-        decoded = Swizzled(file, at, file.data() + file.size() - kPaletteBytes, out);
-    if (decoded) FlipRows(out);
-    return decoded;
+    const size_t texels = size_t(out.width) * out.height;
+    const uint8_t* palette = nullptr;
+    if (format == kPalette8) {
+        if (!Fits(file, at, texels + kPaletteBytes)) return false;
+        palette = file.data() + file.size() - kPaletteBytes;
+    } else if (format != kRgba32 || !Fits(file, at, texels * 4)) {
+        return false;
+    }
+    out.rgba.assign(texels * 4, 0);
+    if (!Swizzled(file, at, palette, out)) return false;
+    FlipRows(out);
+    return true;
 }
 
 struct Art {
@@ -142,7 +145,7 @@ const Art& ArtOf(const app::DiscFiles& disc, bool read_again) {
     loaded = true;
     Bytes arc;
     if (!disc.Read(kArchive, arc)) {
-        LOGW("launcher skin: the disc has no %s", kArchive);
+        LOGR("launcher skin: the disc has no %s", kArchive);
         return art;
     }
     const auto entries = Directory(arc);
@@ -150,7 +153,7 @@ const Art& ArtOf(const app::DiscFiles& disc, bool read_again) {
         app::Picture picture;
         auto entry = entries.find(texture);
         if (entry != entries.end() && Texture(arc, entry->second, picture)) art.pictures.emplace(name, std::move(picture));
-        else LOGW("launcher skin: %s has no picture %s that this build can read", kArchive, texture.c_str());
+        else LOGR("launcher skin: %s has no picture %s that this build can read", kArchive, texture.c_str());
     }
     return art;
 }

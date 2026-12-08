@@ -43,8 +43,8 @@ The home page shows "Custom" when no preset matches.
 executable. The launcher uses `disc.rcss` only while a disc that can start is chosen. Its
 pictures come from `DATA/textures.arc` of that disc: the logo, the night skyline of the boot
 screen and one loading picture, which changes each day. `src/common/launcher_skin.cpp` reads
-them and measures the colours: the orange and the blue of the game's button pieces and the dark of the
-skyline. A word such as `$(accent)` in `disc.rcss` stands for
+them and measures the colours: the orange of the texture `ui_que_orange_drk`, the blue of
+`ui_que_blue_drk` and the dark of the skyline. A word such as `$(accent)` in `disc.rcss` stands for
 one measured colour. To change the skin without a build, put a copy of the `launcher` folder
 beside the executable.
 

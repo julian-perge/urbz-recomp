@@ -182,7 +182,7 @@ body {
     height: 219dp;
     padding: 14dp 18dp;
     box-sizing: border-box;
-    border-radius: 10dp;
+    border-radius: 4dp;
     border: 4dp $(tint-light);
     color: #ffffff;
     font-effect: shadow(1dp 2dp #000000c0);
@@ -208,6 +208,10 @@ body {
 
 .row.focus .arrow {
     color: $(accent-light);
+}
+
+.row.locked .arrow {
+    color: transparent;
 }
 
 .row.locked .label, .row.locked .text {
