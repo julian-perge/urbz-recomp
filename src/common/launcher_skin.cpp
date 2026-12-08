@@ -137,7 +137,6 @@ const Art& ArtOf(const app::DiscFiles& disc, bool read_again) {
         {"hero", "house_load" + std::to_string(load_screen)},
         {"accent-piece", "ui_que_orange_drk"},
         {"tint-piece", "ui_que_blue_drk"},
-        {"panel-piece", "title bg c"},
     };
     art = {disc.Path(), {}};
     loaded = true;
@@ -230,9 +229,9 @@ bool Picture(const char* name, const app::DiscFiles& disc, app::Picture& out) {
 bool Style(const app::DiscFiles& disc, std::string& rcss) {
     const Art& art = ArtOf(disc, true);
     auto backdrop = art.pictures.find("backdrop"), accent_piece = art.pictures.find("accent-piece"),
-         tint_piece = art.pictures.find("tint-piece"), panel_piece = art.pictures.find("panel-piece");
+         tint_piece = art.pictures.find("tint-piece");
     if (backdrop == art.pictures.end() || accent_piece == art.pictures.end() || tint_piece == art.pictures.end() ||
-        panel_piece == art.pictures.end() || !art.pictures.contains("logo") || !art.pictures.contains("hero"))
+        !art.pictures.contains("logo") || !art.pictures.contains("hero"))
         return false;
     Colour accent, tint;
     if (!VividMean(accent_piece->second, accent) || !VividMean(tint_piece->second, tint)) return false;
@@ -242,7 +241,7 @@ bool Style(const app::DiscFiles& disc, std::string& rcss) {
     const std::pair<const char*, Colour> colours[] = {
         {"dark", dark},
         {"ink", Mix(dark, Colour{}, 0.55f)},
-        {"panel", RowsMean(panel_piece->second, 0.25f, 0.75f)},
+        {"panel", Mix(dark, tint, 0.3f)},
         {"accent-light", Mix(accent, white, 0.35f)},
         {"accent-deep", Mix(accent, Colour{}, 0.25f)},
         {"accent", accent},

@@ -178,15 +178,15 @@ body {
 #play-why {
     flex: none;
     margin-left: auto;
-    width: 440dp;
-    height: 220dp;
+    width: 292dp;
+    height: 219dp;
     padding: 14dp 18dp;
     box-sizing: border-box;
     border-radius: 10dp;
     border: 4dp $(tint-light);
     color: #ffffff;
     font-effect: shadow(1dp 2dp #000000c0);
-    decorator: image(disc:hero cover);
+    decorator: image(disc:hero fill);
 }
 
 .row, .entry {
