@@ -207,8 +207,12 @@ of focus.
 - `perf <renderer> <label>`: the same walk. The Urb stands on the rooftop, and the check reads
   the `perf:` lines of the log and writes their median, lowest and highest value to
   `perf-<label>.json`.
-- `ab <renderer> <label>`: the same walk. Two versions of the draw code then run in turns in
-  that one game. With `--still` the walk opens the pause menu, so both draw the same frames.
+- `ab <renderer> <label>`: the same walk. It prints the PASS lines of `city` for the rooftop
+  frame (`ab-<label>-city.png`), so a measurement round needs no `city` run. Two versions of the
+  draw code then run in turns in that one game. With `--still` the walk opens the pause menu, so
+  both draw the same frames. The pause lands on a frame with 728 to 865 draws, most often 741 to
+  744. `--draws 743` keeps a run on another frame and also gives its medians of `state` and `draw` scaled to 743 draws,
+  and it fails a run more than 20 percent away from 743.
 - `all`: `build`, then `city` in Vulkan and in Direct3D 12, then `display`, then `launcher`.
 
 The head of the script lists the options of `perf` and `ab`. `tools/windows_drive.py` does the

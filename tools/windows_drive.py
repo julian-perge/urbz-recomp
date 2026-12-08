@@ -43,8 +43,9 @@ opens the pause menu, which stops everything on the rooftop (741 to 744 draws pe
 both codes draw the same frames, and --still fails the run when one of the later captures differs
 from the first in more than 2 percent of its pixels or in one line of its draw list. The pause
 lands on another frame in each run, most often one with 741 to 744 draws (728 to 865 were seen).
---draws 743 fails such a run before it measures, and a new run is the way to get that frame: the
-rooftop goes on after the talk, so a pause menu that is closed and opened again shows other frames.
+--draws 743 keeps such a run and also gives the medians of state and draw scaled to 743 draws.
+A run more than 20 percent away from N fails: it is another scene. ab prints the PASS lines of
+city for the rooftop frame before the talk.
 
 launcher starts the game as a fresh unzip does, with no settings.toml, and works its launcher with
 --launcher-script: the disc, each preset with the values it sets, the game's own settings, a
@@ -742,6 +743,20 @@ def switches(args: argparse.Namespace) -> dict[str, str]:
     return {name: value for name, _, value in pairs}
 
 
+def city_frame_passed(game: Game, path: Path, shot: Path, renderer: str) -> bool:
+    ok, text = save_png(path, shot)
+    if not ok:
+        say(f"FAIL: the frame in the city is not a picture: {text}")
+        return False
+    say(f"PASS: the frame in the city is a picture ({text})")
+    say(f"PASS: wrote {shot}")
+    if not draws_with(game, renderer):
+        say(f"FAIL: the game log does not show that it draws with {renderer}")
+        return False
+    say(f"PASS: the game draws with {renderer}")
+    return True
+
+
 def city(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
     shot = evidence / f"city-{args.renderer}.png"
@@ -751,17 +766,7 @@ def city(args: argparse.Namespace) -> int:
         path = walk_to_city(game)
         if path is None:
             return 1
-        ok, text = save_png(path, shot)
-        if not ok:
-            say(f"FAIL: the frame in the city is not a picture: {text}")
-            return 1
-        say(f"PASS: the frame in the city is a picture ({text})")
-        say(f"PASS: wrote {shot}")
-        if not draws_with(game, args.renderer):
-            say(f"FAIL: the game log does not show that it draws with {args.renderer}")
-            return 1
-        say(f"PASS: the game draws with {args.renderer}")
-        return 0
+        return 0 if city_frame_passed(game, path, shot, args.renderer) else 1
     finally:
         game.stop()
         if game.log.exists():
@@ -1296,6 +1301,14 @@ SWITCH_RE = re.compile(
     r"perf: from here XBE_NO_STATE_DIRTY is (on|off) and XBE_NO_DRAW_REUSE is (on|off)"
 )
 DRAW_LINE_RE = re.compile(r"\d+ (draw|clear) ")
+DRAWS_MAX_OFF = 0.20
+PER_DRAW_COLUMNS = ("state", "draw")
+
+
+def draws_near(draws: float, reference: int) -> bool:
+    return abs(draws - reference) <= DRAWS_MAX_OFF * reference
+
+
 STILL_MAX_CHANGE = 0.02
 
 
@@ -1368,7 +1381,9 @@ def ab(args: argparse.Namespace) -> int:
     windows: list[tuple[str, list[PerfSample]]] = []
     shots: list[Path] = []
     try:
-        if walk_to_city(game) is None:
+        city_shot = evidence / f"ab-{args.label}-city.png"
+        path = walk_to_city(game)
+        if path is None or not city_frame_passed(game, path, city_shot, args.renderer):
             return 1
         if args.still and not pause_in_city(game):
             return 1
@@ -1376,10 +1391,10 @@ def ab(args: argparse.Namespace) -> int:
         if first is None:
             say("FAIL: no frame capture before the measurement")
             return 1
-        if args.draws and abs(count_draws(first) - args.draws) > 0.01 * args.draws:
+        if args.draws and not draws_near(count_draws(first), args.draws):
             say(
-                f"FAIL: the scene has {count_draws(first)} draws per frame, not {args.draws}: "
-                "start the run again"
+                f"FAIL: the scene has {count_draws(first)} draws per frame, more than "
+                f"{DRAWS_MAX_OFF:.0%} away from {args.draws}: it is another scene"
             )
             return 1
         shots.append(first)
@@ -1454,10 +1469,10 @@ def ab(args: argparse.Namespace) -> int:
         say("FAIL: the game took a frame capture in a measured second")
         failed = True
     middle = statistics.median(counts)
-    if args.draws and abs(middle - args.draws) > 0.01 * args.draws:
+    if args.draws and not draws_near(middle, args.draws):
         say(
-            f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: "
-            "another run to compare with drew other frames"
+            f"FAIL: the scene has {middle:.0f} draws per frame, more than "
+            f"{DRAWS_MAX_OFF:.0%} away from {args.draws}: it is another scene"
         )
         failed = True
     save_png(shots[0] / "final.bmp", evidence / f"ab-{args.label}-first.png")
@@ -1493,6 +1508,14 @@ def ab(args: argparse.Namespace) -> int:
             name: statistics.median(s[name] for s in samples) for name in sorted(samples[0])
         }
     result["median"] = stats
+    scaled: dict[str, PerfSample] = {}
+    if args.draws and middle:
+        scaled = {
+            code: {name: stats[code][name] * args.draws / middle for name in PER_DRAW_COLUMNS}
+            for code in ("old", "new")
+        }
+        result["reference_draws"] = args.draws
+        result["median_at_reference_draws"] = scaled
     (evidence / f"ab-{args.label}.json").write_text(json.dumps(result, indent=1))
     say(
         f"ab {args.label}: {args.renderer}, {' and '.join(args.switch)}, "
@@ -1503,6 +1526,14 @@ def ab(args: argparse.Namespace) -> int:
         say(
             f"  {code + ' code, median':<16} "
             + " ".join(f"{stats[code][c]:9.2f}" for c in PERF_COLUMNS)
+        )
+    if scaled and middle != args.draws:
+        say(
+            f"  scaled from {middle:.0f} to {args.draws} draws per frame:"
+            + "".join(
+                f" {name} {scaled['old'][name]:.2f} -> {scaled['new'][name]:.2f},"
+                for name in PER_DRAW_COLUMNS
+            ).rstrip(",")
         )
     say(
         "  frames per second, median: "

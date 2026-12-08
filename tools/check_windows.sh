@@ -41,10 +41,13 @@
 #        speed-ups of XboxXBERecomp#28 and the code with them run in turns in that one game. The
 #        medians of both go to <evidence>/ab-<label>.json, with the first and the last captured
 #        frame as pictures. The game captures a frame before the measurement and after each turn.
+#        It prints the PASS lines of city for the rooftop frame, as <evidence>/ab-<label>-city.png.
 #        Options: --still (the walk goes on through the talk with the guitar player and opens
 #        the pause menu, which stops the people on the rooftop, so both codes draw the same
 #        frames, and the check fails when a frame captured after a turn is not the frame from
-#        before the measurement), --draws N (as in perf, 743 for the paused rooftop), --uncapped
+#        before the measurement), --draws N (the reference draw count, 743 for the paused
+#        rooftop: a run on another frame is kept, and its medians of state and draw are also
+#        given scaled to N draws. More than 20 percent away from N fails), --uncapped
 #        (no frame cap and no vsync, prints frames per second), --seconds N (the length of a turn,
 #        default 15), --windows N (turns for each code, default 2), --switch no_state_dirty or
 #        --switch no_draw_reuse (only that speed-up changes. The default is both in vulkan and
