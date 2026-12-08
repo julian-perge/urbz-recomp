@@ -542,8 +542,7 @@ void DrawSettings() {
     ImGui::SeparatorText("HUD");
     if (BeginRows("##hud_rows", label_width)) {
         Row("Modern HUD");
-        // straight to the live flag, not the draft: it takes effect the moment it is ticked, and
-        // Save writes it to settings.toml through kGame.options
+        // straight to the live flag, not the draft: it takes effect the moment it is ticked
         ImGui::Checkbox("##modernhud", &hud::g_enabled);
         Note("Draws the reputation, clock, mood and motives as vectors at the output's own "
              "resolution. Off gives the game's original 640x480 HUD back.");

@@ -1,0 +1,265 @@
+body {
+    color: #ffffff;
+    background-color: $(dark);
+}
+
+#backdrop {
+    decorator: image(disc:backdrop cover);
+}
+
+#side {
+    background-color: $(ink)b0;
+    border-right: 2dp $(accent)90;
+}
+
+#main {
+    background-color: $(ink)50;
+}
+
+#brand {
+    padding: 0 20dp 4dp 20dp;
+}
+
+#brand-art.shown {
+    width: 250dp;
+    height: 250dp;
+    margin: -44dp 0 -22dp 0;
+    decorator: image(disc:logo contain);
+}
+
+#brand-title {
+    display: none;
+}
+
+.tab {
+    color: #ffffffd0;
+    font-effect: shadow(1dp 2dp $(ink)c0);
+}
+
+.tab.active {
+    color: #ffffff;
+    background-color: $(panel)c0;
+}
+
+.building .tab {
+    color: #ffffff60;
+}
+
+.tab.focus {
+    color: #ffffff;
+    background-color: transparent;
+    decorator: vertical-gradient($(accent-light) $(accent));
+    font-effect: outline(1dp $(ink)), shadow(1dp 2dp $(ink)90);
+}
+
+#side-foot {
+    color: #ffffff90;
+}
+
+.page-title, #disc-title, #help-title, #dialog-title {
+    color: #ffffff;
+    font-effect: shadow(2dp 3dp $(ink)c0);
+}
+
+.section-title, .group {
+    color: $(accent-light);
+    font-effect: shadow(1dp 2dp $(ink)c0);
+}
+
+.page-text, #preset-help, #help-text, #dialog-text, #build-stage {
+    color: #ffffff;
+    font-effect: shadow(1dp 1dp $(ink)c0);
+}
+
+.card, #help {
+    background-color: $(panel)c8;
+    border: 2dp $(tint-light)80;
+}
+
+.card.focus {
+    border-color: $(accent-light);
+    background-color: $(panel)f0;
+}
+
+#disc-art {
+    background-color: #ffffff20;
+}
+
+#disc-state.ready {
+    color: $(accent-light);
+}
+
+#disc-path {
+    color: #ffffffb0;
+}
+
+.card-go, .button {
+    color: #ffffff;
+    background-color: transparent;
+    decorator: vertical-gradient($(tint-light) $(tint));
+    border: 2dp #ffffff50;
+    font-effect: outline(1dp $(ink)), shadow(1dp 2dp $(ink)90);
+}
+
+.button.focus {
+    border-color: #ffffff;
+}
+
+.button.primary {
+    color: #ffffff;
+    background-color: transparent;
+    decorator: vertical-gradient($(accent-light) $(accent));
+}
+
+.button.check.on .box {
+    background-color: $(accent);
+    border-color: #ffffff;
+}
+
+.preset {
+    color: #ffffff;
+    background-color: transparent;
+    decorator: vertical-gradient($(tint-light) $(tint));
+    border: 2dp #ffffff70;
+    font-effect: outline(1dp $(ink)), shadow(1dp 2dp $(ink)90);
+}
+
+.preset.current {
+    color: #ffffff;
+    background-color: transparent;
+    decorator: vertical-gradient($(accent-light) $(accent));
+    border-color: #ffffffc0;
+}
+
+.preset.focus {
+    border-color: #ffffff;
+}
+
+.preset.custom {
+    color: #ffffffb0;
+    font-effect: shadow(1dp 2dp $(ink)90);
+    decorator: none;
+    background-color: $(panel)90;
+    border: 2dp #ffffff40;
+}
+
+.preset.custom.current {
+    color: #ffffff;
+    border-color: $(accent);
+    background-color: $(panel)e0;
+}
+
+#play-area {
+    align-items: flex-end;
+}
+
+#play {
+    color: #ffffff;
+    background-color: transparent;
+    decorator: vertical-gradient($(accent-light) $(accent));
+    border: 3dp #ffffffc0;
+    font-effect: outline(2dp $(ink)), shadow(2dp 3dp $(ink)a0);
+}
+
+#play.focus {
+    border-color: #ffffff;
+    background-color: transparent;
+    decorator: vertical-gradient($(accent) $(accent-deep));
+}
+
+#play.off {
+    color: #ffffff90;
+    decorator: none;
+    background-color: $(panel)a0;
+    border-color: #ffffff40;
+    font-effect: none;
+}
+
+#play-why {
+    flex: none;
+    margin-left: auto;
+    width: 292dp;
+    height: 219dp;
+    padding: 14dp 18dp;
+    box-sizing: border-box;
+    border-radius: 4dp;
+    border: 4dp $(tint-light);
+    color: #ffffff;
+    font-effect: shadow(1dp 2dp #000000c0);
+    decorator: image(disc:hero fill);
+}
+
+.row, .entry {
+    background-color: $(panel)a0;
+}
+
+.row.focus, .entry.focus {
+    border-color: $(accent-light);
+    background-color: $(panel)f0;
+}
+
+.row .text, .entry .name {
+    color: #ffffff;
+}
+
+.row .arrow {
+    color: #ffffff80;
+}
+
+.row.focus .arrow {
+    color: $(accent-light);
+}
+
+.row.locked .arrow {
+    color: transparent;
+}
+
+.row.locked .label, .row.locked .text {
+    color: #ffffff70;
+}
+
+.entry .kind, .entry .detail, #browse-path, #help-note, #build-numbers {
+    color: #ffffffb0;
+}
+
+.entry .state.ready {
+    color: $(accent-light);
+}
+
+#build-bar {
+    background-color: #ffffff30;
+}
+
+#build-fill {
+    background-color: transparent;
+    decorator: vertical-gradient($(accent-light) $(accent));
+}
+
+#hints {
+    background-color: $(ink)e0;
+    border-top: 0;
+    color: #ffffffc0;
+}
+
+.glyph {
+    color: $(ink);
+    background-color: #ffffff;
+}
+
+#dialog {
+    background-color: $(ink)b0;
+}
+
+#dialog-box {
+    background-color: transparent;
+    decorator: vertical-gradient($(tint) $(tint-deep));
+    border: 2dp #ffffffa0;
+}
+
+scrollbarvertical slidertrack {
+    background-color: #ffffff20;
+}
+
+scrollbarvertical sliderbar {
+    background-color: #ffffff80;
+}

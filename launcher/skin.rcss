@@ -1,0 +1,52 @@
+body {
+    font-family: "Varela Round";
+}
+
+#brand-title, .tab, .page-title, .section-title, #disc-title, .card-go, .preset, #play, .group, #help-title,
+.button, #dialog-title {
+    font-family: "Fredoka One";
+    font-weight: normal;
+}
+
+.tab {
+    padding: 9dp 18dp;
+    border-radius: 12dp;
+    font-size: 20dp;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.page-title, .section-title, .group, .button, .card-go {
+    text-transform: none;
+    letter-spacing: 0;
+}
+
+.card, #help, #dialog-box {
+    border-radius: 14dp;
+}
+
+#disc-art {
+    border-radius: 10dp;
+}
+
+.card-go, .button {
+    border-radius: 10dp;
+}
+
+.preset {
+    border-radius: 14dp;
+    text-align: center;
+}
+
+#play {
+    border-radius: 16dp;
+    letter-spacing: 2dp;
+}
+
+.row, .entry {
+    border-radius: 12dp;
+}
+
+.glyph.key {
+    border-radius: 6dp;
+}
