@@ -48,10 +48,12 @@
 #        before the measurement), --draws N (the reference draw count, 743 for the paused
 #        rooftop: a run on another frame is kept, and its medians of state and draw are also
 #        given scaled to N draws. More than 20 percent away from N fails), --uncapped
-#        (no frame cap and no vsync, prints frames per second), --seconds N (the length of a turn,
-#        default 15), --windows N (turns for each code, default 2), --switch no_state_dirty or
-#        --switch no_draw_reuse (only that speed-up changes. The default is both in vulkan and
-#        no_state_dirty in d3d12, which reused the state of the draw before already).
+#        (no frame cap and no vsync, prints frames per second), --then-uncapped LABEL (then the
+#        same game turns the frame cap and vsync off and measures again, for LABEL),
+#        --seconds N (the length of a turn, default 15), --windows N (turns for each code,
+#        default 2), --switch no_state_dirty or --switch no_draw_reuse (only that speed-up
+#        changes. The default is both in vulkan and no_state_dirty in d3d12, which reused the
+#        state of the draw before already).
 # all    build, then city in vulkan and in d3d12, then display, then launcher.
 #
 # Each run mutes the sound (XBE_MUTE). Evidence goes to $URBZ_EVIDENCE_DIR, or out/evidence
