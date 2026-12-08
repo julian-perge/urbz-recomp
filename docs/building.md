@@ -149,6 +149,25 @@ without the launcher (`XBE_SKIP_LAUNCHER=1`), except `package`.
   its launcher, builds the game code after PLAY, reaches the Create-an-Urb room, and builds
   nothing on the second PLAY.
 
+Two modes measure and are not part of `all`. Each takes the options of
+`tools/macos_drive.py --help`, and `--label NAME` names its evidence files.
+
+- `ab`: a new game is walked through Create-an-Urb to the rooftop in the city. Then the code from
+  before the two speed-ups of
+  [XboxXBERecomp#28](https://github.com/julian-perge/XboxXBERecomp/issues/28) and the code with
+  them run in turns in that one game. The medians of both go to `ab-<label>.json`, with a frame
+  from before the measurement and one from after each turn (`ab-<label>-frame-<n>.png`) and the
+  game log (`ab-<label>.log`). With `--still` the walk goes through the talk with the guitar
+  player and opens the pause menu, which stops the rooftop, so both codes draw the same frames.
+  The run then fails when the draw list of a later frame differs from the first, or more than 2
+  percent of its pixels do. `--draws N` fails a run whose scene is more than 1 percent from N
+  draws per frame. The Urb stops at one of two places after the talk, and the pause menu then
+  has about 725 or about 743 draws: start a run that fails on `--draws` again. A run also fails
+  when the windows of one code do not agree (their medians of `state` or `draw` differ by more
+  than 0.2 ms and 15 percent): other work on the machine was in the numbers.
+- `verify`: the same walk with `XBE_STATE_VERIFY=1`. It fails when the log names a change of draw
+  state that no mark covered. The log is `verify-<label>.log`.
+
 `tools/macos_drive.py` does the work of each mode but `build`. It keeps the game's windows out
 of focus.
 

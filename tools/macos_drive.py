@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run --script
 # /// script
 # requires-python = ">=3.15"
-# dependencies = ["pillow", "pyobjc-framework-Quartz; sys_platform == 'darwin'"]
+# dependencies = ["numpy", "pillow", "pyobjc-framework-Quartz; sys_platform == 'darwin'"]
 # ///
 """Drives the native macOS build of The Urbz for tools/check_macos.sh.
 
@@ -40,17 +40,24 @@ draw calls in a captured frame tells the screens apart.
 
 import argparse
 import importlib
+import json
 import os
 import re
 import shutil
 import signal
+import statistics
 import subprocess
 import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
 
+import numpy as np
+from numpy.typing import NDArray
 from PIL import Image
+
+type Picture = NDArray[np.int_]
+type PerfSample = dict[str, float]
 
 # Draw calls per frame, measured on the USA disc: boot movies 1 to 6, title 9 to 24, main menu 54,
 # the dialogs after it 190 to 217, the style list 528, the Create-an-Urb room 585.
@@ -59,6 +66,8 @@ TITLE_MAX_DRAWS = 30
 MENU_MIN_DRAWS = 40
 DIALOG_MIN_DRAWS = 150
 SCENE_MIN_DRAWS = 550
+HAIR_MAX_DRAWS = 450
+CITY_MIN_DRAWS = 700
 
 MIN_LIT_FRACTION = 0.50  # share of pixels with luma above 24
 MIN_COLOURS = 1000
@@ -66,8 +75,15 @@ MIN_COLOURS = 1000
 DRAW_RE = re.compile(r"^\d+ draw ", re.MULTILINE)
 TRAP_RE = re.compile(r"guest trap|signal \d+ on guest thread|failed to start|could not reserve")
 OTHER_PAD_RE = re.compile(r"input: controller \d+ plugged in: (?!XBE virtual pad)(.*)")
-# Switches from the caller's shell that would press buttons on their own.
-SCRUBBED = ("URBZ_AUTOSTART", "URBZ_STEP", "XBE_VIRTUAL_PAD", "XBE_VK_DEBUG")
+SCRUBBED = (
+    "URBZ_AUTOSTART",
+    "URBZ_STEP",
+    "XBE_VIRTUAL_PAD",
+    "XBE_VK_DEBUG",
+    "XBE_NO_STATE_DIRTY",
+    "XBE_NO_DRAW_REUSE",
+    "XBE_STATE_VERIFY",
+)
 # The colours of the first-start window (sdk/runtime/app/game_code_sdl.cpp).
 BAR_FULL = (145, 158, 130)
 BAR_EMPTY = (28, 33, 26)
@@ -347,6 +363,596 @@ def scene(args: argparse.Namespace) -> int:
         game.close()
         if Path(args.evidence).exists():
             shutil.copy2(game.log, Path(args.evidence) / "scene.log")
+
+
+def load(path: Path) -> Picture:
+    return np.asarray(Image.open(path).convert("RGB")).astype(int)
+
+
+def count_draws(folder: Path) -> int:
+    try:
+        return len(DRAW_RE.findall((folder / "frame.txt").read_text(errors="replace")))
+    except OSError:
+        return 0
+
+
+class Walker:
+    def __init__(self, game: Game, step: Path) -> None:
+        self.game = game
+        self.step = step
+        self.cap = game.stage / "cap"
+        self.seen: set[str] = set()
+        self.last_press = 0.0
+        self.started = time.time()
+
+    def done(self) -> list[Path]:
+        return self.game.captures()[:-1]
+
+    def draws(self, last: int = 1) -> list[int]:
+        return [count_draws(d) for d in self.done()[-last:]]
+
+    def frame(self) -> Path | None:
+        done = self.done()
+        return done[-1] / "final.bmp" if done else None
+
+    def pause_captures(self, paused: bool) -> None:
+        if paused:
+            (self.cap / "pause").write_text("")
+        else:
+            (self.cap / "pause").unlink(missing_ok=True)
+
+    def press(self, token: str, count: int = 1) -> None:
+        self.seen = {d.name for d in self.cap.iterdir() if d.is_dir()}
+        self.step.write_text((token if count == 1 else f"{token}x{count}") + "\n")
+        time.sleep(0.6 if count == 1 else 0.3 + 0.45 * count)
+        self.step.write_text("NONE\n")
+        time.sleep(0.3)
+        self.last_press = time.time()
+
+    def fresh(self, timeout: float = 8.0) -> Picture | None:
+        end = time.time() + timeout
+        while time.time() < end and self.game.alive():
+            new = [d for d in self.done() if d.name not in self.seen]
+            if new:
+                self.seen.add(new[-1].name)
+                return load(new[-1] / "final.bmp")
+            time.sleep(0.2)
+        return None
+
+    def fresh_frame(self, timeout: float = 10.0) -> Path | None:
+        seen = set(self.done())
+        end = time.time() + timeout
+        while time.time() < end and self.game.alive():
+            new = sorted(set(self.done()) - seen)
+            if new:
+                return new[-1]
+            time.sleep(0.2)
+        return None
+
+    def capture_now(self, timeout: float = 30.0) -> Path | None:
+        if not (self.cap / "pause").exists():
+            self.pause_captures(True)
+            time.sleep(CAPTURE_SETTLE_SECONDS)
+        mark = len(self.game.text().splitlines())
+        self.pause_captures(False)
+        end = time.time() + timeout
+        try:
+            while not any(
+                CAPTURED_RE.search(line) for line in self.game.text().splitlines()[mark:]
+            ):
+                if time.time() > end or not self.game.alive():
+                    return None
+                time.sleep(0.1)
+        finally:
+            self.pause_captures(True)
+        time.sleep(CAPTURE_SETTLE_SECONDS)
+        taken = [
+            m.group(2)
+            for line in self.game.text().splitlines()[mark:]
+            if (m := CAPTURED_RE.search(line))
+        ]
+        folder = Path(taken[-1])
+        if not (folder / "final.bmp").exists() or not (folder / "frame.txt").exists():
+            return None
+        return folder
+
+    def wait_draws(
+        self, want: Callable[[int], bool], timeout: float, token: str | None = None
+    ) -> bool:
+        end = time.time() + timeout
+        while time.time() < end and self.game.alive():
+            found = self.draws()
+            if found and want(found[-1]):
+                return True
+            if token and time.time() - self.last_press >= 3.0:
+                self.press(token)
+            time.sleep(0.5)
+        return False
+
+
+CONTROLS = {
+    "Next Menu": (150, 398, 200, 432),
+    "Backspace": (478, 274, 580, 294),
+    "Enter": (478, 416, 535, 438),
+    "Yes": (500, 252, 555, 276),
+    "first name": (175, 98, 268, 116),
+    "last name": (175, 170, 262, 188),
+}
+
+
+def selected(img: Picture, control: str) -> bool:
+    h, w, _ = img.shape
+    x0, y0, x1, y1 = CONTROLS[control]
+    box = img[y0 * h // 480 : y1 * h // 480, x0 * w // 640 : x1 * w // 640]
+    return float(((box[:, :, 0] - box[:, :, 2]) > 60).mean()) > 0.08
+
+
+def cutscene(img: Picture) -> bool:
+    h = img.shape[0]
+    band = img[h * 30 // 480 : h * 95 // 480]
+    return float((band.sum(axis=2) > 72).mean()) < 0.05
+
+
+def look(walker: Walker, controls: tuple[str, ...], frames: int = 4) -> str | None:
+    for _ in range(frames):
+        img = walker.fresh()
+        if img is None:
+            return None
+        for control in controls:
+            if selected(img, control):
+                return control
+    return None
+
+
+def move_to(walker: Walker, control: str, token: str, count: int) -> bool:
+    walker.press(token, count)
+    for _ in range(count + 4):
+        if look(walker, (control,)):
+            return True
+        walker.press(token)
+    return False
+
+
+def walk_to_city(walker: Walker) -> Path | None:
+    game = walker.game
+
+    def fail(text: str) -> None:
+        if game.proc.poll() is not None:
+            text = f"the game exited with code {game.proc.returncode}"
+        elif m := TRAP_RE.search(game.text()):
+            text = f"the game log reports a crash: {m.group(0)}"
+        say(f"FAIL: {text}")
+        if path := walker.frame():
+            shutil.copy2(path, game.stage / "walk_fail.bmp")
+
+    def note(text: str) -> None:
+        say(f"  [{time.time() - walker.started:6.1f} s] {text}")
+
+    if not walker.wait_draws(lambda d: MOVIE_MAX_DRAWS < d <= TITLE_MAX_DRAWS, 90, "START"):
+        return fail("the title screen did not appear")
+    note("title screen")
+    time.sleep(7)
+    if not walker.wait_draws(lambda d: d >= MENU_MIN_DRAWS, 30, "START"):
+        return fail("START did not open the main menu")
+    note("main menu")
+    time.sleep(2)
+    walker.press("A")
+    if not walker.wait_draws(lambda d: d >= DIALOG_MIN_DRAWS, 30):
+        return fail("the new game dialog did not open")
+    time.sleep(3)
+    walker.press("A")
+    time.sleep(4)
+    walker.press("UP")
+    walker.press("A")
+    time.sleep(6)
+    if not walker.wait_draws(lambda d: d >= SCENE_MIN_DRAWS, 90, "A"):
+        return fail(f"the Create-an-Urb room did not load (last frame had {walker.draws()} draws)")
+    note("Create-an-Urb room")
+    time.sleep(3)
+    arrived = {
+        "Gender": lambda: walker.wait_draws(lambda d: d < HAIR_MAX_DRAWS, 8),
+        "Hair": lambda: look(walker, ("first name",), frames=6) is not None,
+    }
+    for page, rows in (("Gender", 3), ("Hair", 6)):
+        for _ in range(3):
+            if not move_to(walker, "Next Menu", "DOWN", rows):
+                return fail(f"the cursor did not reach Next Menu on the {page} page")
+            walker.press("A")
+            if arrived[page]():
+                break
+        else:
+            return fail(f"Next Menu did not leave the {page} page")
+        note(f"{page} page done")
+    if not move_to(walker, "Backspace", "RIGHT", 10) or not move_to(walker, "Enter", "DOWN", 4):
+        return fail("the cursor did not reach Enter on the name keyboard")
+    for _ in range(6):
+        walker.press("A")
+        shown = look(walker, ("Yes", "last name", "first name"))
+        if shown == "Yes":
+            break
+        if shown is None:
+            return fail("the name keyboard is gone and the game did not ask to enter the city")
+    else:
+        return fail("the game did not ask to enter the city")
+    note("names done")
+    walker.press("A")
+    end = time.time() + 120
+    while time.time() < end:
+        if not game.alive():
+            return fail("")
+        recent = walker.draws(5)
+        if (
+            len(recent) == 5
+            and min(recent) >= CITY_MIN_DRAWS
+            and max(recent) - min(recent) <= 0.02 * min(recent)
+            and (last := walker.frame()) is not None
+            and not cutscene(load(last))
+        ):
+            say(f"PASS: the Urb stands in the city, {recent} draws in the last 5 captured frames")
+            return walker.frame()
+        time.sleep(0.5)
+    return fail(
+        f"the city did not load and hold still in 120 s (last frames had {walker.draws(5)} draws)"
+    )
+
+
+PERF_FRAME_RE = re.compile(
+    r"\[\s*(?P<t>[\d.]+)\] perf: (?P<fps>[\d.]+) fps (?P<frame>[\d.]+) ms/frame \| host "
+    r"(?P<host>[\d.]+) \(draw (?P<draw>[\d.]+): assemble (?P<assemble>[\d.]+) bind "
+    r"(?P<bind>[\d.]+) \[check (?P<check>[\d.]+), upload (?P<upload>[\d.]+)\] compile "
+    r"(?P<compile>[\d.]+); clear (?P<clear>[\d.]+) copy (?P<copy>[\d.]+) sync "
+    r"(?P<sync>[\d.]+) present (?P<present>[\d.]+) \[swap (?P<swap>[\d.]+) wait "
+    r"(?P<gpu_wait>[\d.]+)\]\)"
+)
+PERF_TITLE_RE = re.compile(
+    r"perf: title thread per frame: recording (?P<recording>[\d.]+) ms \(state "
+    r"(?P<state>[\d.]+)\), waiting (?P<waiting>[\d.]+) ms .* next frame "
+    r"(?P<next_frame>[\d.]+)\)"
+)
+PERF_COUNT_RE = re.compile(
+    r"perf: per frame (?P<draws>\d+) draws .* \| (?P<shaders>\d+) shaders (?P<psos>\d+) psos "
+    r"this second"
+)
+CAPTURED_RE = re.compile(r"\[\s*([\d.]+)\] \w+: frame captured to (\S+)")
+CAPTURE_SETTLE_SECONDS = 0.7
+SWITCH_RE = re.compile(
+    r"perf: from here XBE_NO_STATE_DIRTY is (on|off) and XBE_NO_DRAW_REUSE is (on|off)"
+)
+DEVICE_RE = re.compile(r"Vulkan device: (.*)")
+DRAW_LINE_RE = re.compile(r"\d+ (draw|clear) ")
+STILL_MAX_CHANGE = 0.02
+STEADY_MS = 0.2
+STEADY_PART = 0.15
+PERF_COLUMNS = (
+    "frame",
+    "recording",
+    "state",
+    "waiting",
+    "host",
+    "draw",
+    "assemble",
+    "bind",
+    "present",
+    "draws",
+)
+
+
+def perf_samples(lines: list[str]) -> list[PerfSample]:
+    samples: list[PerfSample] = []
+    cur: PerfSample | None = None
+    for line in lines:
+        if m := PERF_FRAME_RE.search(line):
+            cur = {k: float(v) for k, v in m.groupdict().items()}
+        elif cur is not None and (m := PERF_TITLE_RE.search(line)):
+            cur.update({k: float(v) for k, v in m.groupdict().items()})
+        elif cur is not None and "recording" in cur and (m := PERF_COUNT_RE.search(line)):
+            cur.update({k: float(v) for k, v in m.groupdict().items()})
+            samples.append(cur)
+            cur = None
+    return samples
+
+
+def draw_list(folder: Path) -> list[str]:
+    text = (folder / "frame.txt").read_text(errors="replace")
+    return [line.rstrip() for line in text.splitlines() if DRAW_LINE_RE.match(line)]
+
+
+def pause_in_city(walker: Walker) -> bool:
+    walker.press("A")
+    for _ in range(20):
+        time.sleep(3.0)
+        walker.press("START")
+        time.sleep(2.0)
+        one = walker.fresh_frame()
+        two = walker.fresh_frame() if one else None
+        if one is None or two is None:
+            break
+        img = load(two / "final.bmp")
+        moved = float((np.abs(img - load(one / "final.bmp")).sum(axis=2) > 0).mean())
+        still = (
+            not cutscene(img)
+            and count_draws(two) >= CITY_MIN_DRAWS
+            and moved <= STILL_MAX_CHANGE
+            and draw_list(one) == draw_list(two)
+        )
+        if still:
+            say(f"the pause menu is open over the rooftop, {count_draws(two)} draws per frame")
+            return True
+        walker.press("A")
+    say("FAIL: the pause menu did not open over the rooftop")
+    return False
+
+
+def switch_line(lines: list[str], want: tuple[str, ...]) -> int | None:
+    for index, line in enumerate(lines):
+        found = SWITCH_RE.search(line)
+        if found and found.groups() == want:
+            return index
+    return None
+
+
+def measure_turns(
+    walker: Walker, switch: list[str], turns: int, seconds: int
+) -> tuple[list[tuple[str, list[PerfSample]]], list[Path]] | None:
+    game = walker.game
+    windows: list[tuple[str, list[PerfSample]]] = []
+    shots: list[Path] = []
+    for turn in range(turns):
+        old = turn % 2 == 0
+        mark = len(game.text().splitlines())
+        for name in switch:
+            if old:
+                (walker.cap / name).write_text("")
+            else:
+                (walker.cap / name).unlink(missing_ok=True)
+        want = tuple(
+            "on" if old and name in switch else "off"
+            for name in ("no_state_dirty", "no_draw_reuse")
+        )
+        end = time.time() + 10
+        while (switched := switch_line(game.text().splitlines()[mark:], want)) is None:
+            if time.time() > end or not game.alive():
+                say(
+                    f"FAIL: the game did not log the switches as {want[0]} and {want[1]}: "
+                    "it stopped, or its SDK is older than this mode"
+                )
+                return None
+            time.sleep(0.2)
+        mark += switched
+        end = time.time() + 3 * (seconds + 1) + 10
+        while len(perf_samples(game.text().splitlines()[mark:])) < 1 + seconds:
+            if not game.alive():
+                say("FAIL: the game stopped or crashed while it was measured")
+                return None
+            if time.time() > end:
+                found = len(perf_samples(game.text().splitlines()[mark:]))
+                say(f"FAIL: the game logged {found} of {1 + seconds} perf seconds in a turn")
+                return None
+            time.sleep(0.5)
+        windows.append(
+            (
+                "old" if old else "new",
+                perf_samples(game.text().splitlines()[mark:])[1 : 1 + seconds],
+            )
+        )
+        shot = walker.capture_now()
+        if shot is None:
+            say("FAIL: no frame capture after a turn")
+            return None
+        shots.append(shot)
+    return windows, shots
+
+
+def ab(args: argparse.Namespace) -> int:
+    switch = args.switch or ["no_state_dirty", "no_draw_reuse"]
+    evidence = Path(args.evidence).resolve()
+    step = Path(args.stage).resolve().parent / "step.txt"
+    step.write_text("NONE\n")
+    (evidence / f"ab-{args.label}.json").unlink(missing_ok=True)
+    settings = None
+    if args.uncapped:
+        capped = WINDOW_SETTINGS.format(width=1280, height=960)
+        more = os.environ.get("URBZ_SETTINGS", "")
+        if "fps_cap = 60" not in capped or "vsync = true" not in capped or "fps_cap" in more:
+            say("FAIL: --uncapped cannot take the frame cap and vsync out of the settings")
+            return 1
+        settings = (
+            capped.replace("fps_cap = 60", "fps_cap = 0").replace("vsync = true", "vsync = false")
+            + more
+            + "\n"
+        )
+    game = Game(args.bin, args.stage, {"URBZ_STEP": str(step), "XBE_PERF": "1"}, settings=settings)
+    walker = Walker(game, step)
+    try:
+        if walk_to_city(walker) is None:
+            return 1
+        if args.still and not pause_in_city(walker):
+            return 1
+        first = walker.capture_now()
+        if first is None:
+            say("FAIL: no frame capture before the measurement")
+            return 1
+        frame_ok(first / "final.bmp", evidence / f"ab-{args.label}-frame-0.png")
+        if args.draws and abs(count_draws(first) - args.draws) > 0.01 * args.draws:
+            say(
+                f"FAIL: the scene has {count_draws(first)} draws per frame, not {args.draws}: "
+                "start the run again"
+            )
+            return 1
+        measured = measure_turns(walker, switch, 2 * args.windows, args.seconds)
+        if measured is None:
+            return 1
+        windows, later = measured
+        shots = [first, *later]
+        for name in switch:
+            (walker.cap / name).unlink(missing_ok=True)
+        lit = [
+            frame_ok(shot / "final.bmp", evidence / f"ab-{args.label}-frame-{number}.png")
+            for number, shot in enumerate(shots)
+        ]
+        lists = [draw_list(shot) for shot in shots]
+        pictures = [load(shot / "final.bmp") for shot in shots]
+    finally:
+        game.close()
+        shutil.copy2(game.log, evidence / f"ab-{args.label}.log")
+    failed = False
+    rate = ("fps_cap = 0", "vsync = false") if args.uncapped else ("fps_cap = 60", "vsync = true")
+    if any(
+        not re.search(rf"\]\s+{re.escape(line)}\s*$", game.text(), re.MULTILINE) for line in rate
+    ):
+        say(f"FAIL: the game did not log {rate[0]} and {rate[1]} at its start")
+        failed = True
+    device = DEVICE_RE.search(game.text())
+    if device is None:
+        say("FAIL: the game log does not name the Vulkan device it draws with")
+        failed = True
+    every = [s for _, samples in windows for s in samples]
+    counts = sorted(s["draws"] for s in every)
+    if counts[0] < CITY_MIN_DRAWS or counts[-1] - counts[0] > 0.02 * counts[0]:
+        say(f"FAIL: the scene did not hold: {counts[0]:.0f} to {counts[-1]:.0f} draws per frame")
+        failed = True
+    built = sum(s["shaders"] + s["psos"] for s in every)
+    if built:
+        say(f"FAIL: the game built {built:.0f} shaders or pipelines in the measured seconds")
+        failed = True
+    captured = [float(m.group(1)) for m in CAPTURED_RE.finditer(game.text())]
+    if any(part[0]["t"] - 1.5 <= t <= part[-1]["t"] for _, part in windows for t in captured):
+        say("FAIL: the game took a frame capture in a measured second")
+        failed = True
+    for code in ("old", "new"):
+        for column in ("state", "draw"):
+            middles = [
+                statistics.median(s[column] for s in part) for c, part in windows if c == code
+            ]
+            low, high = min(middles), max(middles)
+            if high - low > max(STEADY_MS, STEADY_PART * low):
+                say(
+                    f"FAIL: the machine was not quiet: the windows of the {code} code have "
+                    f"{column} medians from {low:.2f} to {high:.2f} ms"
+                )
+                failed = True
+    middle = statistics.median(counts)
+    if args.draws and abs(middle - args.draws) > 0.01 * args.draws:
+        say(
+            f"FAIL: the scene has {middle:.0f} draws per frame, not {args.draws}: "
+            "another run to compare with drew other frames"
+        )
+        failed = True
+    moved = [
+        float((np.abs(picture - pictures[0]).sum(axis=2) > 0).mean()) for picture in pictures[1:]
+    ]
+    other = [
+        sum(a != b for a, b in zip(lists[0], two, strict=False)) + abs(len(lists[0]) - len(two))
+        for two in lists[1:]
+    ]
+    say(
+        f"{len(moved)} frames, one after each turn, against the frame before the measurement: "
+        f"at most {max(moved):.4f} of the pixels changed, "
+        f"at most {max(other)} of {len(lists[0])} draw lines changed"
+    )
+    if not lit[-1] or len(lists[-1]) < CITY_MIN_DRAWS:
+        say("FAIL: the frame after the measurement is not the city")
+        failed = True
+    if args.still and (max(moved) > STILL_MAX_CHANGE or max(other)):
+        say("FAIL: --still: the scene moved while it was measured")
+        failed = True
+    stats: dict[str, PerfSample] = {}
+    for code in ("old", "new"):
+        samples = [s for c, part in windows if c == code for s in part]
+        stats[code] = {
+            name: statistics.median(s[name] for s in samples) for name in sorted(samples[0])
+        }
+    result = {
+        "label": args.label,
+        "renderer": "vulkan",
+        "device": device.group(1).strip() if device else None,
+        "switches": switch,
+        "seconds": args.seconds,
+        "paused": args.still,
+        "uncapped": args.uncapped,
+        "passed": not failed,
+        "draws": [counts[0], counts[-1]],
+        "median": stats,
+        "median_of_each_window": [
+            {
+                "code": code,
+                "state": statistics.median(s["state"] for s in samples),
+                "draw": statistics.median(s["draw"] for s in samples),
+            }
+            for code, samples in windows
+        ],
+        "frames": {
+            "captures": len(shots),
+            "draw_lines": len(lists[0]),
+            "pixels_changed": moved,
+            "draw_lines_changed": other,
+        },
+        "windows": [{"code": code, "samples": samples} for code, samples in windows],
+    }
+    (evidence / f"ab-{args.label}.json").write_text(json.dumps(result, indent=1))
+    say(
+        f"ab {args.label}: Vulkan on {result['device']}, {' and '.join(switch)}, "
+        f"{args.windows} windows of {args.seconds} s for each code"
+    )
+    say("  per frame, ms    " + " ".join(f"{c:>9}" for c in PERF_COLUMNS))
+    for code in ("old", "new"):
+        say(
+            f"  {code + ' code, median':<16} "
+            + " ".join(f"{stats[code][c]:9.2f}" for c in PERF_COLUMNS)
+        )
+    say(
+        "  frames per second, median: "
+        f"old code {stats['old']['fps']:.1f}, new code {stats['new']['fps']:.1f}"
+    )
+    say(
+        f"{'FAIL' if failed else 'PASS'}: ab {args.label}, "
+        f"wrote {evidence / f'ab-{args.label}.json'}"
+    )
+    return 1 if failed else 0
+
+
+VERIFY_ON = "render thread: XBE_STATE_VERIFY"
+UNMARKED = "changed with no mark"
+VERIFY_STAY_SECONDS = 20
+
+
+def verify(args: argparse.Namespace) -> int:
+    evidence = Path(args.evidence).resolve()
+    step = Path(args.stage).resolve().parent / "step.txt"
+    step.write_text("NONE\n")
+    game = Game(args.bin, args.stage, {"URBZ_STEP": str(step), "XBE_STATE_VERIFY": "1"})
+    walker = Walker(game, step)
+    try:
+        city = walk_to_city(walker)
+        if city is not None:
+            frame_ok(city, evidence / f"verify-{args.label}.png")
+            time.sleep(VERIFY_STAY_SECONDS)
+        stopped = not game.alive()
+    finally:
+        game.close()
+        shutil.copy2(game.log, evidence / f"verify-{args.label}.log")
+    if city is None:
+        return 1
+    if stopped:
+        say("FAIL: the game stopped or its log reports a crash")
+        return 1
+    lines = game.text().splitlines()
+    if not any(VERIFY_ON in line for line in lines):
+        say("FAIL: the log does not show that the game read XBE_STATE_VERIFY")
+        return 1
+    say(f"PASS: log line: {next(line for line in lines if VERIFY_ON in line).strip()}")
+    unmarked = [line.strip() for line in lines if UNMARKED in line]
+    if unmarked:
+        say(f"FAIL: {len(unmarked)} log lines name a change of draw state with no mark:")
+        for line in unmarked[:10]:
+            say(f"  {line}")
+        return 1
+    say(
+        f"PASS: no line with '{UNMARKED}' in {len(lines)} log lines of a new game walk to the "
+        f"rooftop in the city and {VERIFY_STAY_SECONDS} s there"
+    )
+    say(f"PASS: wrote {evidence / f'verify-{args.label}.log'}")
+    return 0
 
 
 def pad(args: argparse.Namespace) -> int:
@@ -1146,6 +1752,13 @@ def display(args: argparse.Namespace) -> int:
         shutil.copy2(game.log, evidence / "display.log")
 
 
+def at_least_one(text: str) -> int:
+    value = int(text)
+    if value < 1:
+        raise argparse.ArgumentTypeError("must be 1 or more")
+    return value
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument(
@@ -1160,11 +1773,51 @@ def main() -> None:
             "tools",
             "update",
             "display",
+            "ab",
+            "verify",
         ],
+        help=(
+            "ab: compares the code from before the two speed-ups of XboxXBERecomp#28 with the "
+            "code that has them. It walks a new game to the rooftop in the city. Then the files "
+            "no_state_dirty and no_draw_reuse in the capture folder turn the old code on and off "
+            "in turns, and the mode gives the median of each code from the XBE_PERF lines. It "
+            "captures a frame before the measurement and after each turn, and none in a measured "
+            "second. verify: walks a new game to the rooftop with XBE_STATE_VERIFY=1 and fails "
+            "when the log names a change of draw state that no mark covered."
+        ),
     )
     ap.add_argument("--bin", required=True)
     ap.add_argument("--stage", required=True)
     ap.add_argument("--evidence", required=True)
+    ap.add_argument("--label", default="run", help="ab, verify: the name in the evidence files")
+    ap.add_argument(
+        "--switch",
+        action="append",
+        choices=("no_state_dirty", "no_draw_reuse"),
+        help="ab: only this speed-up changes (default: both)",
+    )
+    ap.add_argument("--seconds", type=at_least_one, default=15, help="ab: the length of a turn")
+    ap.add_argument("--windows", type=at_least_one, default=2, help="ab: turns for each code")
+    ap.add_argument(
+        "--still",
+        action="store_true",
+        help=(
+            "ab: go through the talk with the guitar player and open the pause menu, which stops "
+            "the rooftop. Fail when a frame after a turn differs from the first in more than 2 "
+            "percent of its pixels or in one line of its draw list"
+        ),
+    )
+    ap.add_argument(
+        "--draws",
+        type=int,
+        default=0,
+        help="ab: fail when the scene is more than 1 percent away from this draw count",
+    )
+    ap.add_argument(
+        "--uncapped",
+        action="store_true",
+        help="ab: no frame cap and no vsync, to read frames per second",
+    )
     args = ap.parse_args()
     if sys.platform != "darwin":
         sys.exit("macos_drive.py drives the macOS build and runs on macOS only")
@@ -1180,6 +1833,8 @@ def main() -> None:
         "tools": tools,
         "update": update,
         "display": display,
+        "ab": ab,
+        "verify": verify,
     }
     sys.exit(modes[args.mode](args))
 
