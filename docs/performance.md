@@ -23,8 +23,33 @@ game runs at the same speed.
 
 M2 Pro with macOS 27.2. In the menus a capture of every 120th frame arrived every 2.0 s, which
 is 60 frames per second. In the Create-an-Urb room (585 draws per frame) a capture of every
-60th frame arrived every 1.05 to 1.1 s, and the write of a capture takes part of that time. The
-rate without captures is not measured.
+60th frame arrived every 1.05 to 1.1 s, and the write of a capture takes part of that time.
+
+Without captures, measured on 2026-12-07 at SDK commit `bbb84ab` with
+`tools/check_macos.sh ab --still --draws 743 --windows 3`: the rooftop where the game starts,
+with the pause menu open (741 to 742 draws per frame), on Vulkan over MoltenVK. The check runs
+the code from before the two speed-ups of
+[XboxXBERecomp#28](https://github.com/julian-perge/XboxXBERecomp/issues/28) and the code with
+them in turns in one game. The numbers are medians of 3 windows of 15 s for each code, in ms
+per frame of the render thread, old code -> new code.
+
+| Run | Frames per second | `state` | `draw` |
+| --- | --- | --- | --- |
+| Frame cap of 60 and vsync | 60.0 | 0.62 -> 0.33 | 1.36 -> 1.24 |
+| No frame cap, no vsync | 120.0 | 0.57 -> 0.29 | 1.08 -> 1.03 |
+| No frame cap, no vsync, only the draw reuse switched | 120.0 | 0.31 -> 0.32 | 1.09 -> 1.11 |
+
+- The game holds 60.0 frames per second at the cap. Without the cap and vsync it runs at 120.0,
+  the rate of the display: the present waits for the display, so a higher rate does not show
+  on this Mac.
+- The draw state marks take about 0.3 ms from `state` in every run.
+- `draw` shows no clear effect here. It is 0.05 and 0.12 ms shorter with the new code in the
+  first two rows, and 0.02 ms longer with the draw reuse alone. Two earlier runs of the same
+  check on the same day gave 0.09 and 0.15 ms longer, so the difference is inside the spread of
+  this machine while other work runs on it.
+
+[XboxXBERecomp#35](https://github.com/julian-perge/XboxXBERecomp/issues/35) has the numbers of
+both games beside those of the Windows PC.
 
 ## Windows, old SDK base
 
