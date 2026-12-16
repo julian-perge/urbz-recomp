@@ -43,7 +43,7 @@ them. It does the same walk. Then a file in the capture folder turns the old cod
 the game runs (no_state_dirty, no_draw_reuse), for --seconds each time and --windows times each
 way, and ab gives the median of each code. Without --switch it is both files in Vulkan and
 no_state_dirty alone in the other renderers, which reused the state of the draw before already.
---uncapped runs the game without frame cap and vsync, to read frames per second.
+--uncapped turns the frame cap and vsync off after the walk, to read frames per second.
 It takes a frame capture before the measurement and after each turn, and no capture in a measured
 second. --draws N is the reference draw count, see below.
 With --still the walk goes on: A starts the talk with the guitar player, and after that talk START
@@ -1104,11 +1104,10 @@ def perf(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
     evidence.mkdir(parents=True, exist_ok=True)
     extra = {"XBE_PERF": "1", **switches(args)}
-    settings = "fps_cap = 0\nvsync = false\n" if args.uncapped else "fps_cap = 60\nvsync = true\n"
-    game = Game(args.bin, args.stage, args.renderer, extra, settings=settings, evidence=evidence)
+    game = Game(args.bin, args.stage, args.renderer, extra, evidence=evidence)
     game.walk_name = f"perf-{args.label}"
     try:
-        if walk_to_city(game) is None:
+        if walk_to_city(game) is None or (args.uncapped and not turn_uncapped(game)):
             return 1
         game.pause_captures(True)
         start = len(perf_samples(game.lines())) + args.settle
@@ -1479,15 +1478,7 @@ def ab(args: argparse.Namespace) -> int:
     if args.then_uncapped and (args.uncapped or args.then_uncapped == args.label):
         say("FAIL: --then-uncapped needs a run with the frame cap and a label of its own")
         return 1
-    settings = "fps_cap = 0\nvsync = false\n" if args.uncapped else "fps_cap = 60\nvsync = true\n"
-    game = Game(
-        args.bin,
-        args.stage,
-        args.renderer,
-        {"XBE_PERF": "1"},
-        settings=settings,
-        evidence=evidence,
-    )
+    game = Game(args.bin, args.stage, args.renderer, {"XBE_PERF": "1"}, evidence=evidence)
     game.walk_name = f"ab-{args.label}"
     runs: list[tuple[str, bool, Measured]] = []
     finished = False
@@ -1498,6 +1489,8 @@ def ab(args: argparse.Namespace) -> int:
         if path is None or not city_frame_passed(game, path, city_shot, args.renderer):
             return 1
         if args.still and not pause_in_city(game):
+            return 1
+        if args.uncapped and not turn_uncapped(game):
             return 1
         measured = measured_turns(game, args)
         if measured is None:
