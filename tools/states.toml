@@ -1,0 +1,65 @@
+# Guest addresses of default.xbe (The Urbz: Sims in the City, NTSC). Each state was measured in three
+# walks on macOS: false on the screen before its own, then true (urbz-recomp#65). Store addresses are
+# those of the generated code.
+
+# Title object: 0x000A673F stores it when the title opens, 0x000A6B68 clears it when the title ends.
+[title]
+type = "u32"
+address = 0x002EDD14
+op = "!="
+value = 0
+
+# Main menu object: 0x000A8894 stores it, 0x000A88DF and 0x000A8BF2 clear it when the menu ends.
+[main_menu]
+type = "u32"
+address = 0x0035A748
+op = "!="
+value = 0
+
+# Screen number +0x120 of the save dialog object: 0x00150A0E writes 7 for "load an existing saved game or start a new game?".
+[new_game]
+type = "u32"
+address = 0x0035A754
+offsets = [0x120]
+op = "=="
+value = 7
+
+# Same screen number: 8 while "Are you sure you want to create a new saved game?" shows; the dialog opens on No and takes no button in its first 20 frames.
+[confirm_new_game]
+type = "u32"
+address = 0x0035A754
+offsets = [0x120]
+op = "=="
+value = 8
+
+# Same screen number: 0x001551AE writes 13 after the new game is made, for "Select the Urb" and its "Create Urb" dialog.
+[select_urb]
+type = "u32"
+address = 0x0035A754
+offsets = [0x120]
+op = "=="
+value = 13
+
+# Focus +0xEA8 of the Create-an-Urb object, which 0x00135427 takes from the Flash movie: 38 on "Select a Style", already under its loading screen.
+[style_list]
+type = "u32"
+address = 0x0035A738
+offsets = [0xEA8]
+op = "=="
+value = 38
+
+# State number of the loading screen machine 'LdSc': 2 to 7 while a loading screen comes, shows and leaves, 0 after it; the game tests it for 0 at 0x000A59C8 before it starts a load.
+[no_loading_screen]
+type = "u32"
+address = 0x003586D4
+offsets = [0x34, 0x4]
+op = "=="
+value = 0
+
+# Same focus: 23 on the Gender page, the first page with the Create-an-Urb room behind it; the panel of the page slides in over the next 30 frames.
+[cas_room]
+type = "u32"
+address = 0x0035A738
+offsets = [0xEA8]
+op = "=="
+value = 23
