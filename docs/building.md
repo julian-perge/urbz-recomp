@@ -264,7 +264,8 @@ Environment variables for test runs. Unset is the normal path.
 | --- | --- |
 | `XBE_MUTE=1` | no sound output |
 | `XBE_SKIP_LAUNCHER=1` | starts the game without the launcher, and at once when the first-start build is done |
-| `XBE_PERF=1` | `perf:` lines in the log once a second: the frame times of the render thread and the title thread, and the counts (draws, shaders and pipelines built) |
+| `XBE_PERF=1` | `perf:` lines in the log once a second: the frame times of the render thread and the title thread, and the counts (draws, shaders and pipelines built, stand-in draws and waits for a pipeline). Also a `perf: late frame` line for each frame whose guest work and present take more than 1.5 frames of the frame cap (25 ms with no cap) |
+| `XBE_BRIDGE=1` | the game listens for `sdk/tools/xbe-drive.py`, which reads its memory and holds its pad |
 | `XBE_CAPTURE_DIR=<folder>` | F3 saves one frame capture into a new subfolder of the folder, named by the time of day: `final.bmp` and `frame.txt`, the list of the frame's draws. A relative path is taken from the executable's folder |
 | `XBE_CAPTURE_EVERY=<n>` | captures every nth frame without a key press, until the capture folder holds a file named `pause` |
 | `XBE_CAPTURE_PRESENT=1` | each capture of the Vulkan renderer also holds `present.bmp`, the picture as the window gets it, with the bars and the F1 panel |
