@@ -212,6 +212,10 @@ class Mute:
             self.volume.SetMute(self.was, None)
 
 
+def written_at(folder: Path) -> int:
+    return folder.stat().st_mtime_ns
+
+
 def junction(target: Path, link: Path) -> None:
     importlib.import_module("_winapi").CreateJunction(str(target), str(link))
 
@@ -373,7 +377,7 @@ class Game:
 
     def captures(self) -> list[Path]:
         """The capture folders that are completely written, oldest first. Old ones are deleted."""
-        dirs = sorted(d for d in self.cap.iterdir() if d.is_dir())
+        dirs = sorted((d for d in self.cap.iterdir() if d.is_dir()), key=written_at)
         # The game writes final.bmp last, so the newest folder can still be in writing.
         done = [d for d in dirs[:-1] if (d / "final.bmp").exists()]
         for old in done[:-12]:
@@ -438,7 +442,7 @@ class Game:
         seen = set(self.captures())
         end = time.time() + timeout
         while time.time() < end and self.alive():
-            new = sorted(set(self.captures()) - seen)
+            new = [d for d in self.captures() if d not in seen]
             if new:
                 return new[-1]
             time.sleep(0.2)
@@ -1134,7 +1138,7 @@ def perf(args: argparse.Namespace) -> int:
         shown = time.time() + 30
         while time.time() < shown and not set(game.captures()) - old:
             time.sleep(0.5)
-        new = sorted(set(game.captures()) - old)
+        new = [d for d in game.captures() if d not in old]
         folder = new[-1] if new else None
     finally:
         game.stop()
