@@ -111,8 +111,9 @@ SCRUBBED = ("URBZ_AUTOSTART", "URBZ_STEP")
 MIN_LIT_FRACTION = 0.50  # share of pixels with luma above 24
 MIN_MEAN_LUMA = 20.0
 MIN_COLOURS = 1000
-# Draw calls per frame, measured on this build: the Gender page of Create-an-Urb 585 to 618, its
-# Hair page 353 to 376 and the rooftop in the city 801.
+# Draw calls per frame, measured on this build: the style list before Create-an-Urb 528, its Gender
+# page 585 to 618, its Hair page 353 to 376 and the rooftop in the city 801.
+ROOM_MIN_DRAWS = 550
 HAIR_MAX_DRAWS = 450
 CITY_MIN_DRAWS = 700
 
@@ -693,6 +694,13 @@ def city(args: argparse.Namespace) -> int:
 def room_frame(game: Game, shot: Path) -> bool:
     if not walk_to_room(game, shot):
         return False
+    if not game.wait_draws(lambda d: ROOM_MIN_DRAWS <= d < CITY_MIN_DRAWS, 10):
+        say(
+            f"FAIL: the last captured frame has {game.draws()} draws, the Create-an-Urb room has "
+            f"{ROOM_MIN_DRAWS} to {CITY_MIN_DRAWS - 1}"
+        )
+        return False
+    say(f"PASS: the game draws the Create-an-Urb room, {game.draws()[-1]} draws in the frame")
     picture, text = picture_verdict(load(shot))
     if not picture:
         say(f"FAIL: the frame of the Create-an-Urb room is not a picture: {text}")

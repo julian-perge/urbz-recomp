@@ -173,9 +173,9 @@ Two modes measure and are not part of `all`. Each takes the options of
 `tools/macos_drive.py` does the work of each mode but `build`. It keeps the game's windows out
 of focus. Each walk into the Create-an-Urb room is that of `tools/scene_walk.py`: the game runs
 with `XBE_BRIDGE=1`, and `sdk/tools/xbe-drive.py` presses a button until the game's memory holds
-a named state of `tools/states.toml`, or of the file that `URBZ_STATES` names. A walk that fails
-names the state it did not reach. The calls of the walk go to `<name>-walk.log` in the evidence
-folder. `ab` and `verify` go on from the room to the city with scripted pad pulses (`URBZ_STEP`).
+a named state of `tools/states.toml`, or of the file that `URBZ_STATES` names. When a
+state does not match, the FAIL line names it. The calls of the walk go to `<name>-walk.log` in the
+evidence folder. `ab` and `verify` go on from the room to the city with scripted pad pulses (`URBZ_STEP`).
 
 ### tools/check_windows.sh
 

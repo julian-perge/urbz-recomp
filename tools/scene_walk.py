@@ -8,11 +8,12 @@
   scene_walk.py --pid N --log FILE
 
 The walk talks to the game through its bridge (the game runs with XBE_BRIDGE=1) with
-sdk/tools/xbe-drive.py, and only with press and wait on the named states of tools/states.toml,
-or of the file URBZ_STATES names. Each press stops at the frame its state holds, so the walk takes
-as long as the game does, and the few fixed lengths are counted in frames of the game. Every
-xbe-drive call and its reply go to the log. The drive scripts import this module and start the
-game themselves. Run alone, it walks the game that already runs as process N.
+sdk/tools/xbe-drive.py. It presses and waits until the named states of tools/states.toml hold, or
+those of the file URBZ_STATES names. Each press stops at the frame its state holds, so the walk
+takes as long as the game does. The UP presses on the new game question have no state: they are
+counted, and fixed lengths are frames of the game. Every xbe-drive call and its reply go to the
+log. The drive scripts import this module and start the game themselves. Run alone, it walks the
+game that already runs as process N.
 """
 
 import argparse

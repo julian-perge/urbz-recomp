@@ -65,10 +65,11 @@ type Picture = NDArray[np.int_]
 type PerfSample = dict[str, float]
 
 # Draw calls per frame, measured on the USA disc: boot movies 1 to 6, title 9 to 24, main menu 54,
-# the Create-an-Urb room 585.
+# the style list 528, the Create-an-Urb room 585.
 MOVIE_MAX_DRAWS = 6
 TITLE_MAX_DRAWS = 30
 MENU_MIN_DRAWS = 40
+SCENE_MIN_DRAWS = 550
 HAIR_MAX_DRAWS = 450
 CITY_MIN_DRAWS = 700
 
@@ -341,6 +342,13 @@ def walk_to_scene(game: Game, png: Path, log: Path) -> bool:
     """True when the walk reached the Create-an-Urb room and its frame, saved as png, is lit."""
     if not scene_walk.walk_to_room(game.proc.pid, log, lambda: walk_stopped(game), png):
         return False
+    if not game.wait_draws(lambda d: SCENE_MIN_DRAWS <= d < CITY_MIN_DRAWS, 10):
+        say(
+            f"FAIL: the last captured frame has {game.draws()} draws, the Create-an-Urb room has "
+            f"{SCENE_MIN_DRAWS} to {CITY_MIN_DRAWS - 1}"
+        )
+        return False
+    say(f"PASS: the game draws the room, {game.draws()} draws in the frame")
     if not picture_lit(png):
         say("FAIL: the frame in the Create-an-Urb room is dark or flat")
         return False
