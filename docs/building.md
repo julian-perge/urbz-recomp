@@ -231,8 +231,9 @@ work.
 
 Checks the Python tools on macOS, Linux and in Git Bash on Windows: `ruff format --check`,
 `ruff check`, the `ty` type checker, `pylint` for shadowed names, and `uv run <script> --help`
-of each script. It needs only `uv`. `ruff.toml` and `ty.toml` hold the rules. Each script has a
-PEP 723 header and runs with `uv run tools/<script>.py`.
+of each script. It also runs `tools/test_captures.py`, which starts no game. It needs only `uv`.
+`ruff.toml` and `ty.toml` hold the rules. Each script has a PEP 723 header and runs with
+`uv run tools/<script>.py`.
 
 ### tools/check_docs.py
 

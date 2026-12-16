@@ -99,6 +99,10 @@ WINDOW_SETTINGS = (
 )
 
 
+def written_at(folder: Path) -> int:
+    return folder.stat().st_mtime_ns
+
+
 def say(text: str) -> None:
     print(text, flush=True)
 
@@ -264,7 +268,8 @@ class Game:
         return self.proc.poll() is None and not TRAP_RE.search(self.text())
 
     def captures(self) -> list[Path]:
-        return sorted(d for d in (self.stage / "cap").iterdir() if (d / "final.bmp").exists())
+        done = (d for d in (self.stage / "cap").iterdir() if (d / "final.bmp").exists())
+        return sorted(done, key=written_at)
 
     def draws(self) -> int:
         """Draw calls of the newest finished capture, or -1 before the first one."""
@@ -423,7 +428,7 @@ class Walker:
         seen = set(self.done())
         end = time.time() + timeout
         while time.time() < end and self.game.alive():
-            new = sorted(set(self.done()) - seen)
+            new = [d for d in self.done() if d not in seen]
             if new:
                 return new[-1]
             time.sleep(0.2)
