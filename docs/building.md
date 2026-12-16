@@ -122,7 +122,9 @@ checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evid
 
 `tools/check_macos.sh [build|scene|pad|display|firststart|interrupt|tools|update|package|all]`.
 Every mode but `build` needs `uv` and starts the game for some minutes. The checks start the game
-without the launcher (`XBE_SKIP_LAUNCHER=1`), except `package`.
+without the launcher (`XBE_SKIP_LAUNCHER=1`), except `package`. The first start of `firststart`
+and `tools` skips it with `skip_launcher = true` in `settings.toml`, so the page that asks whether
+to start the game still shows after the build.
 
 - `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in
   `assets/`. It holds no `sub_` symbol of the translated code, loads no library from Homebrew and
@@ -261,14 +263,15 @@ Environment variables for test runs. Unset is the normal path.
 | Variable | Effect |
 | --- | --- |
 | `XBE_MUTE=1` | no sound output |
-| `XBE_SKIP_LAUNCHER=1` | starts the game without the launcher |
-| `XBE_PERF=1` | `perf:` lines in the log once a second: the frame times of the render thread and the title thread, and the counts (draws, shaders and pipelines built) |
+| `XBE_SKIP_LAUNCHER=1` | starts the game without the launcher, and at once when the first-start build is done |
+| `XBE_PERF=1` | `perf:` lines in the log once a second: the frame times of the render thread and the title thread, and the counts (draws, shaders and pipelines built, stand-in draws and waits for a pipeline). Also a `perf: late frame` line for each frame whose guest work and present take more than 1.5 frames of the frame cap (25 ms with no cap) |
+| `XBE_BRIDGE=1` | the game listens for `sdk/tools/xbe-drive.py`, which reads its memory and holds its pad |
 | `XBE_CAPTURE_DIR=<folder>` | F3 saves one frame capture into a new subfolder of the folder, named by the time of day: `final.bmp` and `frame.txt`, the list of the frame's draws. A relative path is taken from the executable's folder |
 | `XBE_CAPTURE_EVERY=<n>` | captures every nth frame without a key press, until the capture folder holds a file named `pause` |
 | `XBE_CAPTURE_PRESENT=1` | each capture of the Vulkan renderer also holds `present.bmp`, the picture as the window gets it, with the bars and the F1 panel |
 | `XBE_VIRTUAL_PAD=<file>` | SDL attaches a virtual gamepad. The first line of the file sets its state, and the game applies it again each time its `seq=` number changes (not on Windows) |
 | `XBE_PAD_TRACE=1` | logs each change of the XINPUT state that the game reads |
-| `XBE_NO_SHADER_CACHE=1` | the Vulkan renderer neither reads nor writes `shadercache/` beside the executable |
+| `XBE_NO_SHADER_CACHE=1` | the Vulkan and Direct3D 12 renderers neither read nor write `shadercache/` beside the executable |
 | `XBE_NO_STATE_DIRTY=1`, `XBE_NO_DRAW_REUSE=1` | each turns one speed-up of the renderer off, to measure it |
 | `XBE_STATE_VERIFY=1` | logs a draw state write that the first speed-up would miss |
 | `XBE_D3D12_DEBUG=1` | the Direct3D 12 debug layer |

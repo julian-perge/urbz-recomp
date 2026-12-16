@@ -120,6 +120,7 @@ class Game:
         quarantined: bool = False,
         settings: str | None = None,
         launcher_script: str | None = None,
+        ready_page: bool = False,
     ) -> None:
         self.stage = Path(stage).resolve()
         allowed = (Path(__file__).resolve().parent.parent / "out" / "check").resolve()
@@ -133,7 +134,7 @@ class Game:
         self.stamp = self.exe.with_name(binary.name + "_built.txt")
         self.work = self.stage / "compiler" / "work" / binary.name
         if not keep:
-            self.fill(binary, code, xbe, settings)
+            self.fill(binary, code, xbe, settings, ready_page)
         if quarantined:
             subprocess.run(
                 [
@@ -156,10 +157,11 @@ class Game:
             SDL_WINDOW_ACTIVATE_WHEN_SHOWN="0",
         )
         command = [str(self.exe)]
-        if launcher_script is None:
+        if launcher_script is None and not ready_page:
             full["XBE_SKIP_LAUNCHER"] = "1"
         else:
             full.pop("XBE_SKIP_LAUNCHER", None)
+        if launcher_script is not None:
             script = self.stage / "launcher.txt"
             script.write_text(launcher_script)
             full["XBE_LAUNCHER_SHOTS"] = str(self.stage)
@@ -170,7 +172,9 @@ class Game:
             command, cwd=self.stage, env=full, stdout=self.out, stderr=subprocess.STDOUT
         )
 
-    def fill(self, binary: Path, code: str, xbe: bytes | None, settings: str | None) -> None:
+    def fill(
+        self, binary: Path, code: str, xbe: bytes | None, settings: str | None, ready_page: bool
+    ) -> None:
         """A fresh stage folder.
 
         The game looks for its hard disk, logs and settings beside the executable.
@@ -205,6 +209,8 @@ class Game:
                 + os.environ.get("URBZ_SETTINGS", "")
                 + "\n"
             )
+        if ready_page:
+            settings += "skip_launcher = true\n"
         (self.stage / "settings.toml").write_text(settings)
 
     def wait_log(self, pattern: str, timeout: float) -> re.Match[str] | None:
@@ -1077,6 +1083,7 @@ def firststart(args: argparse.Namespace) -> int:
         args.stage,
         {"URBZ_STEP": str(step), "XBE_VIRTUAL_PAD": str(state)},
         code="compiler",
+        ready_page=True,
     )
     try:
         m = game.wait_log(r"Game code: compiling (\d+) files", 300)
@@ -1289,6 +1296,7 @@ def tools(args: argparse.Namespace) -> int:
         args.stage,
         {"XBE_DEVELOPER_DIR": str(absent), "XBE_VIRTUAL_PAD": str(state)},
         code="compiler",
+        ready_page=True,
     )
     try:
         if not game.wait_log(r"Game code: no Command Line Tools on this Mac", 60):
