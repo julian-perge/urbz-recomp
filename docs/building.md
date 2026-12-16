@@ -129,7 +129,7 @@ to start the game still shows after the build.
 - `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in
   `assets/`. It holds no `sub_` symbol of the translated code, loads no library from Homebrew and
   is built for macOS 12.
-- `scene`: the game boots, is walked with scripted pad pulses from the boot movies into the
+- `scene`: the game boots, is walked through its bridge from the boot movies into the
   Create-an-Urb room, and the frame there is a lit 3D scene. The check saves it as `scene.png`.
 - `pad`: START from a virtual SDL gamepad takes the game from the title to the main menu.
 - `display`: in the Create-an-Urb room the aspect ratio, ultrawide and resolution rows of the F1
@@ -171,26 +171,31 @@ Two modes measure and are not part of `all`. Each takes the options of
   state that no mark covered. The log is `verify-<label>.log`.
 
 `tools/macos_drive.py` does the work of each mode but `build`. It keeps the game's windows out
-of focus.
+of focus. Each walk into the Create-an-Urb room is that of `tools/scene_walk.py`: the game runs
+with `XBE_BRIDGE=1`, and `sdk/tools/xbe-drive.py` presses a button until the game's memory holds
+a named state of `tools/states.toml`, or of the file that `URBZ_STATES` names. When a
+state does not match, the FAIL line names it. The calls of the walk go to `<name>-walk.log` in the
+evidence folder. `ab` and `verify` go on from the room to the city with scripted pad pulses (`URBZ_STEP`).
 
 ### tools/check_windows.sh
 
-`tools/check_windows.sh [build|city|display|launcher|perf|ab|all]`, from MSYS2 or Git Bash after
-`build.bat`.
+`tools/check_windows.sh [build|city|scene|display|launcher|perf|ab|all]`, from MSYS2 or Git Bash
+after `build.bat`.
 
 - `build`: `out/build/release/Urbz.exe` exists, was made from `assets/default.xbe` and has its
   game code DLL beside it.
 - `city [vulkan|d3d12|d3d11]`: the game boots in the named renderer, is walked from the boot
   movies through Create-an-Urb into the city, and the frame it presents on the rooftop where the
-  game starts is not black. From the main menu to the Create-an-Urb room the walk reads each
-  screen from its frame (the draw count and the control drawn in orange) before it presses the
-  button that leaves that screen. When it sees a screen that it does not know and that is not a
-  dialog for 12 s, it presses A, as on a loading screen that does not end
-  ([#61](https://github.com/julian-perge/urbz-recomp/issues/61)). A walk that fails keeps its game
-  log, and its last frame when the game captured one, in the evidence folder as
+  game starts is not black. Up to the Create-an-Urb room the walk goes through the bridge, as on
+  macOS, with the same `URBZ_STATES` and `<name>-walk.log`. From the room to the city it uses
+  scripted pad pulses (`URBZ_STEP`). A walk that fails keeps its game log, and its last frame when
+  the game captured one, in the evidence folder as
   `walk-fail-<time>-<name>.log` and `.png`, so the next run does not write over them. The name is
   the stage folder, or `perf-<label>` and `ab-<label>`. This holds for each mode that walks.
   Nothing deletes these files.
+- `scene [vulkan|d3d12|d3d11]`: the walk of `city` up to the Create-an-Urb room. The frame there
+  must be a picture, and the check saves it as `scene-<renderer>.png`. It is not part of `all`,
+  because `city` and `launcher` walk the same path.
 - `display`: the game starts in a 1280x960 window. In Vulkan the city must fill the window, and
   the Aspect ratio, Ultrawide, Resolution and Display mode rows of the F1 panel are changed. After
   each change the presented picture must have the place and size that the settings give it. What
@@ -206,10 +211,10 @@ of focus.
   taken away, and `launcher/` must hold style sheets, fonts and their licence texts only. After
   PLAY the `settings.toml` must hold what the launcher showed, and the game is walked into the
   Create-an-Urb room. The pictures of the launcher go to the evidence folder as `launcher-*.png`.
-- `perf <renderer> <label>`: the same walk. The Urb stands on the rooftop, and the check reads
-  the `perf:` lines of the log and writes their median, lowest and highest value to
+- `perf <renderer> <label>`: the walk of `city`. The Urb stands on the rooftop, and the check
+  reads the `perf:` lines of the log and writes their median, lowest and highest value to
   `perf-<label>.json`.
-- `ab <renderer> <label>`: the same walk. It prints the PASS lines of `city` for the rooftop
+- `ab <renderer> <label>`: the walk of `city`. It prints the PASS lines of `city` for the rooftop
   frame (`ab-<label>-city.png`), so a measurement round needs no `city` run. Two versions of the
   draw code then run in turns in that one game. With `--still` the walk opens the pause menu, so
   both draw the same frames. The pause lands on a frame with 728 to 865 draws, most often 741 to
@@ -279,7 +284,7 @@ Environment variables for test runs. Unset is the normal path.
 | `XBE_LAUNCHER_SCRIPT=<file>`, `XBE_LAUNCHER_SHOTS=<folder>` | the test mode of the launcher: one command a line, and the folder for its screenshots |
 | `XBE_BIND_LOG=1` | logs each handler that the game's input binding executor calls, once |
 | `XBE_BIND_SCALE=<addresses>` | the guest addresses of the handlers whose stick input the host scales to the frame time (`src/game/hooks.cpp`) |
-| `URBZ_STEP=<file>` | each token written to the file is one burst of presses on controller 1 (`START`, `A`, `UPx3`). The check scripts walk the menus with it |
+| `URBZ_STEP=<file>` | each token written to the file is one burst of presses on controller 1 (`START`, `A`, `UPx3`). The check scripts walk from the Create-an-Urb room to the city with it, and `check_macos.sh pad` skips the boot movies with it |
 | `URBZ_PANEL=<file>` | each line written to the file is a command for the F1 panel. `check_macos.sh display` changes the rows with it |
 | `URBZ_AUTOSTART=1` | a scripted controller that repeats Start, Up, A |
 | `URBZ_NO_STEP=1` | turns the frame-step fix of `src/game/hooks.cpp` off: the game speed follows the frame rate again |

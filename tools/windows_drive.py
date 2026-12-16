@@ -7,6 +7,7 @@
 
   windows_drive.py city --bin EXE --stage DIR --evidence DIR --renderer vulkan|d3d12|d3d11
                         [--env NAME=VALUE ...]
+  windows_drive.py scene --bin EXE --stage DIR --evidence DIR --renderer R [--env NAME=VALUE ...]
   windows_drive.py perf --bin EXE --stage DIR --evidence DIR --renderer R
                         [--label NAME] [--settle S] [--seconds S] [--uncapped] [--draws N]
                         [--env NAME=VALUE ...]
@@ -17,13 +18,19 @@
   windows_drive.py launcher --bin EXE --stage DIR --evidence DIR [--env NAME=VALUE ...]
   windows_drive.py frame FILE
 
-city walks a fresh game from the boot movies through Create-an-Urb into the city with scripted
-pad pulses (URBZ_STEP) and tests the frame it presents there. The game is its own camera:
+city walks a fresh game from the boot movies through Create-an-Urb into the city and tests the frame
+it presents there. Up to the Create-an-Urb room the walk goes through the game's bridge
+(XBE_BRIDGE=1, tools/scene_walk.py): it waits for the named states of tools/states.toml, or of the
+file that URBZ_STATES names, and its calls go to <name>-walk.log in the evidence folder. From the
+room on it presses with scripted pad pulses (URBZ_STEP). There the game is its own camera:
 XBE_CAPTURE_EVERY writes a folder for a frame (final.bmp, the picture it presents, and frame.txt,
 one line per draw). The walk ends on the rooftop where the game starts: the Urb stands there and
 the game waits for the player, so every frame from then on draws the same scene, in every run.
 
-perf does the same walk and then reads the perf lines the game logs once a second with XBE_PERF.
+scene walks the same way into the Create-an-Urb room and tests the frame that the bridge gives
+there.
+
+perf does the walk of city and then reads the perf lines the game logs once a second with XBE_PERF.
 The game takes no frame capture while it is measured, because a capture costs frame time: the file
 pause in the capture folder stops them.
 --env passes a switch to the game, to compare two code paths of one build.
@@ -36,7 +43,7 @@ them. It does the same walk. Then a file in the capture folder turns the old cod
 the game runs (no_state_dirty, no_draw_reuse), for --seconds each time and --windows times each
 way, and ab gives the median of each code. Without --switch it is both files in Vulkan and
 no_state_dirty alone in the other renderers, which reused the state of the draw before already.
---uncapped runs the game without frame cap and vsync, to read frames per second.
+--uncapped turns the frame cap and vsync off after the walk, to read frames per second.
 It takes a frame capture before the measurement and after each turn, and no capture in a measured
 second. --draws N is the reference draw count, see below.
 With --still the walk goes on: A starts the talk with the guitar player, and after that talk START
@@ -54,7 +61,7 @@ change of five settings, and PLAY from the virtual pad. The launcher saves pictu
 (XBE_LAUNCHER_SHOTS). The home page must change when the disc is taken away, because the art and
 the colours of the skin come from the disc, and the launcher folder of the repository must hold
 style sheets, fonts and their licence texts only. After PLAY the settings.toml must hold what the
-launcher showed, and the first part of the city walk must reach the Create-an-Urb room.
+launcher showed, and the walk of scene must reach the Create-an-Urb room.
 
 Each run uses a fresh stage folder inside out/check. The sound is off: the PC's output is muted
 until the game's log shows that it read XBE_MUTE.
@@ -80,6 +87,7 @@ from pathlib import Path
 from typing import Any, NamedTuple, Self, TypedDict
 
 import numpy as np
+import scene_walk
 from numpy.typing import NDArray
 from PIL import Image, ImageGrab
 
@@ -103,14 +111,8 @@ SCRUBBED = ("URBZ_AUTOSTART", "URBZ_STEP")
 MIN_LIT_FRACTION = 0.50  # share of pixels with luma above 24
 MIN_MEAN_LUMA = 20.0
 MIN_COLOURS = 1000
-# Draw calls per frame, measured on this build: a movie is 1, the title 19, the main menu 54, the
-# new game dialog 214, the Gender page of Create-an-Urb 585 to 618, its Hair page 353 to 376 and
-# the rooftop in the city 801.
-MOVIE_MAX_DRAWS = 6
-TITLE_MAX_DRAWS = 30
-MENU_MIN_DRAWS = 40
-DIALOG_MIN_DRAWS = 150
-STYLE_MIN_DRAWS = 450
+# Draw calls per frame, measured on this build: the style list before Create-an-Urb 528, its Gender
+# page 585 to 618, its Hair page 353 to 376 and the rooftop in the city 801.
 ROOM_MIN_DRAWS = 550
 HAIR_MAX_DRAWS = 450
 CITY_MIN_DRAWS = 700
@@ -304,6 +306,7 @@ class Game:
         env.update(
             {
                 "XBE_MUTE": "1",
+                "XBE_BRIDGE": "1",
                 "XBE_CAPTURE_DIR": str(self.cap),
                 "XBE_CAPTURE_EVERY": "60",
                 STEP_SWITCH: str(self.step),
@@ -420,20 +423,13 @@ class Game:
             time.sleep(0.2)
         return None
 
-    def wait_draws(
-        self, want: Callable[[int], bool], timeout: float, token: str | None = None
-    ) -> bool:
-        """Waits until want(draws) holds for the newest captured frame.
-
-        Presses token every 3 s while it does not.
-        """
+    def wait_draws(self, want: Callable[[int], bool], timeout: float) -> bool:
+        """Waits until want(draws) holds for the newest captured frame."""
         end = time.time() + timeout
         while time.time() < end and self.alive() and not self.trapped():
             found = self.draws()
             if found and want(found[-1]):
                 return True
-            if token and time.time() - self.last_press >= 3.0:
-                self.press(token)
             time.sleep(0.5)
         return False
 
@@ -446,17 +442,6 @@ class Game:
             if new:
                 return new[-1]
             time.sleep(0.2)
-        return None
-
-    def frame_after_press(self, settle: float = 0.7, timeout: float = 10.0) -> Path | None:
-        time.sleep(max(0.0, self.last_press + settle - time.time()))
-        old = {d.name for d in self.cap.iterdir() if d.is_dir()}
-        end = time.time() + timeout
-        while time.time() < end and self.alive():
-            new = [d for d in self.captures() if d.name not in old]
-            if new:
-                return new[-1]
-            time.sleep(0.1)
         return None
 
     def write_step(self, token: str) -> None:
@@ -494,39 +479,7 @@ CONTROLS = {
 # and then "last name."
 CONTROLS["first name"] = (175, 98, 268, 116)
 CONTROLS["last name"] = (175, 170, 262, 188)
-CONTROLS["1 Player"] = (458, 222, 548, 242)
-CONTROLS["first choice of a dialog"] = (446, 233, 526, 250)
-CONTROLS["new game Yes"] = (508, 254, 548, 273)
-CONTROLS["new game No"] = (508, 277, 538, 297)
-CONTROLS["Add an Urb"] = (150, 122, 265, 142)
-CONTROLS["Central Station"] = (56, 98, 180, 116)
-
-
-class Screen(NamedTuple):
-    name: str
-    selected_control: str
-    draws: range
-    token_that_leaves_it: str
-    press_again_after: float = 4.0
-
-
-DIALOG_DRAWS = range(DIALOG_MIN_DRAWS, STYLE_MIN_DRAWS)
 NEXT_MENU_PATIENCE = 90.0
-UNKNOWN_SCREEN_PRESS_AFTER = 12.0
-SCREENS_BEFORE_THE_ROOM = (
-    Screen("the main menu on 1 Player", "1 Player", range(MENU_MIN_DRAWS, DIALOG_MIN_DRAWS), "A"),
-    Screen("the new game question on No", "new game No", DIALOG_DRAWS, "UP"),
-    Screen("the new game question on Yes", "new game Yes", DIALOG_DRAWS, "A"),
-    Screen("a dialog on its first choice", "first choice of a dialog", DIALOG_DRAWS, "A"),
-    Screen("Select the Urb on Add an Urb", "Add an Urb", DIALOG_DRAWS, "A"),
-    Screen(
-        "Select a Style on Central Station",
-        "Central Station",
-        range(STYLE_MIN_DRAWS, ROOM_MIN_DRAWS),
-        "A",
-        press_again_after=10.0,
-    ),
-)
 
 
 def selected(img: Picture, control: str) -> bool:
@@ -593,7 +546,7 @@ def walk_stopped(game: Game) -> str | None:
     return None
 
 
-def walk_fail(game: Game, text: str) -> None:
+def keep_failed_walk(game: Game) -> None:
     if path := game.frame():
         shutil.copy2(path, game.stage / "walk_fail.bmp")
     if game.evidence is not None:
@@ -607,62 +560,22 @@ def walk_fail(game: Game, text: str) -> None:
             "  the log and the last frame of this walk stay in "
             f"{game.failed_walk.with_suffix('.log')} and .png"
         )
+
+
+def walk_fail(game: Game, text: str) -> None:
+    keep_failed_walk(game)
     say(f"FAIL: {walk_stopped(game) or text}")
-
-
-def screen_before_the_room(folder: Path) -> Screen | None:
-    draws = count_draws(folder)
-    img = load(folder / "final.bmp")
-    for screen in SCREENS_BEFORE_THE_ROOM:
-        if draws in screen.draws and selected(img, screen.selected_control):
-            return screen
-    return None
 
 
 def walk_note(game: Game, text: str) -> None:
     say(f"  [{time.time() - game.started:6.1f} s] {text}")
 
 
-def walk_to_room(game: Game) -> bool:
-    if not game.wait_draws(lambda d: MOVIE_MAX_DRAWS < d <= TITLE_MAX_DRAWS, 90, "START"):
-        walk_fail(game, "the title screen did not appear")
-        return False
-    walk_note(game, "title screen")
-    time.sleep(7)  # the title takes input a few seconds after it appears
-    if not game.wait_draws(lambda d: d >= MENU_MIN_DRAWS, 30, "START"):
-        walk_fail(game, "START did not open the main menu")
-        return False
-    walk_note(game, "main menu")
-    last_screen = "the main menu"
-    end = time.time() + 120
-    while time.time() < end and not walk_stopped(game):
-        folder = game.frame_after_press()
-        if folder is None:
-            continue
-        if count_draws(folder) >= ROOM_MIN_DRAWS:
-            walk_note(game, "Create-an-Urb room")
-            time.sleep(3)
-            return True
-        screen = screen_before_the_room(folder)
-        if screen is None:
-            if (
-                count_draws(folder) not in DIALOG_DRAWS
-                and time.time() - game.last_press >= UNKNOWN_SCREEN_PRESS_AFTER
-            ):
-                walk_note(game, f"a screen the walk does not know ({count_draws(folder)} draws): A")
-                game.press("A")
-            continue
-        if screen.name == last_screen and time.time() - game.last_press < screen.press_again_after:
-            continue
-        if screen.name != last_screen:
-            walk_note(game, screen.name)
-            last_screen = screen.name
-        game.press(screen.token_that_leaves_it)
-    walk_fail(
-        game,
-        f"the Create-an-Urb room did not load: the last screen the walk knew was {last_screen}"
-        f" (last frame had {game.draws()} draws)",
-    )
+def walk_to_room(game: Game, frame: Path | None = None) -> bool:
+    log = (game.evidence or game.stage) / f"{game.walk_name}-walk.log"
+    if scene_walk.walk_to_room(game.proc.pid, log, lambda: walk_stopped(game), frame):
+        return True
+    keep_failed_walk(game)
     return False
 
 
@@ -751,6 +664,10 @@ def city_frame_passed(game: Game, path: Path, shot: Path, renderer: str) -> bool
         return False
     say(f"PASS: the frame in the city is a picture ({text})")
     say(f"PASS: wrote {shot}")
+    return renderer_passed(game, renderer)
+
+
+def renderer_passed(game: Game, renderer: str) -> bool:
     if not draws_with(game, renderer):
         say(f"FAIL: the game log does not show that it draws with {renderer}")
         return False
@@ -772,6 +689,38 @@ def city(args: argparse.Namespace) -> int:
         game.stop()
         if game.log.exists():
             shutil.copy2(game.log, evidence / f"city-{args.renderer}.log")
+
+
+def room_frame(game: Game, shot: Path) -> bool:
+    if not walk_to_room(game, shot):
+        return False
+    if not game.wait_draws(lambda d: ROOM_MIN_DRAWS <= d < CITY_MIN_DRAWS, 10):
+        say(
+            f"FAIL: the last captured frame has {game.draws()} draws, the Create-an-Urb room has "
+            f"{ROOM_MIN_DRAWS} to {CITY_MIN_DRAWS - 1}"
+        )
+        return False
+    say(f"PASS: the game draws the Create-an-Urb room, {game.draws()[-1]} draws in the frame")
+    picture, text = picture_verdict(load(shot))
+    if not picture:
+        say(f"FAIL: the frame of the Create-an-Urb room is not a picture: {text}")
+        return False
+    say(f"PASS: the frame of the Create-an-Urb room is a picture ({text})")
+    say(f"PASS: wrote {shot}")
+    return True
+
+
+def scene(args: argparse.Namespace) -> int:
+    evidence = Path(args.evidence).resolve()
+    shot = evidence / f"scene-{args.renderer}.png"
+    shot.unlink(missing_ok=True)
+    game = Game(args.bin, args.stage, args.renderer, switches(args), evidence=evidence)
+    try:
+        return 0 if room_frame(game, shot) and renderer_passed(game, args.renderer) else 1
+    finally:
+        game.stop()
+        if game.log.exists():
+            shutil.copy2(game.log, evidence / f"scene-{args.renderer}.log")
 
 
 LAUNCHER_SCRIPT_SECONDS = 240
@@ -1029,29 +978,6 @@ def saved_by_play(game: Game) -> bool:
     return True
 
 
-def room_frame(game: Game, shot: Path) -> bool:
-    if not walk_to_room(game):
-        return False
-    folder = game.fresh_frame()
-    if folder is None:
-        say("FAIL: the game captured no frame in the Create-an-Urb room")
-        return False
-    draws = count_draws(folder)
-    if not ROOM_MIN_DRAWS <= draws < CITY_MIN_DRAWS:
-        say(
-            f"FAIL: the frame after the walk has {draws} draws, the room has {ROOM_MIN_DRAWS}"
-            f" to {CITY_MIN_DRAWS - 1}"
-        )
-        return False
-    picture, text = save_png(folder / "final.bmp", shot)
-    if not picture:
-        say(f"FAIL: the frame of the Create-an-Urb room is not a picture: {text}")
-        return False
-    say(f"PASS: the game stands in the Create-an-Urb room ({draws} draws, {text})")
-    say(f"PASS: wrote {shot}")
-    return True
-
-
 def launcher(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
     room_shot = evidence / "launcher-room.png"
@@ -1186,11 +1112,10 @@ def perf(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
     evidence.mkdir(parents=True, exist_ok=True)
     extra = {"XBE_PERF": "1", **switches(args)}
-    settings = "fps_cap = 0\nvsync = false\n" if args.uncapped else "fps_cap = 60\nvsync = true\n"
-    game = Game(args.bin, args.stage, args.renderer, extra, settings=settings, evidence=evidence)
+    game = Game(args.bin, args.stage, args.renderer, extra, evidence=evidence)
     game.walk_name = f"perf-{args.label}"
     try:
-        if walk_to_city(game) is None:
+        if walk_to_city(game) is None or (args.uncapped and not turn_uncapped(game)):
             return 1
         game.pause_captures(True)
         start = len(perf_samples(game.lines())) + args.settle
@@ -1561,15 +1486,7 @@ def ab(args: argparse.Namespace) -> int:
     if args.then_uncapped and (args.uncapped or args.then_uncapped == args.label):
         say("FAIL: --then-uncapped needs a run with the frame cap and a label of its own")
         return 1
-    settings = "fps_cap = 0\nvsync = false\n" if args.uncapped else "fps_cap = 60\nvsync = true\n"
-    game = Game(
-        args.bin,
-        args.stage,
-        args.renderer,
-        {"XBE_PERF": "1"},
-        settings=settings,
-        evidence=evidence,
-    )
+    game = Game(args.bin, args.stage, args.renderer, {"XBE_PERF": "1"}, evidence=evidence)
     game.walk_name = f"ab-{args.label}"
     runs: list[tuple[str, bool, Measured]] = []
     finished = False
@@ -1580,6 +1497,8 @@ def ab(args: argparse.Namespace) -> int:
         if path is None or not city_frame_passed(game, path, city_shot, args.renderer):
             return 1
         if args.still and not pause_in_city(game):
+            return 1
+        if args.uncapped and not turn_uncapped(game):
             return 1
         measured = measured_turns(game, args)
         if measured is None:
@@ -2252,7 +2171,7 @@ def draws_with(game: Game, renderer: str) -> bool:
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="mode", required=True)
-    for mode in ("city", "perf"):
+    for mode in ("city", "scene", "perf"):
         p = sub.add_parser(mode)
         p.add_argument("--bin", required=True)
         p.add_argument("--stage", required=True)
@@ -2294,7 +2213,14 @@ def main() -> int:
     if sys.platform != "win32":
         sys.exit(f"windows_drive.py: the {args.mode} mode runs on Windows only")
     Path(args.evidence).mkdir(parents=True, exist_ok=True)
-    modes = {"city": city, "perf": perf, "ab": ab, "display": display, "launcher": launcher}
+    modes = {
+        "city": city,
+        "scene": scene,
+        "perf": perf,
+        "ab": ab,
+        "display": display,
+        "launcher": launcher,
+    }
     return modes[args.mode](args)
 
 

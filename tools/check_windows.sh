@@ -2,15 +2,20 @@
 # Proof that the native Windows build runs the owner's disc into the city, and the frame times
 # the game has there. Run it from MSYS2 or Git Bash after build.bat.
 #
-#   tools/check_windows.sh [build|city|display|launcher|perf|ab|all]     (default: all)
+#   tools/check_windows.sh [build|city|scene|display|launcher|perf|ab|all]     (default: all)
 #
 # build  out/build/release/Urbz.exe exists, was made from assets/default.xbe and has its game
 #        code DLL beside it. The check does not build: run build.bat first.
 # city   city [vulkan|d3d12|d3d11]. The built game boots that XBE in the named renderer (without
 #        a name: vulkan, then d3d12), is walked from the boot movies through Create-an-Urb into
-#        the city with scripted pad pulses (URBZ_STEP), and the frame it presents on the rooftop
-#        where the game starts is not black. The frame is written to
+#        the city, and the frame it presents on the rooftop where the game starts is not black.
+#        The walk goes through the game's bridge (XBE_BRIDGE) up to the Create-an-Urb room, and
+#        with scripted pad pulses (URBZ_STEP) from there. The frame is written to
 #        <evidence>/city-<renderer>.png.
+# scene  scene [vulkan|d3d12|d3d11]. The walk of city up to the Create-an-Urb room, in the named
+#        renderer (without a name: vulkan, then d3d12). The frame there must be a picture. It is
+#        written to <evidence>/scene-<renderer>.png. It is not part of all, because city and
+#        launcher walk the same path.
 # display The game starts in a 1280x960 window with aspect_ratio "auto" and hdr "on". In Vulkan the
 #        city must fill the window, and the aspect ratio, ultrawide, resolution and display mode
 #        rows of the F1 panel are changed through URBZ_PANEL. After each change the picture the game
@@ -29,7 +34,7 @@
 #        disc, and launcher/ in the repository must hold style sheets, fonts and licence texts
 #        only. After PLAY the settings.toml must hold what the launcher showed, and the game is
 #        walked into the Create-an-Urb room. The pictures go to <evidence>/launcher-*.png.
-# perf   perf <renderer> <label> [options]. The same walk. The Urb stands on the rooftop and the
+# perf   perf <renderer> <label> [options]. The walk of city. The Urb stands on the rooftop and the
 #        game waits for the player, so every run draws the same scene. The people there move, so
 #        two runs do not draw the same frames. The check reads the lines the game logs once a
 #        second with XBE_PERF and writes their median, lowest and highest value to
@@ -37,7 +42,7 @@
 #        Options: --seconds N (default 30), --uncapped (no frame cap and no vsync),
 #        --draws N (fail when the scene does not have about N draws per frame, 801 here),
 #        --env NAME=VALUE (a switch for the game, can be given more than once).
-# ab     ab <renderer> <label> [options]. The same walk. Then the code from before the two
+# ab     ab <renderer> <label> [options]. The walk of city. Then the code from before the two
 #        speed-ups of XboxXBERecomp#28 and the code with them run in turns in that one game. The
 #        medians of both go to <evidence>/ab-<label>.json, with the first and the last captured
 #        frame as pictures. The game captures a frame before the measurement and after each turn.
@@ -55,6 +60,9 @@
 #        changes. The default is both in vulkan and no_state_dirty in d3d12, which reused the
 #        state of the draw before already).
 # all    build, then city in vulkan and in d3d12, then display, then launcher.
+#
+# URBZ_STATES names the file with the states that the walk waits for, in place of
+# tools/states.toml. The calls of a walk go to <evidence>/<name>-walk.log.
 #
 # Each run mutes the sound (XBE_MUTE). Evidence goes to $URBZ_EVIDENCE_DIR, or out/evidence
 # when that is unset. Each mode prints PASS or FAIL lines and exits 0 only when every
@@ -105,6 +113,13 @@ check_city() {
     drive city --bin "$BIN" --stage "out/check/city-$renderer" --evidence "$EVIDENCE" --renderer "$renderer"
 }
 
+check_scene() {
+    local renderer="$1"
+    need_xbe
+    need_binary
+    drive scene --bin "$BIN" --stage "out/check/scene-$renderer" --evidence "$EVIDENCE" --renderer "$renderer"
+}
+
 check_display() {
     need_xbe
     need_binary
@@ -146,6 +161,15 @@ case "$MODE" in
             exit "$rc"
         fi
         ;;
+    scene)
+        if [ "$#" -ge 2 ]; then
+            check_scene "$2"
+        else
+            rc=0
+            for r in vulkan d3d12; do ( check_scene "$r" ) || rc=1; done
+            exit "$rc"
+        fi
+        ;;
     display) shift; check_display "$@" ;;
     launcher) shift; check_launcher "$@" ;;
     perf) shift; check_perf "$@" ;;
@@ -161,5 +185,5 @@ case "$MODE" in
         if [ "$rc" -eq 0 ]; then echo "ALL PASS"; else echo "SOME CHECKS FAILED"; fi
         exit "$rc"
         ;;
-    *) echo "usage: tools/check_windows.sh [build|city|display|launcher|perf|ab|all]" >&2; exit 2 ;;
+    *) echo "usage: tools/check_windows.sh [build|city|scene|display|launcher|perf|ab|all]" >&2; exit 2 ;;
 esac

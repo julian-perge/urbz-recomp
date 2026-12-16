@@ -5,8 +5,8 @@
 # ///
 """Drives the native macOS build of The Urbz for tools/check_macos.sh.
 
-scene  Walks from the boot movies to the Create-an-Urb room with scripted pad pulses (URBZ_STEP)
-       and checks that the frame presented there is a lit 3D scene.
+scene  Walks from the boot movies to the Create-an-Urb room through the game's bridge
+       (tools/scene_walk.py) and checks that the frame presented there is a lit 3D scene.
 pad    Attaches the SDK's virtual SDL gamepad (XBE_VIRTUAL_PAD) and checks that START from that
        pad alone takes the game from the title to the main menu.
 firststart  Runs the game as a player gets it: the executable and the compiler folder, with no
@@ -34,8 +34,12 @@ display  Walks to the Create-an-Urb room and changes the aspect ratio, ultrawide
 URBZ_SETTINGS holds lines that every mode but display adds to the settings.toml of its runs, for
 example URBZ_SETTINGS='aspect_ratio = "21:9"'.
 
-The driver reads the game's own frame captures (XBE_CAPTURE_DIR, XBE_CAPTURE_EVERY). The number of
-draw calls in a captured frame tells the screens apart.
+Each walk into the Create-an-Urb room runs the game with XBE_BRIDGE=1 and waits for the named states
+of tools/states.toml, or of the file that URBZ_STATES names. Its calls go to <name>-walk.log in the
+evidence folder. After the room, ab and verify press with scripted pad pulses (URBZ_STEP), and so
+does pad, which runs without the bridge. There the driver reads the game's own frame captures
+(XBE_CAPTURE_DIR, XBE_CAPTURE_EVERY), and the number of draw calls in a captured frame tells the
+screens apart.
 """
 
 import argparse
@@ -53,6 +57,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
+import scene_walk
 from numpy.typing import NDArray
 from PIL import Image
 
@@ -60,11 +65,10 @@ type Picture = NDArray[np.int_]
 type PerfSample = dict[str, float]
 
 # Draw calls per frame, measured on the USA disc: boot movies 1 to 6, title 9 to 24, main menu 54,
-# the dialogs after it 190 to 217, the style list 528, the Create-an-Urb room 585.
+# the style list 528, the Create-an-Urb room 585.
 MOVIE_MAX_DRAWS = 6
 TITLE_MAX_DRAWS = 30
 MENU_MIN_DRAWS = 40
-DIALOG_MIN_DRAWS = 150
 SCENE_MIN_DRAWS = 550
 HAIR_MAX_DRAWS = 450
 CITY_MIN_DRAWS = 700
@@ -78,6 +82,7 @@ OTHER_PAD_RE = re.compile(r"input: controller \d+ plugged in: (?!XBE virtual pad
 SCRUBBED = (
     "URBZ_AUTOSTART",
     "URBZ_STEP",
+    "XBE_BRIDGE",
     "XBE_VIRTUAL_PAD",
     "XBE_VK_DEBUG",
     "XBE_NO_STATE_DIRTY",
@@ -303,9 +308,12 @@ class StepPad:
 
 
 def frame_ok(bmp: Path, png: Path) -> bool:
-    img = Image.open(bmp).convert("RGB")
-    img.save(png)
-    small = img.resize((160, 120))
+    Image.open(bmp).convert("RGB").save(png)
+    return picture_lit(png)
+
+
+def picture_lit(png: Path) -> bool:
+    small = Image.open(png).convert("RGB").resize((160, 120))
     raw = small.tobytes()
     px = [tuple(raw[i : i + 3]) for i in range(0, len(raw), 3)]
     lit = sum(1 for r, g, b in px if 0.299 * r + 0.587 * g + 0.114 * b > 24) / len(px)
@@ -322,37 +330,26 @@ def to_title(game: Game, press_start: Callable[[], None]) -> bool:
     return game.alive()
 
 
-def walk_to_scene(game: Game, step_pad: StepPad, png: Path) -> bool:
+def walk_stopped(game: Game) -> str | None:
+    if game.proc.poll() is not None:
+        return f"the game exited with code {game.proc.returncode}"
+    if m := TRAP_RE.search(game.text()):
+        return f"the game log reports a crash: {m.group(0)}"
+    return None
+
+
+def walk_to_scene(game: Game, png: Path, log: Path) -> bool:
     """True when the walk reached the Create-an-Urb room and its frame, saved as png, is lit."""
-    if not to_title(game, lambda: step_pad.press("START")):
-        say("FAIL: the title screen did not appear")
+    if not scene_walk.walk_to_room(game.proc.pid, log, lambda: walk_stopped(game), png):
         return False
-    say("PASS: title screen")
-    if not game.wait_draws(lambda d: d >= MENU_MIN_DRAWS, 30, lambda: step_pad.press("START")):
-        say("FAIL: START did not open the main menu")
+    if not game.wait_draws(lambda d: SCENE_MIN_DRAWS <= d < CITY_MIN_DRAWS, 10):
+        say(
+            f"FAIL: the last captured frame has {game.draws()} draws, the Create-an-Urb room has "
+            f"{SCENE_MIN_DRAWS} to {CITY_MIN_DRAWS - 1}"
+        )
         return False
-    say("PASS: main menu")
-    time.sleep(2)
-    step_pad.press("A")  # 1 Player
-    if not game.wait_draws(lambda d: d >= DIALOG_MIN_DRAWS, 30):
-        say("FAIL: the new game dialog did not open")
-        return False
-    time.sleep(3)
-    step_pad.press("A")  # new game
-    time.sleep(4)
-    step_pad.press("UP")  # the confirm dialog starts on No
-    step_pad.press("A")
-    time.sleep(6)
-    # Add an Urb, Create Urb, the first style: one A each.
-    if not game.wait_draws(lambda d: d >= SCENE_MIN_DRAWS, 60, lambda: step_pad.press("A")):
-        say(f"FAIL: the Create-an-Urb room did not load (last frame had {game.draws()} draws)")
-        return False
-    time.sleep(3)
-    shot = game.captures()[-2]
-    draws = len(DRAW_RE.findall((shot / "frame.txt").read_text(errors="replace")))
-    say(f"PASS: Create-an-Urb room, {draws} draws in the frame")
-    png.parent.mkdir(parents=True, exist_ok=True)
-    if not frame_ok(shot / "final.bmp", png):
+    say(f"PASS: the game draws the room, {game.draws()} draws in the frame")
+    if not picture_lit(png):
         say("FAIL: the frame in the Create-an-Urb room is dark or flat")
         return False
     say("PASS: the frame is lit")
@@ -360,15 +357,14 @@ def walk_to_scene(game: Game, step_pad: StepPad, png: Path) -> bool:
 
 
 def scene(args: argparse.Namespace) -> int:
-    step = Path(args.stage).resolve().parent / "step.txt"
-    step_pad = StepPad(step)
-    game = Game(args.bin, args.stage, {"URBZ_STEP": str(step)})
+    evidence = Path(args.evidence)
+    game = Game(args.bin, args.stage, {"XBE_BRIDGE": "1"})
     try:
-        return 0 if walk_to_scene(game, step_pad, Path(args.evidence) / "scene.png") else 1
+        return 0 if walk_to_scene(game, evidence / "scene.png", evidence / "scene-walk.log") else 1
     finally:
         game.close()
-        if Path(args.evidence).exists():
-            shutil.copy2(game.log, Path(args.evidence) / "scene.log")
+        if evidence.exists():
+            shutil.copy2(game.log, evidence / "scene.log")
 
 
 def load(path: Path) -> Picture:
@@ -388,7 +384,6 @@ class Walker:
         self.step = step
         self.cap = game.stage / "cap"
         self.seen: set[str] = set()
-        self.last_press = 0.0
         self.started = time.time()
 
     def done(self) -> list[Path]:
@@ -413,7 +408,6 @@ class Walker:
         time.sleep(0.6 if count == 1 else 0.3 + 0.45 * count)
         self.step.write_text("NONE\n")
         time.sleep(0.3)
-        self.last_press = time.time()
 
     def fresh(self, timeout: float = 8.0) -> Picture | None:
         end = time.time() + timeout
@@ -462,16 +456,12 @@ class Walker:
             return None
         return folder
 
-    def wait_draws(
-        self, want: Callable[[int], bool], timeout: float, token: str | None = None
-    ) -> bool:
+    def wait_draws(self, want: Callable[[int], bool], timeout: float) -> bool:
         end = time.time() + timeout
         while time.time() < end and self.game.alive():
             found = self.draws()
             if found and want(found[-1]):
                 return True
-            if token and time.time() - self.last_press >= 3.0:
-                self.press(token)
             time.sleep(0.5)
         return False
 
@@ -519,42 +509,22 @@ def move_to(walker: Walker, control: str, token: str, count: int) -> bool:
     return False
 
 
-def walk_to_city(walker: Walker) -> Path | None:
+def walk_to_city(walker: Walker, log: Path) -> Path | None:
     game = walker.game
 
-    def fail(text: str) -> None:
-        if game.proc.poll() is not None:
-            text = f"the game exited with code {game.proc.returncode}"
-        elif m := TRAP_RE.search(game.text()):
-            text = f"the game log reports a crash: {m.group(0)}"
-        say(f"FAIL: {text}")
+    def keep_last_frame() -> None:
         if path := walker.frame():
             shutil.copy2(path, game.stage / "walk_fail.bmp")
+
+    def fail(text: str) -> None:
+        say(f"FAIL: {walk_stopped(game) or text}")
+        keep_last_frame()
 
     def note(text: str) -> None:
         say(f"  [{time.time() - walker.started:6.1f} s] {text}")
 
-    if not walker.wait_draws(lambda d: MOVIE_MAX_DRAWS < d <= TITLE_MAX_DRAWS, 90, "START"):
-        return fail("the title screen did not appear")
-    note("title screen")
-    time.sleep(7)
-    if not walker.wait_draws(lambda d: d >= MENU_MIN_DRAWS, 30, "START"):
-        return fail("START did not open the main menu")
-    note("main menu")
-    time.sleep(2)
-    walker.press("A")
-    if not walker.wait_draws(lambda d: d >= DIALOG_MIN_DRAWS, 30):
-        return fail("the new game dialog did not open")
-    time.sleep(3)
-    walker.press("A")
-    time.sleep(4)
-    walker.press("UP")
-    walker.press("A")
-    time.sleep(6)
-    if not walker.wait_draws(lambda d: d >= SCENE_MIN_DRAWS, 90, "A"):
-        return fail(f"the Create-an-Urb room did not load (last frame had {walker.draws()} draws)")
-    note("Create-an-Urb room")
-    time.sleep(3)
+    if not scene_walk.walk_to_room(game.proc.pid, log, lambda: walk_stopped(game)):
+        return keep_last_frame()
     arrived = {
         "Gender": lambda: walker.wait_draws(lambda d: d < HAIR_MAX_DRAWS, 8),
         "Hair": lambda: look(walker, ("first name",), frames=6) is not None,
@@ -767,10 +737,11 @@ def ab(args: argparse.Namespace) -> int:
             + more
             + "\n"
         )
-    game = Game(args.bin, args.stage, {"URBZ_STEP": str(step), "XBE_PERF": "1"}, settings=settings)
+    env = {"URBZ_STEP": str(step), "XBE_BRIDGE": "1", "XBE_PERF": "1"}
+    game = Game(args.bin, args.stage, env, settings=settings)
     walker = Walker(game, step)
     try:
-        if walk_to_city(walker) is None:
+        if walk_to_city(walker, evidence / f"ab-{args.label}-walk.log") is None:
             return 1
         if args.still and not pause_in_city(walker):
             return 1
@@ -926,10 +897,11 @@ def verify(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve()
     step = Path(args.stage).resolve().parent / "step.txt"
     step.write_text("NONE\n")
-    game = Game(args.bin, args.stage, {"URBZ_STEP": str(step), "XBE_STATE_VERIFY": "1"})
+    env = {"URBZ_STEP": str(step), "XBE_BRIDGE": "1", "XBE_STATE_VERIFY": "1"}
+    game = Game(args.bin, args.stage, env)
     walker = Walker(game, step)
     try:
-        city = walk_to_city(walker)
+        city = walk_to_city(walker, evidence / f"verify-{args.label}-walk.log")
         if city is not None:
             frame_ok(city, evidence / f"verify-{args.label}.png")
             time.sleep(VERIFY_STAY_SECONDS)
@@ -1075,13 +1047,12 @@ def wait_ready(game: Game, timeout: float = 3600) -> bool:
 def firststart(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence)
     stage = Path(args.stage).resolve()
-    step, state = stage.parent / "step.txt", stage.parent / "virtual_pad.txt"
+    state = stage.parent / "virtual_pad.txt"
     state.write_text("seq=0 buttons=\n")
-    step_pad = StepPad(step)
     game = Game(
         args.bin,
         args.stage,
-        {"URBZ_STEP": str(step), "XBE_VIRTUAL_PAD": str(state)},
+        {"XBE_BRIDGE": "1", "XBE_VIRTUAL_PAD": str(state)},
         code="compiler",
         ready_page=True,
     )
@@ -1146,7 +1117,9 @@ def firststart(args: argparse.Namespace) -> int:
             say("FAIL: A on the gamepad did not start the game from the ready page")
             return 1
         say("PASS: A on the gamepad started the game from the ready page")
-        if not walk_to_scene(game, step_pad, evidence / "firststart-scene.png"):
+        if not walk_to_scene(
+            game, evidence / "firststart-scene.png", evidence / "firststart-walk.log"
+        ):
             return 1
     finally:
         game.close()
@@ -1182,14 +1155,11 @@ def launcher_script_passed(game: Game) -> bool:
 
 def launcherstart(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence)
-    stage = Path(args.stage).resolve()
-    step = stage.parent / "step.txt"
-    step_pad = StepPad(step)
     shots = ("launcher-home.png", "launcher-build.png")
     game = Game(
         args.bin,
         args.stage,
-        {"URBZ_STEP": str(step)},
+        {"XBE_BRIDGE": "1"},
         code="compiler",
         launcher_script=LAUNCHER_FIRST_PLAY,
     )
@@ -1232,7 +1202,7 @@ def launcherstart(args: argparse.Namespace) -> int:
             say("FAIL: PLAY did not start the game after the build")
             return 1
         say("PASS: PLAY started the game after the build")
-        if not walk_to_scene(game, step_pad, evidence / "launcher-scene.png"):
+        if not walk_to_scene(game, evidence / "launcher-scene.png", evidence / "launcher-walk.log"):
             return 1
     finally:
         game.close()
@@ -1660,10 +1630,8 @@ def display(args: argparse.Namespace) -> int:
     stage = Path(args.stage).resolve()
     evidence = Path(args.evidence) / "display"
     evidence.mkdir(parents=True, exist_ok=True)
-    step = stage.parent / "step.txt"
-    step_pad = StepPad(step)
     panel_file = stage.parent / "panel.txt"
-    env = {"URBZ_STEP": str(step), "URBZ_PANEL": str(panel_file), "XBE_CAPTURE_PRESENT": "1"}
+    env = {"XBE_BRIDGE": "1", "URBZ_PANEL": str(panel_file), "XBE_CAPTURE_PRESENT": "1"}
     width, height, setting, ultrawide = 1280, 720, "21:9", "false"
     game = Game(
         args.bin,
@@ -1673,7 +1641,7 @@ def display(args: argparse.Namespace) -> int:
     )
     panel = Panel(game, panel_file)
     try:
-        if not walk_to_scene(game, step_pad, evidence / "scene.png"):
+        if not walk_to_scene(game, evidence / "scene.png", evidence / "display-walk.log"):
             return 1
         for line in OLD_KEYS.splitlines():
             logged = line.replace('"', "'")
