@@ -7,8 +7,8 @@
 #        was made from assets/default.xbe. It holds none of the game's translated code, loads
 #        no library from Homebrew and runs on macOS 12.
 # scene  The built game boots that XBE, is walked from the boot movies into the Create-an-Urb
-#        room with scripted pad pulses (URBZ_STEP), and the frame it presents there is a lit
-#        3D scene. The frame is written to <evidence>/scene.png.
+#        room through its bridge (XBE_BRIDGE), and the frame it presents there is a lit 3D scene.
+#        The frame is written to <evidence>/scene.png.
 # pad    A virtual SDL gamepad (XBE_VIRTUAL_PAD) is attached inside the game, and START from
 #        that pad alone must take the game from the title to the main menu.
 # display     The game is walked into the Create-an-Urb room, and the aspect ratio, ultrawide and
@@ -38,6 +38,9 @@
 #
 # URBZ_SETTINGS holds lines that every mode but display adds to the settings.toml of its runs,
 # for example URBZ_SETTINGS='aspect_ratio = "21:9"'.
+#
+# URBZ_STATES names the file with the states that the walks wait for, in place of
+# tools/states.toml. The calls of a walk go to <evidence>/<name>-walk.log.
 #
 # Evidence goes to $URBZ_EVIDENCE_DIR, or out/evidence when that is unset. Each mode prints
 # PASS or FAIL lines and exits 0 only when every criterion of the mode passed.
