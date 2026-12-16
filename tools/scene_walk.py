@@ -71,7 +71,7 @@ TO_ROOM: tuple[Step, ...] = (
     Press("start", "main_menu", 90, 20),
     Press("a", "new_game", 90, 20),
     Press("a", "confirm_new_game", 90, 20),
-    Tap("up", 1),
+    Tap("up", 5),
     Press("a", "select_urb", 300, 3),
     Press("a", "style_list", 90, 20),
     Wait("no_loading_screen", 600),
