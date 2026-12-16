@@ -24,7 +24,7 @@ offsets = [0x120]
 op = "=="
 value = 7
 
-# Same screen number: 8 while "Are you sure you want to create a new saved game?" shows; the dialog opens on No and takes no button in its first 20 frames.
+# Same screen number: 8 while "Are you sure you want to create a new saved game?" shows; the dialog opens on No, and an UP in its first 20 frames was lost while one from frame 40 on landed (one walk).
 [confirm_new_game]
 type = "u32"
 address = 0x0035A754
