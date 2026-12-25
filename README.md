@@ -1,59 +1,111 @@
 # The Urbz: Sims in the City - Static Recompilation
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 An unofficial native port of the original Xbox game *The Urbz: Sims in the City* (USA) to
 Windows, Linux and macOS. The game's x86 code is translated to C++ ahead of time with the
 [XboxXBERecomp SDK](https://github.com/julian-perge/XboxXBERecomp). The port uses no emulator,
 no Wine and no virtual machine.
 
-You need your own copy of the disc. The downloads hold **no game files**: the first PLAY reads
-your disc and builds the game's code on your computer.
+You need your own copy of the disc. The downloads hold **no game files**: the setup reads your
+disc and builds the game's code on your computer.
 
-## Play
+## Play with RecompLauncher
 
-1. Download the package for your system from release [v0.6.0-jp.2](https://github.com/julian-perge/urbz-recomp/releases/tag/v0.6.0-jp.2) and unpack it.
+[RecompLauncher](https://recomplauncher.com) installs the game on Windows and Linux, sets it up
+from your disc and updates it. Steps 1 and 2 need a mouse and a keyboard. A controller can do the
+rest.
 
-   | System | Package | Details |
-   | --- | --- | --- |
-   | Windows 10 or newer, 64 bit | `Urbz.zip` | [docs/windows.md](docs/windows.md) |
-   | Linux x64: Ubuntu 22.04, Debian 12 or newer | `Urbz-linux-x64.tar.zst` | [docs/linux.md](docs/linux.md) |
-   | macOS 12 or newer, Apple Silicon | not in this release: build it from source | [docs/macos.md](docs/macos.md) |
+1. Install RecompLauncher and open its **Library**.
+2. Choose **Add a Recomp**, paste `https://github.com/julian-perge/urbz-recomp` and choose
+   **Next**. Then choose **Add to Library** and **Install**.
 
-2. Put the disc image (`.iso`) of your game in the `assets` folder of the package. The files
-   extracted from the disc work too.
-3. Start `Urbz.exe` on Windows or `./Urbz` on Linux. On macOS, build the game first
-   and start it as [docs/macos.md](docs/macos.md) says. The launcher opens.
+   An empty Library does not show **Add a Recomp**. In that case, add any game from the Catalog to
+   the Library first. You do not have to install that game.
+3. Choose **Play**, then **Choose File**, and select your [disc image](#the-disc).
+4. Choose **Set Up**. The launcher checks the disc, and the game builds its code from it. The
+   build took 11 to 15 seconds on the test computers.
+5. When the launcher says "Ready to Play", choose **Play**.
+
+Keep the disc image where it is, because the game reads it each time you play.
+
+- **Settings** are on the game's page in RecompLauncher. **F1** opens a panel with most
+  of them in the game.
+- **Saves** are in `recompdata/hdd/E` in the game's folder. The **Saves** button on the game's page
+  opens `recompdata/hdd`.
+- **To quit with a controller**, save in the game, press both sticks in and hold them for one
+  second. Then choose **Quit**. With a keyboard, close the window.
+
+To move from release v0.6.0-jp.2, read
+[how to keep your saves](docs/release-notes.md#keep-your-saves-from-v060-jp2).
+
+### The disc
+
+You need the USA release for the original Xbox (EA-096, title ID `0x45410060`). A full disc image
+(`.iso`), a trimmed one (XISO) and a folder with all files of the disc work. The releases for other
+regions and other consoles do not.
+
+### What your computer needs
+
+| | Windows | Linux |
+| --- | --- | --- |
+| System | Windows 10 version 1703 or newer, 64 bit | Linux x64 with glibc 2.35 and the libstdc++ of GCC 12, or newer: Ubuntu 22.04, Debian 12 and newer distributions |
+| Processor | 64-bit Intel or AMD processor with SSE4.2 and POPCNT | 64-bit Intel or AMD processor with SSE4.2 and POPCNT |
+| Graphics card | Direct3D 11 or 12 with feature level 11_0, or Vulkan 1.3. Tested with a GeForce RTX 3090 Ti | Vulkan 1.3. Tested with a GeForce GTX 1650 |
+| Memory | Tested with 8 GB | Tested with 16 GB |
+| Free space | 1 GB free after the install, for the setup. A full disc image takes another 7.8 GB | 1 GB free after the install, for the setup. A full disc image takes another 7.8 GB |
+
+Nobody has looked for the slowest computer that runs the game.
+[docs/windows.md](docs/windows.md) and [docs/linux.md](docs/linux.md) have the details of each
+package.
+
+## Play without RecompLauncher
+
+1. Download the package for your system from the
+   [latest release](https://github.com/julian-perge/urbz-recomp/releases/latest) and unpack it.
+
+   | System | Package |
+   | --- | --- |
+   | Windows | `Urbz-<version>-windows-x64.zip` |
+   | Linux | `Urbz-<version>-linux-x64.tar.zst` |
+   | macOS 12 or newer, Apple Silicon | none yet: [build it from source](docs/macos.md) |
+
+2. Start `Urbz.exe` on Windows or `./Urbz` on Linux. The game's own launcher
+   opens.
+3. Choose **Change**, then **Disc image...** or **Folder...**, and select your disc. You can also
+   drop the disc image on the window, or put it in the `assets` folder of the package before you
+   start.
 4. Choose a preset (Recommended, Original Xbox or Steam Deck), or change single settings, then
    press **PLAY**.
 
-The first PLAY builds the game code from your disc, and the launcher shows the progress. On
-Windows and Linux the package holds the compiler for it. On macOS the first start asks macOS to
-install the Command Line Tools when they are missing. Later starts build nothing.
+The first PLAY builds the game code from your disc, and the launcher shows the progress. Windows
+and Linux packages hold the compiler for it. On macOS the first start asks macOS to install the
+Command Line Tools when they are missing. Later starts build nothing. The launcher asks before it
+starts a disc of another release.
 
-A disc in another folder works too: choose **Change** on the launcher's home page, then
-**Disc image...** or **Folder...**. You can also drop the disc image on the window. The port is
-made for the USA release (title ID `0x45410060`). The launcher asks before it starts a disc of
-another release.
+Your saves are in `hdd/E` beside the program. To quit, close the window.
 
 ## Status
 
-In progress. The game boots, plays its intro movies, and a new game goes through Create-an-Urb
-to the rooftop where the city starts.
+A new game goes through Create-an-Urb to the rooftop where the city starts.
 
 | System | What the checks prove |
 | --- | --- |
-| Windows | 2026-12-04: a new game reaches the rooftop in the Vulkan renderer and in the Direct3D 12 renderer. The release zip built its game code at the first start and reached the title screen in Windows Sandbox. |
-| Linux | 2026-12-03: the Linux build built its game code at the first start and reached the title screen in a container with a software Vulkan driver. Play on a Linux PC with a GPU is not tested on the current SDK. |
+| Windows | 2026-12-25, Windows 11 with an RTX 3090 Ti. In Windows Sandbox, RecompLauncher installed a test package and set the game up from the disc. A new game was saved, closed and loaded again. |
+| Linux | 2026-12-25, Ubuntu 26.04 with a GTX 1650. The same steps worked in Big Picture with controller buttons. The player reached the apartment on 98th Ave. |
 | macOS | 2026-12-05, on an M2 Pro: a new game reaches the Create-an-Urb room, and START from a gamepad opens the main menu. |
 
-Not tested on the current SDK: play after the rooftop, saving, and long play sessions. Known
-gaps:
+Those runs used a virtual controller or the keyboard, and the sound was off. Nobody has tested a
+real controller, the sound, a long play session, an AMD card or a Steam Deck on this build.
 
+- If the game stops loading after **Create Urb**, close it and start again.
+  The [release notes](docs/release-notes.md#known-limits) have the details.
 - A screen wider than 16:9 gets a 16:9 picture with black bars. The game draws no wider view yet.
 - Texture packs, texture dumps and HDR work on Windows only. HDR needs the Direct3D 12 renderer.
-- macOS draws no point sprites, and nobody has tested a real gamepad or the sound there.
+- macOS draws no point sprites.
 
-[docs/performance.md](docs/performance.md) has the measured frame rates. [docs/status.md](docs/status.md)
-is the record of the first bring-up.
+[docs/performance.md](docs/performance.md) has the measured frame rates.
+[docs/status.md](docs/status.md) is the record of the first bring-up.
 
 ## Controls
 
@@ -81,20 +133,27 @@ The camera has no separate tilt: the game turns it on the X axis of the right st
 on the Y axis. The game reads keys only while its window has focus. While the F1 panel is
 open, the panel has the keyboard and the mouse, and the game sees neither.
 
-The Controls page of the launcher has two settings for them. When **Keyboard and mouse**
-is off, a connected controller alone plays. With no controller the keyboard always plays. **Mouse
-camera speed** sets how fast the camera follows the mouse, from 25% to 300%.
+The game's page in RecompLauncher and the Controls page of the game's own launcher have two settings
+for them. When **Keyboard and mouse** is off, a connected controller alone plays. With no controller
+the keyboard always plays. **Mouse camera speed** sets how fast the camera follows the mouse, from
+25% to 300%.
 
 ## Settings
 
-**The launcher** opens before the game. It has the pages Display, Graphics, Audio, Game, Controls
-and Launcher, and three presets that set many settings at once: Recommended, Original Xbox and
-Steam Deck. The Game page turns the modern HUD on or off. When your disc is chosen, the launcher
-takes its logo, its background, a loading picture and its colours from the disc. The repository
-and the release hold none of them, so the launcher has a plain look until a disc is chosen.
-PLAY saves the settings to `settings.toml` beside the game. To start straight into the game,
-turn on **Skip the launcher** on the Launcher page. Hold Shift, or Back on a controller, while
-the game starts to see the launcher again.
+RecompLauncher shows the settings on the game's page. The game's own launcher does not open then.
+Set **HUD** to **Modern** for sharp text and meters or **Original** for the Xbox graphics.
+The modern HUD shows Xbox button names in the tutorial. For example, **[A]** means the A button
+on a controller or the space bar on a keyboard.
+
+**The game's own launcher** opens when you start the game without RecompLauncher. It has the pages
+Display, Graphics, Audio, Game, Controls and Launcher. Three presets set many settings at once.
+They are Recommended, Original Xbox and Steam Deck. The Game page turns the modern HUD on or off.
+When your disc is chosen, the launcher takes its logo, its background, a loading picture and its
+colours from the disc. The repository and the release hold none of them, so the launcher has a
+plain look until a disc is chosen.
+PLAY saves the settings to `settings.toml` beside the game. Under RecompLauncher that file is in
+`recompdata`. To start straight into the game, turn on **Skip the launcher** on the Launcher page.
+Hold Shift, or Back on a controller, while the game starts to see the launcher again.
 
 **F1** opens the settings panel in the game. **Apply** uses the rows at once, and **Save** also
 writes them to `settings.toml`.
@@ -117,7 +176,7 @@ writes them to `settings.toml`.
 **F2** shows the frame times.
 
 [docs/settings.md](docs/settings.md) lists each key of `settings.toml`, the presets and the
-folders that the game makes beside itself (saves, logs).
+folders that the game makes for saves and logs.
 
 ## Credits
 
@@ -166,7 +225,7 @@ generated/     the recompiler's output (never committed)
 | To do this | Read |
 | --- | --- |
 | Build the game from source on Windows, Linux or macOS | [docs/building.md](docs/building.md) |
-| Run the checks: `tools/check_macos.sh`, `tools/check_windows.sh`, `tools/check_python.sh`, `tools/check_docs.py` | [docs/building.md](docs/building.md#checks) |
+| Run the checks: `tools/check_linux.sh`, `tools/check_macos.sh`, `tools/check_windows.sh`, `tools/check_python.sh`, `tools/check_docs.py` | [docs/building.md](docs/building.md#checks) |
 | Change the port: hooks, `config/game.toml`, test switches | [docs/building.md](docs/building.md#work-on-the-port) |
 | Make a release with `tools/release/release.py` | [tools/release/README.md](tools/release/README.md) |
 | Know the SDK: the forks, the pinned commit, what changed with the move | [docs/sdk.md](docs/sdk.md) |
