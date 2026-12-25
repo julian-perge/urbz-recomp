@@ -139,7 +139,8 @@ class Game:
             )
         binary = Path(binary).resolve()
         self.exe = self.stage / binary.name
-        self.library = self.exe.with_name(binary.name + ".dylib")
+        suffix = ".so" if sys.platform == "linux" else ".dylib"
+        self.library = self.exe.with_name(binary.name + suffix)
         self.stamp = self.exe.with_name(binary.name + "_built.txt")
         self.work = self.stage / "compiler" / "work" / binary.name
         if not keep:
@@ -192,7 +193,7 @@ class Game:
             shutil.rmtree(self.stage)
         (self.stage / "cap").mkdir(parents=True)
         shutil.copy2(binary, self.exe)
-        built = binary.with_name(binary.name + ".dylib")
+        built = binary.with_name(self.library.name)
         if code == "library":
             if not built.exists():
                 raise SystemExit(f"FAIL: no game code library at {built}: run ./build.sh")
