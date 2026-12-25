@@ -195,8 +195,10 @@ after `build.bat`.
   Nothing deletes these files.
 - `scene [vulkan|d3d12|d3d11]`: the walk of `city` up to the Create-an-Urb room. The frame there
   must be a picture, and the check saves it as `scene-<renderer>.png`. It is not part of `all`,
-  because `city` and `launcher` walk the same path.
-- `display`: the game starts in a 1280x960 window. In Vulkan the city must fill the window, and
+  because `display` and `launcher` walk the same path.
+- `display`: the walk and the frame test of `city`, in Vulkan and then in Direct3D 12, each
+  followed by the display rows. The frames are `display/city-<renderer>.png` in the evidence
+  folder. The game starts in a 1280x960 window. In Vulkan the city must fill the window, and
   the Aspect ratio, Ultrawide, Resolution and Display mode rows of the F1 panel are changed. After
   each change the presented picture must have the place and size that the settings give it. What
   the Ultrawide row says decides what a shape wider than 16:9 must show. Then in Direct3D 12, on a
@@ -222,7 +224,8 @@ after `build.bat`.
   `draw` scaled to 743 draws, and it fails a run more than 20 percent away from 743.
   `--then-uncapped LABEL` then turns the frame cap and vsync off in the same game and measures
   again for LABEL, so one walk gives the numbers with and without them.
-- `all`: `build`, then `city` in Vulkan and in Direct3D 12, then `display`, then `launcher`.
+- `all`: `build`, then `display`, then `launcher`. `city` is not part of it, because `display`
+  walks to the same rooftop in both renderers and judges the same frame.
 
 The head of the script lists the options of `perf` and `ab`. `tools/windows_drive.py` does the
 work.

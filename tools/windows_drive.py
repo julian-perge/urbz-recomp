@@ -2114,7 +2114,12 @@ def display(args: argparse.Namespace) -> int:
         evidence=evidence.parent,
     )
     try:
-        ok = walk_to_city(game) is not None and display_vulkan(game, evidence)
+        path = walk_to_city(game)
+        ok = (
+            path is not None
+            and city_frame_passed(game, path, evidence / "city-vulkan.png", "vulkan")
+            and display_vulkan(game, evidence)
+        )
         ok = ok and game.alive() and not game.trapped()
     finally:
         game.stop()
@@ -2145,9 +2150,10 @@ def display(args: argparse.Namespace) -> int:
         if target and not move_to_display(game, rects[target]):
             say(f"FAIL: d3d12: the game window could not be moved to {target}")
             ok = False
+        path = walk_to_city(game) if ok else None
         ok = (
-            ok
-            and walk_to_city(game) is not None
+            path is not None
+            and city_frame_passed(game, path, evidence / "city-d3d12.png", "d3d12")
             and display_d3d12(game, evidence, target is not None)
         )
         ok = ok and game.alive() and not game.trapped()
