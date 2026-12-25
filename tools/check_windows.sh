@@ -14,9 +14,11 @@
 #        <evidence>/city-<renderer>.png.
 # scene  scene [vulkan|d3d12|d3d11]. The walk of city up to the Create-an-Urb room, in the named
 #        renderer (without a name: vulkan, then d3d12). The frame there must be a picture. It is
-#        written to <evidence>/scene-<renderer>.png. It is not part of all, because city and
+#        written to <evidence>/scene-<renderer>.png. It is not part of all, because display and
 #        launcher walk the same path.
-# display The game starts in a 1280x960 window with aspect_ratio "auto" and hdr "on". In Vulkan the
+# display The walk and the frame test of city, in vulkan and then in d3d12, each followed by the
+#        display rows. The frames are <evidence>/display/city-<renderer>.png.
+#        The game starts in a 1280x960 window with aspect_ratio "auto" and hdr "on". In Vulkan the
 #        city must fill the window, and the aspect ratio, ultrawide, resolution and display mode
 #        rows of the F1 panel are changed through URBZ_PANEL. After each change the picture the game
 #        presents (XBE_CAPTURE_PRESENT) must have the place and size that the settings give it. What
@@ -59,7 +61,8 @@
 #        default 2), --switch no_state_dirty or --switch no_draw_reuse (only that speed-up
 #        changes. The default is both in vulkan and no_state_dirty in d3d12, which reused the
 #        state of the draw before already).
-# all    build, then city in vulkan and in d3d12, then display, then launcher.
+# all    build, then display, then launcher. city is not part of it, because display walks to the
+#        same rooftop in vulkan and in d3d12 and judges the same frame.
 #
 # URBZ_STATES names the file with the states that the walk waits for, in place of
 # tools/states.toml. The calls of a walk go to <evidence>/<name>-walk.log.
@@ -176,10 +179,9 @@ case "$MODE" in
     ab) shift; check_ab "$@" ;;
     all)
         rc=0
-        for m in build "city vulkan" "city d3d12" display launcher; do
+        for m in build display launcher; do
             echo "=== tools/check_windows.sh $m ==="
-            # shellcheck disable=SC2086
-            ( "$SELF" $m ) || rc=1
+            ( "$SELF" "$m" ) || rc=1
             echo
         done
         if [ "$rc" -eq 0 ]; then echo "ALL PASS"; else echo "SOME CHECKS FAILED"; fi
