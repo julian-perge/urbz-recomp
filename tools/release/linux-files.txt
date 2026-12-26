@@ -37,3 +37,4 @@ Urbz-linux-x64/compiler/xdk/5849/layout.toml
 Urbz-linux-x64/lib/
 Urbz-linux-x64/lib/libSPIRV-Tools-opt.so
 Urbz-linux-x64/lib/libSPIRV-Tools.so
+Urbz-linux-x64/recomplauncher.json
