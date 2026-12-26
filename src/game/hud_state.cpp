@@ -441,7 +441,7 @@ X86_FUNC(sub_00229760) {
 //   UTF-16LE buffer and +0x04 its length
 //
 // In state 3 the head has already advanced to the *next* dialogue, so nothing is drawn then.
-// Colour lives in the text as <COLOR_AARRGGBB> tags, which switch colour until the next one. A
+// Colour lives in the text as <COLOR_AARRGGBB> tags, each for the one word after it. A
 // <BUTTON_nn> tag is the picture of a button and becomes its name, and the tags of the letter effects
 // (PARTICLE, FONT, PULSE) are dropped (hud_text.h).
 namespace {
