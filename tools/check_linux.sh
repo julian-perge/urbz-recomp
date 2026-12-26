@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # Check that the native Linux build draws the Create-an-Urb room from the owner's disc.
 #
-#   tools/check_linux.sh [build|scene|all]     (default: all)
+#   tools/check_linux.sh [build|scene|speed|all]     (default: all)
 #
 # build  ./build.sh exits 0, and the built Urbz is an x86-64 ELF executable that was
 #        made from assets/default.xbe. It holds none of the game's translated code.
+# speed  Walk to the city once. Compare the HUD clock and SDK speed at all seven limits,
+#        plus zoom, turn and pause menu repeats at 60, 144 and 240 fps.
 # scene  The built game boots that XBE on an empty hard disk with its bridge on (XBE_BRIDGE).
 #        tools/scene_walk.py walks it into the Create-an-Urb room. The game must draw the room
 #        and present a lit 3D scene (<evidence>/scene.png).
@@ -76,19 +78,19 @@ check_build() {
     pass "build"
 }
 
-check_scene() {
+check_run() {
     need_xbe
     need_binary
     command -v uv >/dev/null 2>&1 || fail "uv is not installed (tools/linux_drive.py runs through uv)"
-    uv run --quiet --script tools/linux_drive.py scene --bin "$BIN" --stage out/check/scene --evidence "$EVIDENCE"
+    uv run --quiet --script tools/linux_drive.py "$MODE" --bin "$BIN" --stage "out/check/$MODE" --evidence "$EVIDENCE"
     local rc=$?
-    [ "$rc" -eq 0 ] || fail "scene (driver exited $rc)"
-    pass "scene"
+    [ "$rc" -eq 0 ] || fail "$MODE (driver exited $rc)"
+    pass "$MODE"
 }
 
 case "$MODE" in
     build) check_build ;;
-    scene) check_scene ;;
+    scene|speed) check_run ;;
     all)
         rc=0
         for m in build scene; do
@@ -99,5 +101,5 @@ case "$MODE" in
         if [ "$rc" -eq 0 ]; then echo "ALL PASS"; else echo "SOME CHECKS FAILED"; fi
         exit "$rc"
         ;;
-    *) echo "usage: tools/check_linux.sh [build|scene|all]" >&2; exit 2 ;;
+    *) echo "usage: tools/check_linux.sh [build|scene|speed|all]" >&2; exit 2 ;;
 esac

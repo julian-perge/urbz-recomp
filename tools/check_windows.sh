@@ -2,7 +2,7 @@
 # Proof that the native Windows build runs the owner's disc into the city, and the frame times
 # the game has there. Run it from MSYS2 or Git Bash after build.bat.
 #
-#   tools/check_windows.sh [build|city|scene|display|launcher|perf|ab|all]     (default: all)
+#   tools/check_windows.sh [build|city|scene|speed|display|launcher|perf|ab|all]     (default: all)
 #
 # build  out/build/release/Urbz.exe exists, was made from assets/default.xbe and has its game
 #        code DLL beside it. The check does not build: run build.bat first.
@@ -12,6 +12,8 @@
 #        The walk goes through the game's bridge (XBE_BRIDGE) up to the Create-an-Urb room, and
 #        with scripted pad pulses (URBZ_STEP) from there. The frame is written to
 #        <evidence>/city-<renderer>.png.
+# speed  Walk to the city once. Compare the HUD clock and SDK speed at all seven limits,
+#        plus zoom, turn and pause menu repeats at 60, 144 and 240 fps.
 # scene  scene [vulkan|d3d12|d3d11]. The walk of city up to the Create-an-Urb room, in the named
 #        renderer (without a name: vulkan, then d3d12). The frame there must be a picture. It is
 #        written to <evidence>/scene-<renderer>.png. It is not part of all, because display and
@@ -164,6 +166,11 @@ case "$MODE" in
             exit "$rc"
         fi
         ;;
+    speed)
+        need_xbe
+        need_binary
+        drive speed --bin "$BIN" --stage out/check/speed --evidence "$EVIDENCE" --renderer "${2:-vulkan}"
+        ;;
     scene)
         if [ "$#" -ge 2 ]; then
             check_scene "$2"
@@ -187,5 +194,5 @@ case "$MODE" in
         if [ "$rc" -eq 0 ]; then echo "ALL PASS"; else echo "SOME CHECKS FAILED"; fi
         exit "$rc"
         ;;
-    *) echo "usage: tools/check_windows.sh [build|city|scene|display|launcher|perf|ab|all]" >&2; exit 2 ;;
+    *) echo "usage: tools/check_windows.sh [build|city|scene|speed|display|launcher|perf|ab|all]" >&2; exit 2 ;;
 esac
