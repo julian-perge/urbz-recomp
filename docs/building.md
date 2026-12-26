@@ -291,6 +291,7 @@ Environment variables for test runs. Unset is the normal path.
 | `XBE_CAPTURE_EVERY=<n>` | captures every nth frame without a key press, until the capture folder holds a file named `pause` |
 | `XBE_CAPTURE_PRESENT=1` | each capture of the Vulkan renderer also holds `present.bmp`, the picture as the window gets it, with the bars and the F1 panel |
 | `XBE_VIRTUAL_PAD=<file>` | SDL attaches a virtual gamepad. The first line of the file sets its state, and the game applies it again each time its `seq=` number changes (not on Windows) |
+| `XBE_VIRTUAL_PAD2=<file>` | SDL attaches a second virtual gamepad. Set `XBE_VIRTUAL_PAD` too and use a separate file in the same format for each pad. |
 | `XBE_PAD_TRACE=1` | logs each change of the XINPUT state that the game reads |
 | `XBE_NO_SHADER_CACHE=1` | the Vulkan and Direct3D 12 renderers neither read nor write `shadercache/` beside the executable |
 | `XBE_NO_STATE_DIRTY=1`, `XBE_NO_DRAW_REUSE=1` | each turns one speed-up of the renderer off, to measure it |
