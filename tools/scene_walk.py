@@ -19,13 +19,18 @@ Run alone, it walks the game that already runs as process N.
 import argparse
 import json
 import os
+import re
+import statistics
+import struct
 import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, TextIO
+
+import camera_check as camera
 
 REPO = Path(__file__).resolve().parent.parent
 DRIVE = REPO / "sdk" / "tools" / "xbe-drive.py"
@@ -193,6 +198,123 @@ def walk_to_room(
         return False
     print("PASS: Create-an-Urb room", flush=True)
     return True
+
+
+SPEED_RE = re.compile(r"speed: ([\d.]+) game seconds per second at ([\d.]+) fps")
+LIMITS = {
+    60: "60",
+    30: "30",
+    120: "120",
+    144: "144",
+    240: "240",
+    1: "Your display's rate",
+    0: "No limit",
+}
+
+
+def hud_clock(game: camera.Game) -> int:
+    # src/game/hud_state.cpp: hour and minute of the HUD clock. The next word counts
+    # seconds, from 0 to 59 before the minute changes. Read them in one bridge reply.
+    clock = game.u32(0x2EDF60)
+    raw = bytes.fromhex(game.ask("read", hex(clock + 0x14), "14")["bytes"])
+    hour, minute, second = struct.unpack("<H8xHH", raw)
+    if hour >= 24 or minute >= 60 or second >= 60:
+        raise WalkError(f"invalid HUD clock {hour}:{minute}:{second}")
+    return hour * 3600 + minute * 60 + second
+
+
+def clock_rate(game: camera.Game) -> float:
+    """Count HUD minutes over 40 seconds of play, omitting messages and their dismissal."""
+    elapsed = advanced = 0.0
+    last = moved = time.monotonic()
+    end = last + 90
+    previous = None
+    while elapsed < 40:
+        if time.monotonic() > end:
+            raise WalkError("the city HUD was not available for 40 seconds")
+        if camera.message(game):
+            previous = None
+            camera.dismiss(game)
+        elif not camera.hud_visible(game):
+            previous = None
+        else:
+            current = hud_clock(game)
+            now = time.monotonic()
+            if previous is not None:
+                delta = (current - previous) % 86400
+                advanced += delta
+                elapsed += now - last
+                if delta:
+                    moved = now
+                elif now - moved > 2:
+                    raise WalkError("the HUD clock stood still")
+            else:
+                moved = now
+            previous, last = current, now
+        time.sleep(0.1)
+    if not advanced:
+        raise WalkError("the HUD clock did not advance")
+    return advanced / 60 / elapsed
+
+
+def speed(pid: int, panel: Path, evidence: Path) -> int:
+    """Check the city clock and each complete SDK interval at every panel limit."""
+    try:
+        game = camera.Game(pid)
+        log = Path(game.ask("status")["log"])
+        # Advance through the Power Social tutorial until the city HUD appears.
+        end = time.monotonic() + 120
+        while not camera.hud_visible(game):
+            if time.monotonic() > end:
+                raise WalkError("the city HUD never appeared")
+            game.tap("a")
+        baseline = 0.0
+        reference = None
+        passed = True
+        print("Limit | fps | HUD minutes/s | game seconds/s (min to max)", flush=True)
+        for cap, label in LIMITS.items():
+            mark = log.stat().st_size
+            with panel.open("a", encoding="utf-8", newline="\n") as out:
+                out.write(f"open\nfps_cap={cap}\nvsync=0\napply\nclose\n")
+            time.sleep(1)
+            with log.open("rb") as stream:
+                stream.seek(mark)
+                applied = stream.read().decode(errors="replace")
+                if "panel command close" not in applied or "unknown panel command" in applied:
+                    raise WalkError(f"panel did not apply {label}")
+                rate = clock_rate(game)
+                # The first speed line can include frames from the previous limit.
+                rows = SPEED_RE.findall(stream.read().decode(errors="replace"))[1:]
+            if not rows:
+                raise WalkError(f"no full speed interval at {label}")
+            steps = [float(step) for step, _ in rows]
+            fps = statistics.fmean(float(f) for _, f in rows)
+            if cap == 60:
+                baseline = rate
+            good = abs(rate - baseline) <= 0.05 * baseline and all(0.99 <= s <= 1.01 for s in steps)
+            passed &= good
+            print(
+                f"{'PASS' if good else 'FAIL'}: {label} | {fps:.1f} | {rate:.4f} | "
+                f"{min(steps):.3f} to {max(steps):.3f}",
+                flush=True,
+            )
+            if cap in (60, 144, 240):
+                try:
+                    numbers = camera.measure(game)
+                    (evidence / f"camera-{cap}.json").write_text(
+                        json.dumps(asdict(numbers)) + "\n", encoding="utf-8"
+                    )
+                    if cap == 60:
+                        reference = numbers
+                    elif reference:
+                        passed &= camera.compare(numbers, reference)
+                except camera.CheckError as failure:
+                    print(f"FAIL: camera at {label}: {failure}", flush=True)
+                    passed = False
+        return 0 if passed else 1
+    except (WalkError, camera.CheckError, camera.drive.DriveError, OSError) as failure:
+        print(f"FAIL: speed: {failure}", flush=True)
+        return 1
 
 
 def main() -> int:

@@ -5,6 +5,7 @@
 # ///
 """Drives the native macOS build of The Urbz for tools/check_macos.sh.
 
+speed  Measures the city clock, camera and pause menu at different frame rates.
 scene  Walks from the boot movies to the Create-an-Urb room through the game's bridge
        (tools/scene_walk.py) and checks that the frame presented there is a lit 3D scene.
 pad    Attaches the SDK's virtual SDL gamepad (XBE_VIRTUAL_PAD) and checks that START from that
@@ -361,6 +362,31 @@ def walk_to_scene(game: Game, png: Path, log: Path) -> bool:
         return False
     say("PASS: the frame is lit")
     return True
+
+
+def speed(args: argparse.Namespace) -> int:
+    evidence = Path(args.evidence)
+    stage = Path(args.stage).resolve()
+    panel = stage / "panel.txt"
+    env = {
+        "URBZ_PANEL": str(panel),
+        "XBE_BRIDGE": "1",
+        "XBE_PERF": "1",
+        "XBE_VIRTUAL_PAD": str(stage / "pad.txt"),
+    }
+    step = stage / "step.txt"
+    env["URBZ_STEP"] = str(step)
+    game = Game(args.bin, stage, env)
+    walker = Walker(game, step)
+    try:
+        if walk_to_city(walker, evidence / "speed-walk.log") is None:
+            return 1
+        walker.pause_captures(True)
+        return scene_walk.speed(game.proc.pid, panel, evidence)
+    finally:
+        game.close()
+        if game.log.exists():
+            shutil.copy2(game.log, evidence / "speed.log")
 
 
 def scene(args: argparse.Namespace) -> int:
@@ -1758,6 +1784,7 @@ def main() -> None:
         "mode",
         choices=[
             "scene",
+            "speed",
             "pad",
             "firststart",
             "launcherstart",
@@ -1818,6 +1845,7 @@ def main() -> None:
     Path(args.stage).parent.mkdir(parents=True, exist_ok=True)
     modes = {
         "scene": scene,
+        "speed": speed,
         "pad": pad,
         "firststart": firststart,
         "launcherstart": launcherstart,
