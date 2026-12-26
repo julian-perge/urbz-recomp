@@ -11,9 +11,9 @@ The walk talks to the game through its bridge (the game runs with XBE_BRIDGE=1) 
 sdk/tools/xbe-drive.py. It presses and waits until the named states of tools/states.toml hold, or
 those of the file URBZ_STATES names. Each press stops at the frame its state holds, so the walk
 takes as long as the game does. The UP presses on the new game question have no state: they are
-counted, and fixed lengths are frames of the game. Every xbe-drive call and its reply go to the
-log. The drive scripts import this module and start the game themselves. Run alone, it walks the
-game that already runs as process N.
+counted. Waits have real-time deadlines even when the frame rate changes. Every xbe-drive call
+and its reply go to the log. The drive scripts import this module and start the game themselves.
+Run alone, it walks the game that already runs as process N.
 """
 
 import argparse
@@ -44,14 +44,14 @@ class WalkError(Exception):
 class Press:
     button: str
     state: str
-    gap_frames: int
-    tries: int
+    gap: float
+    seconds: int
 
 
 @dataclass(frozen=True)
 class Wait:
     state: str
-    frames: int
+    seconds: int
 
 
 @dataclass(frozen=True)
@@ -62,22 +62,22 @@ class Tap:
 
 @dataclass(frozen=True)
 class Hold:
-    frames: int
+    seconds: int
 
 
 type Step = Press | Wait | Tap | Hold
 
 TO_ROOM: tuple[Step, ...] = (
-    Press("start", "title", 22, 240),
-    Press("start", "main_menu", 90, 20),
-    Press("a", "new_game", 90, 20),
-    Press("a", "confirm_new_game", 90, 20),
+    Press("start", "title", 0.37, 120),
+    Press("start", "main_menu", 1.5, 32),
+    Press("a", "new_game", 1.5, 32),
+    Press("a", "confirm_new_game", 1.5, 32),
     Tap("up", 5),
-    Press("a", "select_urb", 300, 3),
-    Press("a", "style_list", 90, 20),
-    Wait("no_loading_screen", 600),
-    Press("a", "cas_room", 150, 20),
-    Hold(60),
+    Press("a", "select_urb", 5, 15),
+    Press("a", "style_list", 1.5, 32),
+    Wait("no_loading_screen", 10),
+    Press("a", "cas_room", 2.5, 52),
+    Hold(1),
 )
 
 
@@ -144,27 +144,32 @@ class Bridge:
 
 def take(bridge: Bridge, step: Step) -> str:
     match step:
-        case Wait(state, frames):
-            reply = bridge.call("wait", "--until", state, "--frames", str(frames))
-            if reply.get("matched") is not True:
-                raise WalkError(f"state {state} did not match in {frames} frames")
-            return f"{state} after {reply.get('frames')} frames"
-        case Press(button, state, gap_frames, tries):
-            for n in range(1, tries + 1):
-                held = ("press", button, "--frames", str(PRESS_FRAMES), "--until", state)
-                if bridge.matched(*held) or bridge.matched(
-                    "wait", "--until", state, "--frames", str(gap_frames)
-                ):
+        case Wait(state, seconds):
+            end = time.monotonic() + seconds
+            while time.monotonic() < end:
+                if bridge.matched("wait", "--until", state, "--frames", "30"):
+                    return state
+            raise WalkError(f"state {state} did not match in {seconds} s")
+        case Press(button, state, gap, seconds):
+            end = time.monotonic() + seconds
+            n = 0
+            while time.monotonic() < end:
+                n += 1
+                if bridge.matched("press", button, "--frames", str(PRESS_FRAMES), "--until", state):
                     return f"{state} after {n} presses of {button}"
-            raise WalkError(f"state {state} did not match after {tries} presses of {button}")
+                next_press = min(end, time.monotonic() + gap)
+                while time.monotonic() < next_press:
+                    if bridge.matched("wait", "--until", state, "--frames", str(GAP_FRAMES)):
+                        return f"{state} after {n} presses of {button}"
+            raise WalkError(f"state {state} did not match in {seconds} s after {n} presses")
         case Tap(button, times):
             for _ in range(times):
                 bridge.call("press", button, "--frames", str(PRESS_FRAMES))
-                bridge.call("press", "none", "--frames", str(GAP_FRAMES))
+                time.sleep(0.25)
             return f"{times} presses of {button}"
-        case Hold(frames):
-            bridge.call("press", "none", "--frames", str(frames))
-            return f"{frames} frames with no button"
+        case Hold(seconds):
+            time.sleep(seconds)
+            return f"{seconds} s with no button"
 
 
 def walk(bridge: Bridge, steps: Iterable[Step]) -> None:
