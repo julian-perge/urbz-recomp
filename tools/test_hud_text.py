@@ -3,7 +3,7 @@
 # requires-python = ">=3.15"
 # dependencies = []
 # ///
-"""Check the dialogue text of the modern HUD: the button names and the coloured words.
+"""Check the dialogue text of the modern HUD: the button names, the coloured words and the marks.
 
 Compiles src/game/hud_text.h with clang++ and gives it texts with the tags of the game. Starts no
 game and needs no game files.
@@ -68,11 +68,42 @@ CASES: dict[str, tuple[str, str, Runs]] = {
         "Move [Left Stick] to the BAR.",
         [("BAR", "bf692a")],
     ),
-    "a colour with a button inside": (
+    "a colour that ends at a blank": (
         "Use <COLOR_FFBF692A>STAIRS and <BUTTON_00>, <COLOR_FF33CC33>Rep",
         "Use STAIRS and [A], Rep",
-        [("STAIRS and [A], ", "bf692a"), ("Rep", "33cc33")],
+        [("STAIRS", "bf692a"), ("Rep", "33cc33")],
     ),
+    "a colour that ends at a line break": (
+        "<COLOR_FFBF692A>STYLE\r\nand more",
+        "STYLE\nand more",
+        [("STYLE", "bf692a")],
+    ),
+    "a colour that ends at an effect": (
+        "from <COLOR_FFFFFF33>Darius<FONT_64>.",
+        "from Darius.",
+        [("Darius", "ffff33")],
+    ),
+    "a colour with a blank before its word": (
+        "have <COLOR_FFBF692A> MORE fun",
+        "have  MORE fun",
+        [("MORE", "bf692a")],
+    ),
+    "a colour that ends at a button": (
+        "<COLOR_FFBF692A><BUTTON_02>STAIRS",
+        "[Left Stick]STAIRS",
+        [("[Left Stick]", "bf692a")],
+    ),
+    "a star after a word with no blank": (
+        "<COLOR_FFFFFF33>REP<COLOR_FFFFFF33>` now",
+        "REP now",
+        [("REP", "ffff33")],
+    ),
+    "a star with a comma": (
+        "<COLOR_FFFFFF33>REP <COLOR_FFFFFF33>`, now",
+        "REP, now",
+        [("REP", "ffff33"), (",", "ffff33")],
+    ),
+    "a star at the end": ("your REP <COLOR_FFFFFF33><FONT_96>`", "your REP", []),
     "a colour that starts at a button": (
         "\u00e9\u2026<COLOR_FFFFFF33><BUTTON_06><COLOR_FFFFFFFF>",
         "\u00e9\u2026[X]",
@@ -85,6 +116,40 @@ CASES: dict[str, tuple[str, str, Runs]] = {
         [],
     ),
     "a cut tag": ("Press <BUTTON_0", "Press [BUTTON_0]", []),
+    # texts of the tutorial, read from the running game
+    "tutorial: POWER SOCIAL": (
+        (
+            "Press <BUTTON_00> to start the <COLOR_FFBF692A><PARTICLE_04>POWER_SOCIAL.  Press "
+            "<BUTTON_00> again to set the target zone size, then press <BUTTON_00> to hit the zone."
+            "\r\n\r\n1... 2... 3!  Hit the smallest zone you can!"
+        ),
+        (
+            "Press [A] to start the POWER SOCIAL.  Press [A] again to set the target zone size, "
+            "then press [A] to hit the zone.\n\n1... 2... 3!  Hit the smallest zone you can!"
+        ),
+        [("POWER SOCIAL.", "bf692a")],
+    ),
+    "tutorial: REPUTATION": (
+        (
+            "Nice\u2026 you could get a <COLOR_FFFFFF33>REPUTATION <COLOR_FFFFFF33><FONT_96>"
+            "<ROCK_L_5C19>` in this city!  I'll be checking up on you."
+        ),
+        "Nice\u2026 you could get a REPUTATION in this city!  I'll be checking up on you.",
+        [("REPUTATION", "ffff33")],
+    ),
+    "tutorial: APARTMENT": (
+        "pay <COLOR_FFBF692A>RENT on your new <COLOR_FFBF692A><PARTICLE_06>APARTMENT!",
+        "pay RENT on your new APARTMENT!",
+        [("RENT", "bf692a"), ("APARTMENT!", "bf692a")],
+    ),
+    "tutorial: Darius": (
+        (
+            "Hi, I'm <COLOR_FFBF692A>Darius. <COLOR_FFBF692A>Will tells me that you can do a "
+            "<COLOR_FFBF692A><PARTICLE_04>POWER_SOCIAL. Let's see it!"
+        ),
+        "Hi, I'm Darius. Will tells me that you can do a POWER SOCIAL. Let's see it!",
+        [("Darius.", "bf692a"), ("Will", "bf692a"), ("POWER SOCIAL.", "bf692a")],
+    ),
     **{
         f"button {number:02X}": (f"<BUTTON_{number:02X}>", f"[{name}]", [])
         for number, name in enumerate(BUTTONS)
