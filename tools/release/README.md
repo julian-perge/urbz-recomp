@@ -137,6 +137,7 @@ has the fields and the picture sizes of the submit form.
 
 For v0.6.0-jp.3, leave a box open until a run on that system's release file shows the feature.
 Replace **open** with the date and result of that run before ticking the box.
+**No** means the feature is unavailable on that system.
 
 | Box for v0.6.0-jp.3 | Windows | Linux | macOS |
 | --- | --- | --- | --- |
@@ -144,14 +145,14 @@ Replace **open** with the date and result of that run before ticking the box.
 | 60 FPS | open | open | open |
 | 120 FPS and up | open | open | open |
 | Unlocked frame rate | open | open | open |
-| HDR | open | open | open |
+| HDR | open | No | No |
 | Local multiplayer, Co-op, Split-screen | open | open | open |
 | Controller support | open | open | open |
 | Keyboard and mouse | open | open | open |
-| Texture packs | open | open | open |
+| Texture packs | open | No | No |
 | Cheats | open | open | open |
-| Ultrawide | open | open | open |
-| Online play, DLSS or FSR, Mod support, Gyro aiming | open | open | open |
+| Ultrawide | No | No | No |
+| Online play, DLSS or FSR, Mod support, Gyro aiming | No | No | No |
 
 ## The MinGW zip
 

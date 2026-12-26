@@ -14,15 +14,16 @@ Setup reads your disc and builds the game's code on your computer.
 with **v0.6.0-jp.3**. Check the version on the
 [releases page](https://github.com/julian-perge/urbz-recomp/releases).
 If the newest version is v0.6.0-jp.2, wait for v0.6.0-jp.3 to play on a Mac.
+For v0.6.0-jp.2 on Windows or Linux, follow the
+[README for that version](https://github.com/julian-perge/urbz-recomp/blob/v0.6.0-jp.2/README.md).
+Its download links go to another fork. Get the files from
+[this project's v0.6.0-jp.2 release](https://github.com/julian-perge/urbz-recomp/releases/tag/v0.6.0-jp.2).
 
 ## Play with RecompLauncher
 
 > [!NOTE]
-> These steps need v0.6.0-jp.3 or newer.
-> For v0.6.0-jp.2, read
+> These steps need v0.6.0-jp.3 or newer. For v0.6.0-jp.2, read
 > [the README of that release](https://github.com/julian-perge/urbz-recomp/blob/v0.6.0-jp.2/README.md).
-> Its download links go to another fork. Get the files from
-> [this project's v0.6.0-jp.2 release](https://github.com/julian-perge/urbz-recomp/releases/tag/v0.6.0-jp.2).
 
 Use [RecompLauncher](https://recomplauncher.com) on Windows, Linux or an Apple Silicon Mac
 (v0.6.0-jp.3 or newer). It sets up the game from your disc and handles updates.
@@ -85,8 +86,9 @@ See the package details for
 
 ### Windows and Linux
 
-1. On the [releases page](https://github.com/julian-perge/urbz-recomp/releases), choose v0.6.0-jp.3 or newer.
-   Download and unpack `Urbz-<version>-windows-x64.zip` on Windows or
+1. Open the [releases page](https://github.com/julian-perge/urbz-recomp/releases).
+   For v0.6.0-jp.2, see **Which version do I need?** above.
+   For v0.6.0-jp.3 or newer, download and unpack `Urbz-<version>-windows-x64.zip` on Windows or
    `Urbz-<version>-linux-x64.tar.zst` on Linux.
 2. Start `Urbz.exe` on Windows or `./Urbz` on Linux.
 3. Choose **Change**, then **Disc image...** or **Folder...**, and select your disc.
@@ -119,7 +121,7 @@ Apple cannot verify this app. Continue only if you trust the download.
    ![Open Urbz? Choose Open Anyway.](https://raw.githubusercontent.com/julian-perge/urbz-recomp/master/docs/images/mac-confirm.png)
 
 5. Choose **Change**, then **Disc image...**. Select your disc image and press **PLAY**.
-   The app includes the compiler. The first PLAY builds the game code from your disc.
+   The app includes the compiler. Allow about 30 to 80 seconds for the first build on a clean Mac.
 
 Keep the disc image where it is. Next time, open **Urbz** directly.
 Your saves are in `~/Library/Application Support/Urbz/hdd/E`.
@@ -202,11 +204,13 @@ The modern HUD shows Xbox button names in the tutorial. For example, **[A]** mea
 on a controller or the space bar on a keyboard.
 
 **The game's own launcher** opens when you start the game without RecompLauncher. It has the pages
-Display, Graphics, Audio, Game, Controls and Launcher. Three presets set many settings at once.
-They are Recommended, Original Xbox and Steam Deck. The Game page turns the modern HUD on or off.
-When your disc is chosen, the launcher takes its logo, its background, a loading picture and its
-colours from the disc. The repository and the release hold none of them, so the launcher has a
-plain look until a disc is chosen.
+Display, Graphics, Audio, Game, Controls and Launcher. All three systems offer the **Recommended** and
+**Original Xbox** presets. Windows and Linux also offer **Steam Deck**.
+The Game page turns the modern HUD on or off.
+
+When you choose your disc, the launcher takes its logo, background, loading picture and colours
+from the disc. Until then the launcher has a plain look.
+
 PLAY saves `settings.toml` beside the game on Windows and Linux. On a Mac it goes in
 `~/Library/Application Support/Urbz`. RecompLauncher keeps it in `recompdata`
 on all three systems. In the game's own launcher, turn on **Skip the launcher** to
