@@ -34,6 +34,7 @@
 #include "common/hud.h"
 #include "cpu/x86_ops.h"
 #include "core/log.h"
+#include "game/hud_text.h"
 #include "kernel/kernel.h"
 #include "kernel/memory.h"
 
@@ -440,23 +441,10 @@ X86_FUNC(sub_00229760) {
 //   UTF-16LE buffer and +0x04 its length
 //
 // In state 3 the head has already advanced to the *next* dialogue, so nothing is drawn then.
-// Colour lives in the text as <COLOR_AARRGGBB> tags, which switch colour until the next one; every
-// other <...> tag (PARTICLE, FONT, BUTTON, PULSE) is display-irrelevant and dropped.
+// Colour lives in the text as <COLOR_AARRGGBB> tags, which switch colour until the next one. A
+// <BUTTON_nn> tag is the picture of a button and becomes its name, and the tags of the letter effects
+// (PARTICLE, FONT, PULSE) are dropped (hud_text.h).
 namespace {
-
-// one UTF-16 code unit appended as UTF-8; the game's strings are Latin text plus punctuation
-void AppendUtf8(char* out, int& n, int cap, uint32_t c) {
-    if (c < 0x80 && n + 1 < cap) {
-        out[n++] = char(c);
-    } else if (c < 0x800 && n + 2 < cap) {
-        out[n++] = char(0xC0 | (c >> 6));
-        out[n++] = char(0x80 | (c & 0x3F));
-    } else if (n + 3 < cap) {
-        out[n++] = char(0xE0 | (c >> 12));
-        out[n++] = char(0x80 | ((c >> 6) & 0x3F));
-        out[n++] = char(0x80 | (c & 0x3F));
-    }
-}
 
 // a string object -> UTF-8 in buf, with <COLOR_...> runs recorded as spans when asked for
 void ReadWide(uint32_t str_obj, char* buf, int cap, hud::Span* spans = nullptr, int* span_count = nullptr) {
@@ -466,46 +454,7 @@ void ReadWide(uint32_t str_obj, char* buf, int cap, hud::Span* spans = nullptr, 
     const uint32_t len = kernel::R32(str_obj + 0x4u);
     const uint32_t text = kernel::R32(str_obj + 0x0u);
     if (!len || len > 4096u || !GuestPtr(text, len * 2u)) return;
-    int n = 0;
-    uint32_t colour = 0;
-    int span_start = -1;
-    for (uint32_t i = 0; i < len && n + 4 < cap; i++) {
-        const uint32_t c = kernel::R16(text + i * 2u);
-        if (c == '<') {
-            char tag[32];
-            uint32_t t = 0;
-            for (i++; i < len && t + 1 < sizeof tag; i++) {
-                const uint32_t tc = kernel::R16(text + i * 2u);
-                if (tc == '>') break;
-                tag[t++] = char(tc < 0x80 ? tc : '?');
-            }
-            tag[t] = '\0';
-            if (std::strncmp(tag, "COLOR_", 6) != 0) continue;  // not a colour: drop the tag
-            const uint32_t argb = uint32_t(std::strtoul(tag + 6, nullptr, 16));
-            const uint32_t rgb = argb & 0xFFFFFFu;
-            // close the run that was open, if any
-            if (spans && span_count && span_start >= 0 && *span_count < 16) {
-                spans[*span_count].start = uint16_t(span_start);
-                spans[*span_count].length = uint16_t(n - span_start);
-                spans[*span_count].colour = colour;
-                (*span_count)++;
-            }
-            span_start = -1;
-            // white is the body colour: treat it as "no span" rather than a run of default text
-            colour = (rgb == 0xFFFFFFu) ? 0u : rgb;
-            if (colour) span_start = n;
-            continue;
-        }
-        if (c == '\r') continue;
-        AppendUtf8(buf, n, cap, c);
-    }
-    if (spans && span_count && span_start >= 0 && *span_count < 16) {
-        spans[*span_count].start = uint16_t(span_start);
-        spans[*span_count].length = uint16_t(n - span_start);
-        spans[*span_count].colour = colour;
-        (*span_count)++;
-    }
-    buf[n] = '\0';
+    hud::ParseText({static_cast<const char16_t*>(kernel::HostPtr(text)), len}, buf, cap, spans, span_count);
 }
 
 }  // namespace

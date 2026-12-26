@@ -10,6 +10,8 @@ lower names. Runs on every OS and starts no game.
 """
 
 import argparse
+import contextlib
+import io
 import os
 import sys
 import tempfile
@@ -39,11 +41,34 @@ def captured(drive: type[macos_drive.Game | windows_drive.Game]) -> list[str]:
         return [folder.name for folder in game.captures()]
 
 
+def check_settings() -> bool:
+    want = ["hdr = 'on'", "ultrawide = true"]
+    cases = [
+        ("hdr = 'on'\nultrawide = true", True),
+        ('hdr = "on"\nultrawide = true', True),
+        ("hdr = 'off'\nultrawide = true", False),
+        ("hdr = 'on'\nultrawide = \"true\"", False),
+        ("hdr = 'on'\nultrawide = 1", False),
+        ("hdr = 'on'", False),
+    ]
+    passed = True
+    with tempfile.TemporaryDirectory() as stage:
+        path = Path(stage) / "settings.toml"
+        for driver in (windows_drive, macos_drive):
+            for text, expected in cases:
+                path.write_text(text, encoding="utf-8")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    ok = driver.saved(path.parent, want) == expected
+                passed &= ok
+                print(f"{'PASS' if ok else 'FAIL'}: {driver.__name__}: {text!r}")
+    return passed
+
+
 def main() -> int:
     argparse.ArgumentParser(description=__doc__).parse_args()
     finished = OVER_MIDNIGHT[:-1]
     wanted = {windows_drive.Game: finished[-12:], macos_drive.Game: OVER_MIDNIGHT}
-    failed = False
+    failed = not check_settings()
     for drive, names in wanted.items():
         found = captured(drive)
         ok = found == names
