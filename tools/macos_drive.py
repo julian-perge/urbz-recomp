@@ -53,6 +53,7 @@ import statistics
 import subprocess
 import sys
 import time
+import tomllib
 from collections.abc import Callable
 from pathlib import Path
 
@@ -139,7 +140,8 @@ class Game:
             )
         binary = Path(binary).resolve()
         self.exe = self.stage / binary.name
-        self.library = self.exe.with_name(binary.name + ".dylib")
+        suffix = ".so" if sys.platform == "linux" else ".dylib"
+        self.library = self.exe.with_name(binary.name + suffix)
         self.stamp = self.exe.with_name(binary.name + "_built.txt")
         self.work = self.stage / "compiler" / "work" / binary.name
         if not keep:
@@ -192,7 +194,7 @@ class Game:
             shutil.rmtree(self.stage)
         (self.stage / "cap").mkdir(parents=True)
         shutil.copy2(binary, self.exe)
-        built = binary.with_name(binary.name + ".dylib")
+        built = binary.with_name(self.library.name)
         if code == "library":
             if not built.exists():
                 raise SystemExit(f"FAIL: no game code library at {built}: run ./build.sh")
@@ -1631,6 +1633,19 @@ DISPLAY_CHANGES = [
 ]
 
 
+def saved(stage: Path, want: list[str]) -> bool:
+    with (stage / "settings.toml").open("rb") as file:
+        written = tomllib.load(file)
+    expected = tomllib.loads("\n".join(want))
+    for key, value in expected.items():
+        actual = written.get(key)
+        if type(actual) is not type(value) or actual != value:
+            say(f"FAIL: settings.toml after Save has {key} = {actual!r}, expected {value!r}")
+            return False
+    say(f"PASS: Save wrote {', '.join(want)}")
+    return True
+
+
 def display(args: argparse.Namespace) -> int:
     stage = Path(args.stage).resolve()
     evidence = Path(args.evidence) / "display"
@@ -1710,7 +1725,6 @@ def display(args: argparse.Namespace) -> int:
             say("FAIL: the game did not save the settings")
             return 1
         time.sleep(0.5)
-        saved = (stage / "settings.toml").read_text().splitlines()
         want = [
             f"aspect_ratio = '{setting}'",
             f"ultrawide = {ultrawide}",
@@ -1720,10 +1734,8 @@ def display(args: argparse.Namespace) -> int:
             "hdr_paper_white = 250",
             "hdr_peak = 600",
         ]
-        if missing := [line for line in want if line not in saved]:
-            say(f"FAIL: settings.toml after Save has no line {missing}")
+        if not saved(stage, want):
             return 1
-        say(f"PASS: Save wrote {', '.join(want)}")
         if not game.alive():
             say("FAIL: the game stopped or its log reports a crash")
             return 1
