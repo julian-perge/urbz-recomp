@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Proof that the native macOS build exists, runs the owner's disc and reads a gamepad.
 #
-#   tools/check_macos.sh [build|scene|speed|pad|display|firststart|interrupt|tools|update|package|all]     (default: all)
+#   tools/check_macos.sh [build|scene|speed|pad|display|firststart|interrupt|update|tools|package|all]     (default: all)
 #
 # build  ./build.sh with no argument exits 0, and the built Urbz is a Mach-O executable that
 #        was made from assets/default.xbe. It holds none of the game's translated code, loads
@@ -25,21 +25,23 @@
 # interrupt   The first-start build is stopped by a quit and then by a kill, and the start
 #        after each must carry on from the files that were done. A default.xbe that is not
 #        the one the game was made from must make the game ask, and build nothing.
-# tools  The game is started with the compiler of the Mac hidden from it, as on a Mac without
-#        Apple's Command Line Tools. It must ask for them and wait in its window, and build
-#        once they are there. With the delete box ticked on the ready page it must delete its
-#        compiler folder, and the next start must run without it.
 # update After a first start, files of the compiler folder are changed and given an old date,
 #        as when a newer release is unpacked over the game. The game must compile one file
 #        again for a new build of the executable, and every file for a changed header.
-# package     "./release.sh macos" makes the zip a player downloads. Unpacked, its executable
-#        must pass the checks of build. With the download mark of macOS on its files the game
-#        must name the command that clears it. Without the mark it must open its launcher,
-#        build its code after PLAY, reach the Create-an-Urb room, and build nothing on the
-#        second PLAY.
+# tools  The app that a player gets, on a Mac without Apple's developer tools and without Homebrew:
+#        both are hidden from it. It must build its game code with the compiler that it brings,
+#        and start the game with the MoltenVK that it brings.
+# package     "./release.sh macos" makes the zip a player downloads, and release.py check must
+#        accept it. Unpacked, its executable must pass the checks of build. A start with no
+#        settings must open its launcher. The script of windows_drive.py clicks through the pages
+#        there and presses PLAY. The game must build its code, reach the Create-an-Urb room and
+#        build nothing on the second PLAY, and the signature of the app must stay valid.
 #
-# URBZ_SETTINGS holds lines that every mode but display adds to the settings.toml of its runs,
-# for example URBZ_SETTINGS='aspect_ratio = "21:9"'.
+# URBZ_SETTINGS holds lines that every mode but display and package adds to the settings.toml of
+# its runs, for example URBZ_SETTINGS='aspect_ratio = "21:9"'.
+#
+# URBZ_BIN names another program for scene, speed, pad and display, for example the one in an
+# unpacked release: URBZ_BIN=<folder>/Urbz.app/Contents/MacOS/Urbz
 #
 # URBZ_STATES names the file with the states that the walks wait for, in place of
 # tools/states.toml. The calls of a walk go to <evidence>/<name>-walk.log.
@@ -52,7 +54,7 @@ cd "$(dirname "$0")/.."
 
 MODE="${1:-all}"
 PRESET="macos-release"
-BIN="out/build/${PRESET}/Urbz"
+BIN="${URBZ_BIN:-out/build/${PRESET}/Urbz}"
 XBE="assets/default.xbe"
 WANT_SHA1="${URBZ_XBE_SHA1:-5712b6a3e2eaaacfcae228cf6154ade499a0033c}"
 EVIDENCE="${URBZ_EVIDENCE_DIR:-out/evidence}"
@@ -134,22 +136,29 @@ run_driver() {
     pass "$mode"
 }
 
-# The zip as a player gets it: unpacked into out/check, then run from there.
+# The app of the zip that a player gets, unpacked into out/check. The zip lies in a folder of its
+# own, because release.py check looks at the names of all files beside it.
+unpack_app() {
+    local zip="Urbz-v0.0.0-jp.0-macos-arm64.zip" folder="out/check/package"
+    ./release.sh macos || fail "./release.sh macos exited $?"
+    rm -rf "$folder"
+    mkdir -p "$folder/unpacked"
+    mv "$zip" "$folder/"
+    ditto -x -k "$folder/$zip" "$folder/unpacked" || fail "$zip does not unpack"
+    BIN="$folder/unpacked/Urbz.app/Contents/MacOS/Urbz"
+}
+
+check_tools() {
+    need_macos
+    unpack_app
+    run_driver tools
+}
+
 check_package() {
     need_macos
-    need_xbe
-    ./release.sh macos || fail "./release.sh macos exited $?"
-    local zip="Urbz-macos-arm64.zip" unpacked="out/check/package"
-    rm -rf "$unpacked"
-    mkdir -p "$unpacked"
-    ditto -x -k "$zip" "$unpacked" || fail "$zip does not unpack"
-    if find "$unpacked" -name '*.dylib' -o -name '*.xbe' -o -name 'x86_recomp*' | grep .; then
-        fail "$zip holds game files or game code (lines above)"
-    fi
-    pass "$zip holds no game files and no game code"
-    BIN="$unpacked/Urbz-macos-arm64/Urbz"
+    unpack_app
+    uv run tools/release/release.py check out/check/package/*.zip || fail "release.py refuses the zip"
     EVIDENCE="$EVIDENCE/package"
-    run_driver quarantine
     run_driver launcherstart
     pass "package"
 }
@@ -159,8 +168,8 @@ case "$MODE" in
     scene|speed) run_driver "$MODE" ;;
     firststart) run_driver firststart ;;
     interrupt) run_driver interrupt ;;
-    tools) run_driver tools ;;
     update) run_driver update ;;
+    tools) check_tools ;;
     package) check_package ;;
     pad) run_driver pad ;;
     display) run_driver display ;;
@@ -168,7 +177,7 @@ case "$MODE" in
     verify) shift; run_driver verify "$@" ;;
     all)
         rc=0
-        for m in build scene pad display firststart interrupt tools update package; do
+        for m in build scene pad display firststart interrupt update tools package; do
             echo "=== tools/check_macos.sh $m ==="
             ( "$SELF" "$m" ) || rc=1
             echo
@@ -177,7 +186,7 @@ case "$MODE" in
         exit "$rc"
         ;;
     *)
-        echo "usage: tools/check_macos.sh [build|scene|speed|pad|display|firststart|interrupt|tools|update|package|all]" >&2
+        echo "usage: tools/check_macos.sh [build|scene|speed|pad|display|firststart|interrupt|update|tools|package|all]" >&2
         echo "       tools/check_macos.sh ab|verify [options]   (tools/macos_drive.py --help lists them)" >&2
         exit 2
         ;;

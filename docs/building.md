@@ -109,9 +109,9 @@ brew install cmake ninja vulkan-loader vulkan-headers molten-vk
 
 On macOS `build.sh` takes the `macos-release` preset and builds `Urbz` and `Urbz.dylib` into
 `out/build/macos-release`. clang comes from the Xcode command line tools. Start the game with
-`./out/build/macos-release/Urbz`. `./release.sh macos` packs `Urbz-macos-arm64.zip`: the
-executable and the `compiler` folder, without the library. [macos.md](macos.md) has the
-details.
+`./out/build/macos-release/Urbz`. `./release.sh macos <tag>` packs
+`Urbz-<tag>-macos-arm64.zip`: the app with its own compiler and MoltenVK, without the library. The
+first run builds that compiler, which takes about 10 minutes. [macos.md](macos.md) has the details.
 
 ## Checks
 
@@ -132,11 +132,12 @@ checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evid
 
 ### tools/check_macos.sh
 
-`tools/check_macos.sh [build|scene|pad|display|firststart|interrupt|tools|update|package|all]`.
+`tools/check_macos.sh [build|scene|pad|display|firststart|interrupt|update|tools|package|all]`.
 Every mode but `build` needs `uv` and starts the game for some minutes. The checks start the game
 without the launcher (`XBE_SKIP_LAUNCHER=1`), except `package`. The first start of `firststart`
-and `tools` skips it with `skip_launcher = true` in `settings.toml`, so the page that asks whether
-to start the game still shows after the build.
+skips it with `skip_launcher = true` in `settings.toml`, so the page that asks whether to start the
+game still shows after the build. `URBZ_BIN` names another program for `scene`, `speed`, `pad` and
+`display`, such as the one in the app of a release.
 
 - `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in
   `assets/`. It holds no `sub_` symbol of the translated code, loads no library from Homebrew and
@@ -153,15 +154,16 @@ to start the game still shows after the build.
 - `interrupt`: a quit and a kill in the middle of that build each keep the compiled files, and
   the next start carries on. A `default.xbe` of another release makes the game ask and build
   nothing.
-- `tools`: with the Mac's compiler hidden from it, the game asks macOS for the Command Line
-  Tools, waits in its window, and builds once they are there.
 - `update`: after a first start, files of the compiler folder are changed, as when a newer
   release is unpacked over the game. The game compiles one file again for a new build of the
   executable, and every file for a changed header.
-- `package`: the zip of `./release.sh macos` holds no game files and no game code. Unpacked, it
-  names the `xattr` command while macOS still marks it as a download. Without the mark it opens
-  its launcher, builds the game code after PLAY, reaches the Create-an-Urb room, and builds
-  nothing on the second PLAY.
+- `tools`: with Apple's developer tools and Homebrew hidden from it, the app of
+  `./release.sh macos` builds the game code with its own compiler and starts the game with its own
+  MoltenVK.
+- `package`: `release.py check` accepts the zip of `./release.sh macos`. Unpacked, the app opens its
+  launcher, where a script clicks through the pages. After PLAY it builds the game code and reaches
+  the Create-an-Urb room. The second PLAY builds nothing, and the signature of the app is still
+  valid.
 
 Two modes measure and are not part of `all`. Each takes the options of
 `tools/macos_drive.py --help`, and `--label NAME` names its evidence files.

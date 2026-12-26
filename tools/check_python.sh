@@ -17,4 +17,5 @@ for script in $scripts; do
     uv run --quiet "$script" --help >/dev/null || fail "uv run $script --help"
 done
 uv run --quiet tools/test_captures.py || fail "tools/test_captures.py"
+uv run --quiet tools/test_release_macos.py || fail "tools/test_release_macos.py"
 echo "PASS: ruff, ty and pylint report nothing, each script starts with uv run, and the tests pass"
