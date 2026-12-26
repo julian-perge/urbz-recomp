@@ -105,8 +105,8 @@ CASES: dict[str, tuple[str, str, Runs]] = {
     ),
     "a star at the end": ("your REP <COLOR_FFFFFF33><FONT_96>`", "your REP", []),
     "a colour that starts at a button": (
-        "\u00e9\u2026<COLOR_FFFFFF33><BUTTON_06><COLOR_FFFFFFFF>",
-        "\u00e9\u2026[X]",
+        "\u00e9\u2122<COLOR_FFFFFF33><BUTTON_06><COLOR_FFFFFFFF>",
+        "\u00e9\u2122[X]",
         [("[X]", "ffff33")],
     ),
     "an unknown tag": ("Press UP on <Dpad>", "Press UP on [Dpad]", []),
@@ -116,6 +116,16 @@ CASES: dict[str, tuple[str, str, Runs]] = {
         [],
     ),
     "a cut tag": ("Press <BUTTON_0", "Press [BUTTON_0]", []),
+    "an ellipsis in a coloured word": (
+        "enough <COLOR_FFBF692A>FUN\u2026. \r\nBored staff get <COLOR_FFDD0000>FIRED",
+        "enough FUN.... \nBored staff get FIRED",
+        [("FUN....", "bf692a"), ("FIRED", "dd0000")],
+    ),
+    "curly quotes": (
+        'you\u2019re in \u201e<COLOR_FFBF692A>Pulsie". Oto',
+        'you\'re in "Pulsie". Oto',
+        [('Pulsie".', "bf692a")],
+    ),
     # texts of the tutorial, read from the running game
     "tutorial: POWER SOCIAL": (
         (
@@ -134,7 +144,7 @@ CASES: dict[str, tuple[str, str, Runs]] = {
             "Nice\u2026 you could get a <COLOR_FFFFFF33>REPUTATION <COLOR_FFFFFF33><FONT_96>"
             "<ROCK_L_5C19>` in this city!  I'll be checking up on you."
         ),
-        "Nice\u2026 you could get a REPUTATION in this city!  I'll be checking up on you.",
+        "Nice... you could get a REPUTATION in this city!  I'll be checking up on you.",
         [("REPUTATION", "ffff33")],
     ),
     "tutorial: APARTMENT": (
@@ -187,10 +197,14 @@ def main() -> int:
                 failed += 1
                 print(f"FAIL: {name}: {text!r} gives {found}, not {(body, runs)}")
         for cap in range(8, 32):
-            shown, _ = parse(probe, "Move <BUTTON_02> now", cap)
-            if len(shown) >= cap or not "Move [Left Stick] now".startswith(shown):
-                failed += 1
-                print(f"FAIL: a buffer of {cap} bytes holds {shown!r}")
+            for text, body in (
+                ("Move <BUTTON_02> now", "Move [Left Stick] now"),
+                ("Nice\u2026 or\u2026 not\u2026 at\u2026 all", "Nice... or... not... at... all"),
+            ):
+                shown, _ = parse(probe, text, cap)
+                if len(shown) >= cap or not body.startswith(shown):
+                    failed += 1
+                    print(f"FAIL: a buffer of {cap} bytes holds {shown!r}")
     if failed:
         return 1
     print(f"PASS: {len(CASES)} texts, and no text leaves its buffer")

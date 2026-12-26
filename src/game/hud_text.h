@@ -59,6 +59,9 @@ inline const char* ButtonName(const char* tag) {
 // follows it. The font of the dialogue has no picture for '_', which sub_00188660 then draws as a
 // blank, and its picture for '`' is a star. The star only decorates the word REPUTATION in front of
 // it, and the font of the modern HUD has none, so it is left out with the blank before it.
+//
+// The font of the modern HUD ends at U+00FF, so a mark above it becomes a plain one. The tagged texts
+// of the disc have three marks with a plain form.
 inline void ParseText(std::u16string_view text, char* buf, int cap, Span* spans, int* span_count) {
     int n = 0;
     uint32_t colour = 0;  // of the open word or else of the next one; 0 is the body colour
@@ -110,7 +113,15 @@ inline void ParseText(std::u16string_view text, char* buf, int cap, Span* spans,
             continue;
         }
         if (word < 0) word = n;
-        AppendUtf8(buf, n, cap, c == '_' ? ' ' : c);
+        switch (c) {
+            case '_': AppendUtf8(buf, n, cap, ' '); break;
+            case 0x2019: AppendUtf8(buf, n, cap, '\''); break;
+            case 0x201E: AppendUtf8(buf, n, cap, '"'); break;
+            case 0x2026:
+                for (int dot = 0; dot < 3; dot++) AppendUtf8(buf, n, cap, '.');
+                break;
+            default: AppendUtf8(buf, n, cap, c);
+        }
     }
     end_word();
     buf[n] = '\0';
