@@ -12,6 +12,10 @@ disc and builds the game's code on your computer.
 
 ## Play with RecompLauncher
 
+> [!NOTE]
+> These steps need release v0.6.0-jp.3, which is not out yet. For v0.6.0-jp.2, read
+> [the README of that release](https://github.com/julian-perge/urbz-recomp/blob/v0.6.0-jp.2/README.md).
+
 [RecompLauncher](https://recomplauncher.com) installs the game on Windows and Linux, sets it up
 from your disc and updates it. Steps 1 and 2 need a mouse and a keyboard. To do the rest with a
 controller, hold its Menu button for one second before step 3 and let go. That opens Big Picture
