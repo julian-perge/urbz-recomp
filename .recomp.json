@@ -32,5 +32,5 @@
     "Check which DirectSound exports the game calls, including Lock, Unlock, 0xB0080, 0xB00A3 to 0xB00A5 and 0xB00A9"
   ],
   "tags": ["xbox", "static-recomp", "xbe", "xdk-5849", "d3d12", "vulkan", "sdl3", "linux"],
-  "notes": "The SHA-1 is that of the retail default.xbe. The title ID is 0x45410060, and only the USA release is supported. The checks created a new Urb, saved the game and loaded the save on Windows and Linux. On Linux the player reached the apartment on 98th Ave."
+  "notes": "The SHA-1 is that of the retail default.xbe. The title ID is 0x45410060, and only the USA release is supported. The checks created a new Urb, saved the game and loaded the save on Windows, Linux and macOS with test packages. The macOS package starts with v0.6.0-jp.3 and needs Apple Silicon and macOS 12 or newer. On Linux the player reached the apartment on 98th Ave."
 }

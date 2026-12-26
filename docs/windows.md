@@ -9,8 +9,9 @@ The package needs no Visual C++ redistributable: it carries the runtime DLLs.
 
 ## The package
 
-The [latest release](https://github.com/julian-perge/urbz-recomp/releases/latest) includes
-`Urbz-<version>-windows-x64.zip`. It contains the following files.
+The Windows download for [v0.6.0-jp.2](https://github.com/julian-perge/urbz-recomp/releases/tag/v0.6.0-jp.2)
+is `Urbz.zip`. From v0.6.0-jp.3, look for `Urbz-<version>-windows-x64.zip` on the
+[releases page](https://github.com/julian-perge/urbz-recomp/releases). The new zip contains the following files.
 
 - `Urbz.exe`, the game without its translated code
 - `assets/`, the empty folder for your disc image or the extracted disc files

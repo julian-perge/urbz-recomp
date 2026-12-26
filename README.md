@@ -7,19 +7,30 @@ Windows, Linux and macOS. The game's x86 code is translated to C++ ahead of time
 [XboxXBERecomp SDK](https://github.com/julian-perge/XboxXBERecomp). The port uses no emulator,
 no Wine and no virtual machine.
 
-You need your own copy of the disc. The downloads hold **no game files**: the setup reads your
-disc and builds the game's code on your computer.
+You need your own USA disc for the original Xbox. The downloads hold **no game files**.
+Setup reads your disc and builds the game's code on your computer.
+
+**Which version do I need?** The Mac file and the frame rates above 60 in RecompLauncher start
+with **v0.6.0-jp.3**. Check the version on the
+[releases page](https://github.com/julian-perge/urbz-recomp/releases).
+If the newest version is v0.6.0-jp.2, wait for v0.6.0-jp.3 to play on a Mac.
+For v0.6.0-jp.2 on Windows or Linux, follow the
+[README for that version](https://github.com/julian-perge/urbz-recomp/blob/v0.6.0-jp.2/README.md).
+Its download links go to another fork. Get the files from
+[this project's v0.6.0-jp.2 release](https://github.com/julian-perge/urbz-recomp/releases/tag/v0.6.0-jp.2).
 
 ## Play with RecompLauncher
 
 > [!NOTE]
-> These steps need release v0.6.0-jp.3, which is not out yet. For v0.6.0-jp.2, read
+> These steps need v0.6.0-jp.3 or newer. For v0.6.0-jp.2, read
 > [the README of that release](https://github.com/julian-perge/urbz-recomp/blob/v0.6.0-jp.2/README.md).
 
-[RecompLauncher](https://recomplauncher.com) installs the game on Windows and Linux, sets it up
-from your disc and updates it. Steps 1 and 2 need a mouse and a keyboard. To do the rest with a
-controller, hold its Menu button for one second before step 3 and let go. That opens Big Picture
-mode.
+Use [RecompLauncher](https://recomplauncher.com) on Windows, Linux or an Apple Silicon Mac
+(v0.6.0-jp.3 or newer). It sets up the game from your disc and handles updates.
+On a Mac, installing this way skips the **Open Anyway** steps below.
+
+Use a mouse and keyboard for steps 1 and 2. To finish with a controller, hold its Menu button
+for one second before step 3 and let go. That opens Big Picture mode.
 
 1. Install RecompLauncher and open its **Library**.
 2. Choose **Add a Recomp**, paste `https://github.com/julian-perge/urbz-recomp` and choose
@@ -31,8 +42,7 @@ mode.
    the Library first. You do not have to install that game.
 3. Choose **Play**, then **Choose File**, and select your
    [disc image](https://github.com/julian-perge/urbz-recomp/blob/master/README.md#the-disc).
-4. Choose **Set Up**. The launcher checks the disc, and the game builds its code from it. The
-   build took 11 to 26 seconds on the test computers.
+4. Choose **Set Up**. The launcher checks the disc, and the game builds its code from it.
 5. When the launcher says "Ready to Play", choose **Play**.
 
 Keep the disc image where it is, because the game reads it each time you play.
@@ -42,7 +52,7 @@ Keep the disc image where it is, because the game reads it each time you play.
 - **Saves** are in `recompdata/hdd/E` in the game's folder. To open `recompdata/hdd`, choose
   **Game Settings**, then **Open** in the row **Saves**.
 - **To quit with a controller**, save in the game, press both sticks in and hold them for one
-  second. Then choose **Quit**. With a keyboard, press Alt+F4.
+  second. Then choose **Quit**. On Windows and Linux you can also press Alt+F4.
 - **On a GNOME desktop**, such as Ubuntu, RecompLauncher's Big Picture mode can stay hidden when
   the game closes. Press Alt+Tab to bring it back.
 
@@ -57,44 +67,72 @@ supported.
 
 ### What your computer needs
 
-| | Windows | Linux |
-| --- | --- | --- |
-| System | Windows 10 version 1703 or newer, 64 bit | Linux x64 with glibc 2.35 and the libstdc++ of GCC 12, or newer: Ubuntu 22.04, Debian 12 and newer distributions |
-| Processor | 64-bit Intel or AMD processor with SSE4.2 and POPCNT | 64-bit Intel or AMD processor with SSE4.2 and POPCNT |
-| Graphics card | Direct3D 11 or 12 with feature level 11_0, or Vulkan 1.3. Tested with a GeForce RTX 3090 Ti | Vulkan 1.3. Tested with a GeForce GTX 1650 |
-| Memory | Tested with 8 GB | Tested with 16 GB |
-| Free space | 1 GB free after the install, for the setup. A full disc image takes another 7.8 GB | 1 GB free after the install, for the setup. A full disc image takes another 7.8 GB |
+| | Windows | Linux | macOS |
+| --- | --- | --- | --- |
+| System | Windows 10 version 1703 or newer, 64 bit | Linux x64 with glibc 2.35 and the libstdc++ of GCC 12 or newer, such as Ubuntu 22.04 or Debian 12 | macOS 12 or newer |
+| Processor | Intel or AMD with SSE4.2 and POPCNT | Intel or AMD with SSE4.2 and POPCNT | Apple Silicon |
+| Graphics | Direct3D 11 or 12 with feature level 11_0, or Vulkan 1.3. Tested with a GeForce RTX 3090 Ti | Vulkan 1.3. Tested with a GeForce GTX 1650 | Metal. Tested on an M2 Pro |
+| Memory | Tested with 8 GB | Tested with 16 GB | Tested with 8 GB in a virtual machine |
 
-Nobody has looked for the slowest computer that runs the game.
-[docs/windows.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/windows.md) and
-[docs/linux.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/linux.md)
-have the details of each package.
+On Windows and Linux, leave 1 GB free after installation for setup. A full disc image takes
+another 7.8 GB on any system. Nobody has looked for the slowest computer that runs the game.
+
+See the package details for
+[Windows](https://github.com/julian-perge/urbz-recomp/blob/master/docs/windows.md),
+[Linux](https://github.com/julian-perge/urbz-recomp/blob/master/docs/linux.md) and
+[macOS](https://github.com/julian-perge/urbz-recomp/blob/master/docs/macos.md).
 
 ## Play without RecompLauncher
 
-1. Download the package for your system from the
-   [latest release](https://github.com/julian-perge/urbz-recomp/releases/latest) and unpack it.
+### Windows and Linux
 
-   | System | Package |
-   | --- | --- |
-   | Windows | `Urbz-<version>-windows-x64.zip` |
-   | Linux | `Urbz-<version>-linux-x64.tar.zst` |
-   | macOS 12 or newer, Apple Silicon | none yet: [build it from source](https://github.com/julian-perge/urbz-recomp/blob/master/docs/macos.md) |
+1. Open the [releases page](https://github.com/julian-perge/urbz-recomp/releases).
+   For v0.6.0-jp.2, see **Which version do I need?** above.
+   For v0.6.0-jp.3 or newer, download and unpack `Urbz-<version>-windows-x64.zip` on Windows or
+   `Urbz-<version>-linux-x64.tar.zst` on Linux.
+2. Start `Urbz.exe` on Windows or `./Urbz` on Linux.
+3. Choose **Change**, then **Disc image...** or **Folder...**, and select your disc.
+   You can also drop the disc image on the window or put it in `assets` before you start.
+4. Choose a preset or change individual settings, then press **PLAY**. The first PLAY builds
+   the game code from your disc. The package includes the compiler.
 
-2. Start `Urbz.exe` on Windows or `./Urbz` on Linux. The game's own launcher
-   opens.
-3. Choose **Change**, then **Disc image...** or **Folder...**, and select your disc. You can also
-   drop the disc image on the window, or put it in the `assets` folder of the package before you
-   start.
-4. Choose a preset (Recommended, Original Xbox or Steam Deck), or change single settings, then
-   press **PLAY**.
+Your saves are in `hdd/E` beside the program. To quit, press Alt+F4.
 
-The first PLAY builds the game code from your disc, and the launcher shows the progress. Windows
-and Linux packages hold the compiler for it. On macOS the first start asks macOS to install the
-Command Line Tools when they are missing. Later starts build nothing. The launcher asks before it
-starts a disc of another release.
+### Mac with Safari
 
-Your saves are in `hdd/E` beside the program. To quit on Windows or Linux, press Alt+F4.
+The Mac file comes with v0.6.0-jp.3 and every later release. These pictures show macOS 27.3.1.
+Apple cannot verify this app. Continue only if you trust the download.
+
+1. On the [releases page](https://github.com/julian-perge/urbz-recomp/releases),
+   choose `Urbz-<version>-macos-arm64.zip`. Allow the download in Safari.
+   Safari unpacks the zip into **Urbz-v0** in **Downloads**.
+2. Open that folder and double-click **Urbz**. When you see **"Urbz" Not Opened**,
+   choose **Done**.
+
+   ![Urbz Not Opened. Choose Done.](https://raw.githubusercontent.com/julian-perge/urbz-recomp/master/docs/images/mac-not-opened.png)
+
+3. Open **System Settings**, then **Privacy & Security**. Scroll down to **Security**.
+   Choose **Open Anyway** beside the message that "Urbz" was blocked.
+
+   ![Open Anyway beside the blocked app in Privacy & Security](https://raw.githubusercontent.com/julian-perge/urbz-recomp/master/docs/images/mac-open-anyway.png)
+
+4. Choose **Open Anyway** again and enter your Mac password. The game's own launcher opens.
+
+   ![Open Urbz? Choose Open Anyway.](https://raw.githubusercontent.com/julian-perge/urbz-recomp/master/docs/images/mac-confirm.png)
+
+5. Choose **Change**, then **Disc image...**. Select your disc image and press **PLAY**.
+   The app includes the compiler. Allow about 30 to 80 seconds for the first build on a clean Mac.
+
+Keep the disc image where it is. Next time, open **Urbz** directly.
+Your saves are in `~/Library/Application Support/Urbz/hdd/E`.
+To open that folder in Finder, choose **Go**, then **Go to Folder...** and paste the path.
+
+### Save and load your first Urb
+
+Choose **1 Player**, then **New Game**. Follow the prompts to create your Urb.
+After the rooftop tutorial, press Start, choose **Save** and select an empty slot.
+Next time, choose **1 Player**, then **Load Game**. Select that slot, choose your Urb
+and press Start. On a keyboard, press Enter for Start, use the arrow keys to move and Space to select.
 
 ## Status
 
@@ -104,13 +142,15 @@ A new game goes through Create-an-Urb to the rooftop where the city starts.
 | --- | --- |
 | Windows | 2026-12-25, Windows 11 with an RTX 3090 Ti. In Windows Sandbox, RecompLauncher installed a test package and set the game up from the disc. A new game was saved, closed and loaded again. |
 | Linux | 2026-12-25, Ubuntu 26.04 with a GTX 1650. The same steps worked in Big Picture with controller buttons. The player reached the apartment on 98th Ave. |
-| macOS | 2026-12-05, on an M2 Pro: a new game reaches the Create-an-Urb room, and START from a gamepad opens the main menu. |
+| macOS | Tested on macOS 15.6.1 and 27.3.1. On a clean 27.3.1 Mac, RecompLauncher installed a test app, built the game, loaded a save and kept it through an update. |
 
 Those runs used a virtual controller or the keyboard, and the sound was off. Nobody has tested a
 real controller, the sound, a long play session, an AMD card or a Steam Deck on this build.
 
 - If the game stops loading after **Create Urb**, close it and start again.
   The [release notes](https://github.com/julian-perge/urbz-recomp/blob/master/docs/release-notes.md#known-limits) have the details.
+- The modern HUD can show a question mark for missing letters. Its radio can cover the time
+  briefly after you load a save.
 - A screen wider than 16:9 gets a 16:9 picture with black bars. The game draws no wider view yet.
 - Texture packs, texture dumps and HDR work on Windows only. HDR needs the Direct3D 12 renderer.
 - macOS draws no point sprites.
@@ -122,8 +162,8 @@ is the record of the first bring-up.
 
 ## Controls
 
-The game reads an Xbox controller. Up to four controllers work, in the order they are plugged
-in. The keyboard and the mouse act as the first controller:
+With one controller, **2 Player** is grey in the main menu. The tests used one virtual
+controller. The keyboard and the mouse act as the first controller.
 
 | Keyboard / mouse | Pad | In game |
 | --- | --- | --- |
@@ -153,20 +193,29 @@ the keyboard always plays. **Mouse camera speed** sets how fast the camera follo
 
 ## Settings
 
-RecompLauncher shows the settings on the game's page. The game's own launcher does not open then.
+In RecompLauncher, open **Game Settings** on the game's page. From v0.6.0-jp.3,
+**Frame rate limit** under **Display** offers 30, 60, 120 and **Your display's rate**.
+Windows and Linux also offer 144, 240 and **No limit**. V-Sync can keep the game at your
+display's rate. The [clock and camera tests](https://github.com/julian-perge/urbz-recomp/blob/master/docs/frame-rate.md)
+show how the game plays at different limits.
+
 Set **HUD** to **Modern** for sharp text and meters or **Original** for the Xbox graphics.
 The modern HUD shows Xbox button names in the tutorial. For example, **[A]** means the A button
 on a controller or the space bar on a keyboard.
 
 **The game's own launcher** opens when you start the game without RecompLauncher. It has the pages
-Display, Graphics, Audio, Game, Controls and Launcher. Three presets set many settings at once.
-They are Recommended, Original Xbox and Steam Deck. The Game page turns the modern HUD on or off.
-When your disc is chosen, the launcher takes its logo, its background, a loading picture and its
-colours from the disc. The repository and the release hold none of them, so the launcher has a
-plain look until a disc is chosen.
-PLAY saves the settings to `settings.toml` beside the game. Under RecompLauncher that file is in
-`recompdata`. To start straight into the game, turn on **Skip the launcher** on the Launcher page.
-Hold Shift, or Back on a controller, while the game starts to see the launcher again.
+Display, Graphics, Audio, Game, Controls and Launcher. All three systems offer the **Recommended** and
+**Original Xbox** presets. Windows and Linux also offer **Steam Deck**.
+The Game page turns the modern HUD on or off.
+
+When you choose your disc, the launcher takes its logo, background, loading picture and colours
+from the disc. Until then the launcher has a plain look.
+
+PLAY saves `settings.toml` beside the game on Windows and Linux. On a Mac it goes in
+`~/Library/Application Support/Urbz`. RecompLauncher keeps it in `recompdata`
+on all three systems. In the game's own launcher, turn on **Skip the launcher** to
+start straight into the game. Hold Shift, or Back on a controller, while the game starts
+to see the launcher again.
 
 **F1** opens the settings panel in the game. **Apply** uses the rows at once, and **Save** also
 writes them to `settings.toml`.
@@ -178,7 +227,7 @@ writes them to `settings.toml`.
 | | Aspect ratio | auto, 4:3, 16:9, 16:10, 21:9, 32:9. The game draws a 4:3 or a 16:9 picture, and black bars fill the rest. A change between those two is complete after a restart |
 | | Ultrawide | no effect in this build: a shape wider than 16:9 gets a 16:9 picture with side bars |
 | | Vertical sync | on, off |
-| | Frame rate cap | unlimited, 30, 60, 72, 120, 144, 165, 240. The game runs at its real speed at each of them |
+| | Frame rate cap | unlimited, 30, 60, 72, 120, 144, 165, 240 |
 | | HDR, Paper white, Peak brightness | Windows only |
 | Quality | Render scale | 50% to 200% of the output height |
 | | Anisotropic filtering | as the game asks, 2x, 4x, 8x, 16x |
