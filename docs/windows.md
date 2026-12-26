@@ -74,5 +74,5 @@ On 2026-12-04, on a PC with a Ryzen 9 3950X and an RTX 3090 Ti:
 - The release zip of the `windows-cross` build built its game code at the first start and
   reached the title screen in Windows Sandbox, which has no Visual C++ redistributable.
 
-The checks did not cover a real controller, the sound or long play sessions.
+Not tested: a real controller, the sound, an AMD or Intel card, Windows 10, and long play sessions.
 [performance.md](performance.md) has the frame rates.

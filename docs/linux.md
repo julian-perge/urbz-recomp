@@ -45,8 +45,11 @@ The checks on 2026-12-25 ran on Ubuntu 26.04 with a Ryzen 9 5950X and a GTX 1650
   Pressing **Play** again worked. Six fresh starts with the newer SDK all passed that point.
   The cause is unknown.
 
-The checks used Xwayland. They did not cover native Wayland, a real controller, the sound, an AMD
-or Intel card on the current SDK, a Steam Deck or long play sessions.
+The game ran in a 1920x1080 window on a GNOME Wayland desktop. The logs do not say whether the
+window used native Wayland or Xwayland.
+
+Not tested: a real controller, the sound, an AMD or Intel card on the current SDK, a Steam Deck, and
+long play sessions.
 
 On the old SDK base the Linux build was walked from the title into Create-an-Urb on a PC with an
 AMD GPU, on Wayland and on Xwayland (2026-10-19).

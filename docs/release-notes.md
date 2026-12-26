@@ -24,9 +24,10 @@ again worked. The crash did not recur in six fresh starts with the newer SDK. Th
 Your saves stay in the folder `hdd` beside the program. To take them along, close the game and copy
 `hdd/E` into `recompdata/hdd`.
 
-`recompdata` is in the game's folder in RecompLauncher. The game makes `recompdata/hdd` when you
-choose **Play** for the first time. After that, the **Saves** button on the game's page opens it.
-Copy your saves before you save a new game, because the copy can replace a save in the same slot.
+`recompdata` is in the game's folder in RecompLauncher. The game makes `recompdata/hdd` when it
+starts for the first time after the setup. To open that folder, choose **Game Settings** on the
+game's page, then **Open** in the row **Saves**. Copy your saves before you save a new game, because
+the copy can replace a save in the same slot.
 
 Without RecompLauncher, copy `hdd/E` into the folder `hdd` beside the new program.
 
@@ -45,9 +46,9 @@ Without RecompLauncher, copy `hdd/E` into the folder `hdd` beside the new progra
 - A real controller. The tests used a virtual one.
 - The sound. The tests ran without it.
 - An AMD card and the Steam Deck.
-- A native Wayland window on Linux.
 - A long play session.
 
 When something breaks, open an
-[issue](https://github.com/julian-perge/urbz-recomp/issues) and add the log. The **Logs**
-button on the game's page in RecompLauncher opens its folder.
+[issue](https://github.com/julian-perge/urbz-recomp/issues) and add the log. To open its
+folder in RecompLauncher, choose **Game Settings** on the game's page, then **Open** in the row
+**Logs**.
