@@ -257,6 +257,24 @@ def clock_rate(game: camera.Game) -> float:
     return advanced / 60 / elapsed
 
 
+def set_limit(log: Path, panel: Path, cap: int) -> int:
+    """Return the log offset after the panel applies the limit."""
+    mark = log.stat().st_size
+    with panel.open("a", encoding="utf-8", newline="\n") as out:
+        out.write(f"open\nfps_cap={cap}\nvsync=0\napply\nclose\n")
+    end = time.monotonic() + 5
+    while time.monotonic() < end:
+        time.sleep(0.1)
+        with log.open("rb") as stream:
+            stream.seek(mark)
+            applied = stream.read()
+            if b"unknown panel command" in applied:
+                break
+            if b"panel command close" in applied:
+                return stream.tell()
+    raise WalkError(f"panel did not apply {LIMITS[cap]}")
+
+
 def speed(pid: int, panel: Path, evidence: Path) -> int:
     """Check the city clock and each complete SDK interval at every panel limit."""
     try:
@@ -269,19 +287,12 @@ def speed(pid: int, panel: Path, evidence: Path) -> int:
                 raise WalkError("the city HUD never appeared")
             game.tap("a")
         baseline = 0.0
-        reference = None
         passed = True
         print("Limit | fps | HUD minutes/s | game seconds/s (min to max)", flush=True)
         for cap, label in LIMITS.items():
-            mark = log.stat().st_size
-            with panel.open("a", encoding="utf-8", newline="\n") as out:
-                out.write(f"open\nfps_cap={cap}\nvsync=0\napply\nclose\n")
-            time.sleep(1)
+            mark = set_limit(log, panel, cap)
             with log.open("rb") as stream:
                 stream.seek(mark)
-                applied = stream.read().decode(errors="replace")
-                if "panel command close" not in applied or "unknown panel command" in applied:
-                    raise WalkError(f"panel did not apply {label}")
                 rate = clock_rate(game)
                 # The first speed line can include frames from the previous limit.
                 rows = SPEED_RE.findall(stream.read().decode(errors="replace"))[1:]
@@ -298,19 +309,19 @@ def speed(pid: int, panel: Path, evidence: Path) -> int:
                 f"{min(steps):.3f} to {max(steps):.3f}",
                 flush=True,
             )
-            if cap in (60, 144, 240):
-                try:
-                    numbers = camera.measure(game)
-                    (evidence / f"camera-{cap}.json").write_text(
-                        json.dumps(asdict(numbers)) + "\n", encoding="utf-8"
-                    )
-                    if cap == 60:
-                        reference = numbers
-                    elif reference:
-                        passed &= camera.compare(numbers, reference)
-                except camera.CheckError as failure:
-                    print(f"FAIL: camera at {label}: {failure}", flush=True)
-                    passed = False
+        # The Urb walks into the apartment during the clock checks. Keep the camera
+        # comparisons together so a change of room does not reframe a single limit.
+        reference = None
+        for cap in (60, 144, 240):
+            set_limit(log, panel, cap)
+            numbers = camera.measure(game)
+            (evidence / f"camera-{cap}.json").write_text(
+                json.dumps(asdict(numbers)) + "\n", encoding="utf-8"
+            )
+            if reference is None:
+                reference = numbers
+            else:
+                passed &= camera.compare(numbers, reference)
         return 0 if passed else 1
     except (WalkError, camera.CheckError, camera.drive.DriveError, OSError) as failure:
         print(f"FAIL: speed: {failure}", flush=True)

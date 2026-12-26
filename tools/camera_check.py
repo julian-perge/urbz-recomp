@@ -216,7 +216,17 @@ def measure(game: Game) -> Numbers:
         print(f"Camera holds: {moves}", flush=True)
         return statistics.fmean(moves)
 
-    dismiss(game)
+    # The game can reframe the camera as the Urb walks through a doorway.
+    # Wait for the target position at camera + 0x444 to settle before the first hold.
+    end = time.monotonic() + 20
+    while True:
+        dismiss(game)
+        target = game.ask("read", hex(camera + 0x444), "12")["bytes"]
+        time.sleep(1)
+        if target == game.ask("read", hex(camera + 0x444), "12")["bytes"]:
+            break
+        if time.monotonic() > end:
+            raise CheckError("the camera target did not settle")
     try:
         numbers = Numbers(game.fps(), mean_of(zoomed), mean_of(turned), menu_moves(game))
     finally:
