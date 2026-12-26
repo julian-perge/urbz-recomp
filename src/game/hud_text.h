@@ -52,15 +52,31 @@ inline const char* ButtonName(const char* tag) {
     return number < std::size(kButtons) ? kButtons[number] : nullptr;
 }
 
-// UTF-8 in buf, with a button as [A], an unknown tag as its own text in brackets, and
-// <COLOR_...> runs recorded as spans when asked for
+// UTF-8 in buf, with a button as [A], an unknown tag as its own text in brackets, and the coloured
+// words recorded as spans when asked for.
+//
+// sub_0001AD00 splits a text into words at blanks and tags, and a COLOR tag colours the one word that
+// follows it. The font of the dialogue has no picture for '_', which sub_00188660 then draws as a
+// blank, and its picture for '`' is a star. The star only decorates the word REPUTATION in front of
+// it, and the font of the modern HUD has none, so it is left out with the blank before it.
+//
+// The font of the modern HUD ends at U+00FF, so a mark above it becomes a plain one. The tagged texts
+// of the disc have three marks with a plain form.
 inline void ParseText(std::u16string_view text, char* buf, int cap, Span* spans, int* span_count) {
     int n = 0;
-    uint32_t colour = 0;
-    int span_start = -1;
+    uint32_t colour = 0;  // of the open word or else of the next one; 0 is the body colour
+    int word = -1;        // where the open word starts in buf
+    const auto end_word = [&] {
+        if (word < 0) return;
+        if (colour && n > word && spans && span_count && *span_count < 16)
+            spans[(*span_count)++] = {uint16_t(word), uint16_t(n - word), colour};
+        word = -1;
+        colour = 0;
+    };
     for (size_t i = 0; i < text.size() && n + 4 < cap; i++) {
         const uint32_t c = text[i];
         if (c == '<') {
+            end_word();
             char tag[32];
             uint32_t t = 0;
             for (i++; i < text.size() && t + 1 < sizeof tag; i++) {
@@ -72,35 +88,42 @@ inline void ParseText(std::u16string_view text, char* buf, int cap, Span* spans,
             if (IsEffect(tag)) continue;
             if (std::strncmp(tag, "COLOR_", 6) != 0) {
                 const char* button = ButtonName(tag);
+                word = n;
                 AppendUtf8(buf, n, cap, '[');
                 for (const char* p = button ? button : tag; *p; p++) AppendUtf8(buf, n, cap, uint32_t(*p));
                 AppendUtf8(buf, n, cap, ']');
+                end_word();
                 continue;
             }
-            const uint32_t argb = uint32_t(std::strtoul(tag + 6, nullptr, 16));
-            const uint32_t rgb = argb & 0xFFFFFFu;
-            // close the run that was open, if any
-            if (spans && span_count && span_start >= 0 && *span_count < 16) {
-                spans[*span_count].start = uint16_t(span_start);
-                spans[*span_count].length = uint16_t(n - span_start);
-                spans[*span_count].colour = colour;
-                (*span_count)++;
-            }
-            span_start = -1;
+            const uint32_t rgb = uint32_t(std::strtoul(tag + 6, nullptr, 16)) & 0xFFFFFFu;
             // white is the body colour: treat it as "no span" rather than a run of default text
             colour = (rgb == 0xFFFFFFu) ? 0u : rgb;
-            if (colour) span_start = n;
             continue;
         }
-        if (c == '\r') continue;
-        AppendUtf8(buf, n, cap, c);
+        if (c == '`') {
+            if (word < 0) {
+                while (n > 0 && buf[n - 1] == ' ') n--;
+                word = n;
+            }
+            continue;
+        }
+        if (c == ' ' || (c >= '\t' && c <= '\r')) {
+            end_word();
+            if (c != '\r') AppendUtf8(buf, n, cap, c);
+            continue;
+        }
+        if (word < 0) word = n;
+        switch (c) {
+            case '_': AppendUtf8(buf, n, cap, ' '); break;
+            case 0x2019: AppendUtf8(buf, n, cap, '\''); break;
+            case 0x201E: AppendUtf8(buf, n, cap, '"'); break;
+            case 0x2026:
+                for (int dot = 0; dot < 3; dot++) AppendUtf8(buf, n, cap, '.');
+                break;
+            default: AppendUtf8(buf, n, cap, c);
+        }
     }
-    if (spans && span_count && span_start >= 0 && *span_count < 16) {
-        spans[*span_count].start = uint16_t(span_start);
-        spans[*span_count].length = uint16_t(n - span_start);
-        spans[*span_count].colour = colour;
-        (*span_count)++;
-    }
+    end_word();
     buf[n] = '\0';
 }
 
