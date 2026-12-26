@@ -1191,7 +1191,7 @@ LAUNCHER_PRESETS = {
     for name, settings in windows_drive.LAUNCHER_PRESETS.items()
     if name != "Steam Deck"
 }
-LAUNCHER_BUILD_SHOT = "wait 1500\nshot launcher-build\n"
+LAUNCHER_BUILD_SHOT = "wait 1500\nexpect page build\nshot launcher-build\n"
 LAUNCHER_PLAY = "wait 800\nexpect play on\npad start\n"
 HIDDEN_TOOLS = (
     "/Library/Developer",
