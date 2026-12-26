@@ -56,9 +56,11 @@ Without RecompLauncher, copy the old `E` folder into the new `hdd` folder listed
   compiles shaders. In the test on Windows that happened twice. They are kept for the next start, and
   nothing is lost.
 - A screen wider than 16:9 gets a 16:9 picture with black bars.
+- On Windows with a high display scaling, such as 300%, RecompLauncher's setup window can hide its
+  buttons. Press Tab to reach them.
 - On a GNOME desktop, such as Ubuntu, RecompLauncher's Big Picture mode can stay hidden when the game
   closes. Press Alt+Tab to bring it back.
-- Texture packs and HDR work on Windows only.
+- Texture packs and HDR work on Windows only. HDR needs the Direct3D 12 renderer.
 - macOS draws no point sprites.
 
 ## What nobody has tested with v0.6.0-jp.3

@@ -158,14 +158,14 @@ Replace **open** with the result of that run before ticking the box.
 The runs were on 2026-12-26 with the packages of commit a72335c. The changes after it are texts only.
 On a 3840 x 2160 display the game draws 2880 x 2160 and widens it to 16:9. With **Render resolution** at
 200%, it draws 5760 x 4320.
-The game kept its normal speed at every frame rate: `speed` compared the HUD clock at all seven limits.
+In the runs of the table the game kept its normal speed at every frame rate. `speed` compared the HUD
+clock at all seven limits.
 Each controller walked its own Urb. **Cheat gnome** put a gnome into Central Station.
 Nobody tested a real controller or listened to the sound.
 
-On Windows, the first speed run after the setup failed. Direct3D 12 compiled shaders for 1.1 and 1.9 seconds
-inside the 60 fps sample, which every other limit is compared with. The table has the second run, with the
-compiled shaders kept.
-
+On Windows, the first speed run after the setup failed. Two frames took 1.1 and 1.9 seconds while
+Direct3D 12 compiled shaders. They fell into the 60 fps sample, which every other limit is compared
+with. The table has the second run, with the compiled shaders kept.
 
 ## The MinGW zip
 
