@@ -6,16 +6,19 @@ Start with the [system requirements](../README.md#what-your-computer-needs). On 
 the following items.
 
 - A Vulkan driver and the Vulkan loader.
-- `zstd` to unpack the tarball without RecompLauncher. Run `tar --zstd -xf Urbz-*-linux-x64.tar.zst`.
+- `zstd` to unpack the tarball without RecompLauncher. Run `tar --zstd -xf` with the name of the
+  file that you downloaded.
 - Your own disc image of the game.
 
 The build is native: Vulkan and SDL3, no Wine. Wayland and X11 both go through SDL3.
 
 ## The package
 
-`Urbz-<version>-linux-x64.tar.zst` of the
+The Linux file of the
 [latest release](https://github.com/julian-perge/urbz-recomp/releases/latest) unpacks to the
-folder `Urbz-linux-x64`. It contains the following files.
+folder `Urbz-linux-x64`. From v0.6.0-jp.3 on, its name is `Urbz-<version>-linux-x64.tar.zst`. In
+v0.6.0-jp.2 it is `Urbz-linux-x64.tar.zst`. The folder of v0.6.0-jp.3 and newer contains these
+files.
 
 - `Urbz`, the game without its translated code
 - `assets/`, the folder for your disc image or the extracted disc files

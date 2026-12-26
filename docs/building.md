@@ -118,9 +118,15 @@ first run builds that compiler, which takes about 10 minutes. [macos.md](macos.m
 Each check prints PASS or FAIL lines and exits 0 only when every criterion passed. The game
 checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evidence`.
 
+Run `speed` separately on macOS, Windows or Linux. It walks a new game to the city once and sets the
+seven frame rate limits in the F1 panel. At each limit it compares two clocks. The rate of the HUD
+clock must stay within 5% of its rate at 60 fps, and the log must show 0.99 to 1.01 game seconds
+per real second. At 60, 144 and 240 fps it also measures the camera's zoom and turn and the
+repeats of the pause menu.
+
 ### tools/check_linux.sh
 
-`tools/check_linux.sh [build|scene|all]` checks the native x64 build on Linux.
+`tools/check_linux.sh [build|scene|speed|all]` checks the native x64 build on Linux.
 
 - `build` checks the SHA-1 of `assets/default.xbe`, runs `./build.sh` and checks that the x86-64
   ELF executable was built for that XBE and holds none of the translated game code.
@@ -132,7 +138,7 @@ checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evid
 
 ### tools/check_macos.sh
 
-`tools/check_macos.sh [build|scene|pad|display|firststart|interrupt|update|tools|package|all]`.
+`tools/check_macos.sh [build|scene|speed|pad|display|firststart|interrupt|update|tools|package|all]`.
 Every mode but `build` needs `uv` and starts the game for some minutes. The checks start the game
 without the launcher (`XBE_SKIP_LAUNCHER=1`), except `package`. The first start of `firststart`
 skips it with `skip_launcher = true` in `settings.toml`, so the page that asks whether to start the
@@ -193,7 +199,7 @@ evidence folder. `ab` and `verify` go on from the room to the city with scripted
 
 ### tools/check_windows.sh
 
-`tools/check_windows.sh [build|city|scene|display|launcher|perf|ab|all]`, from MSYS2 or Git Bash
+`tools/check_windows.sh [build|city|scene|speed|display|launcher|perf|ab|all]`, from MSYS2 or Git Bash
 after `build.bat`.
 
 - `build`: `out/build/release/Urbz.exe` exists, was made from `assets/default.xbe` and has its
@@ -292,7 +298,7 @@ Environment variables for test runs. Unset is the normal path.
 | `XBE_CAPTURE_DIR=<folder>` | F3 saves one frame capture into a new subfolder of the folder, named by the time of day: `final.bmp` and `frame.txt`, the list of the frame's draws. A relative path is taken from the executable's folder |
 | `XBE_CAPTURE_EVERY=<n>` | captures every nth frame without a key press, until the capture folder holds a file named `pause` |
 | `XBE_CAPTURE_PRESENT=1` | each capture of the Vulkan renderer also holds `present.bmp`, the picture as the window gets it, with the bars and the F1 panel |
-| `XBE_VIRTUAL_PAD=<file>` | SDL attaches a virtual gamepad. The first line of the file sets its state, and the game applies it again each time its `seq=` number changes (not on Windows) |
+| `XBE_VIRTUAL_PAD=<file>` | SDL attaches a virtual gamepad. The first line of the file sets its state, and the game applies it again each time its `seq=` number changes |
 | `XBE_VIRTUAL_PAD2=<file>` | SDL attaches a second virtual gamepad. Set `XBE_VIRTUAL_PAD` too and use a separate file in the same format for each pad. |
 | `XBE_PAD_TRACE=1` | logs each change of the XINPUT state that the game reads |
 | `XBE_NO_SHADER_CACHE=1` | the Vulkan and Direct3D 12 renderers neither read nor write `shadercache/` beside the executable |
