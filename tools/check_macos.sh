@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Proof that the native macOS build exists, runs the owner's disc and reads a gamepad.
 #
-#   tools/check_macos.sh [build|scene|pad|display|firststart|interrupt|tools|update|package|all]     (default: all)
+#   tools/check_macos.sh [build|scene|speed|pad|display|firststart|interrupt|tools|update|package|all]     (default: all)
 #
 # build  ./build.sh with no argument exits 0, and the built Urbz is a Mach-O executable that
 #        was made from assets/default.xbe. It holds none of the game's translated code, loads
 #        no library from Homebrew and runs on macOS 12.
+# speed  Walk to the city once. Compare the HUD clock and SDK speed at all seven limits,
+#        plus zoom, turn and pause menu repeats at 60, 144 and 240 fps.
 # scene  The built game boots that XBE, is walked from the boot movies into the Create-an-Urb
 #        room through its bridge (XBE_BRIDGE), and the frame it presents there is a lit 3D scene.
 #        The frame is written to <evidence>/scene.png.
@@ -154,7 +156,7 @@ check_package() {
 
 case "$MODE" in
     build) check_build ;;
-    scene) run_driver scene ;;
+    scene|speed) run_driver "$MODE" ;;
     firststart) run_driver firststart ;;
     interrupt) run_driver interrupt ;;
     tools) run_driver tools ;;
@@ -175,7 +177,7 @@ case "$MODE" in
         exit "$rc"
         ;;
     *)
-        echo "usage: tools/check_macos.sh [build|scene|pad|display|firststart|interrupt|tools|update|package|all]" >&2
+        echo "usage: tools/check_macos.sh [build|scene|speed|pad|display|firststart|interrupt|tools|update|package|all]" >&2
         echo "       tools/check_macos.sh ab|verify [options]   (tools/macos_drive.py --help lists them)" >&2
         exit 2
         ;;

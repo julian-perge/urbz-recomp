@@ -11,21 +11,26 @@ The walk talks to the game through its bridge (the game runs with XBE_BRIDGE=1) 
 sdk/tools/xbe-drive.py. It presses and waits until the named states of tools/states.toml hold, or
 those of the file URBZ_STATES names. Each press stops at the frame its state holds, so the walk
 takes as long as the game does. The UP presses on the new game question have no state: they are
-counted, and fixed lengths are frames of the game. Every xbe-drive call and its reply go to the
-log. The drive scripts import this module and start the game themselves. Run alone, it walks the
-game that already runs as process N.
+counted. Waits have real-time deadlines even when the frame rate changes. Every xbe-drive call
+and its reply go to the log. The drive scripts import this module and start the game themselves.
+Run alone, it walks the game that already runs as process N.
 """
 
 import argparse
 import json
 import os
+import re
+import statistics
+import struct
 import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, TextIO
+
+import camera_check as camera
 
 REPO = Path(__file__).resolve().parent.parent
 DRIVE = REPO / "sdk" / "tools" / "xbe-drive.py"
@@ -44,14 +49,14 @@ class WalkError(Exception):
 class Press:
     button: str
     state: str
-    gap_frames: int
-    tries: int
+    gap: float
+    seconds: int
 
 
 @dataclass(frozen=True)
 class Wait:
     state: str
-    frames: int
+    seconds: int
 
 
 @dataclass(frozen=True)
@@ -62,22 +67,22 @@ class Tap:
 
 @dataclass(frozen=True)
 class Hold:
-    frames: int
+    seconds: int
 
 
 type Step = Press | Wait | Tap | Hold
 
 TO_ROOM: tuple[Step, ...] = (
-    Press("start", "title", 22, 240),
-    Press("start", "main_menu", 90, 20),
-    Press("a", "new_game", 90, 20),
-    Press("a", "confirm_new_game", 90, 20),
+    Press("start", "title", 0.37, 120),
+    Press("start", "main_menu", 1.5, 32),
+    Press("a", "new_game", 1.5, 32),
+    Press("a", "confirm_new_game", 1.5, 32),
     Tap("up", 5),
-    Press("a", "select_urb", 300, 3),
-    Press("a", "style_list", 90, 20),
-    Wait("no_loading_screen", 600),
-    Press("a", "cas_room", 150, 20),
-    Hold(60),
+    Press("a", "select_urb", 5, 15),
+    Press("a", "style_list", 1.5, 32),
+    Wait("no_loading_screen", 10),
+    Press("a", "cas_room", 2.5, 52),
+    Hold(1),
 )
 
 
@@ -144,27 +149,32 @@ class Bridge:
 
 def take(bridge: Bridge, step: Step) -> str:
     match step:
-        case Wait(state, frames):
-            reply = bridge.call("wait", "--until", state, "--frames", str(frames))
-            if reply.get("matched") is not True:
-                raise WalkError(f"state {state} did not match in {frames} frames")
-            return f"{state} after {reply.get('frames')} frames"
-        case Press(button, state, gap_frames, tries):
-            for n in range(1, tries + 1):
-                held = ("press", button, "--frames", str(PRESS_FRAMES), "--until", state)
-                if bridge.matched(*held) or bridge.matched(
-                    "wait", "--until", state, "--frames", str(gap_frames)
-                ):
+        case Wait(state, seconds):
+            end = time.monotonic() + seconds
+            while time.monotonic() < end:
+                if bridge.matched("wait", "--until", state, "--frames", "30"):
+                    return state
+            raise WalkError(f"state {state} did not match in {seconds} s")
+        case Press(button, state, gap, seconds):
+            end = time.monotonic() + seconds
+            n = 0
+            while time.monotonic() < end:
+                n += 1
+                if bridge.matched("press", button, "--frames", str(PRESS_FRAMES), "--until", state):
                     return f"{state} after {n} presses of {button}"
-            raise WalkError(f"state {state} did not match after {tries} presses of {button}")
+                next_press = min(end, time.monotonic() + gap)
+                while time.monotonic() < next_press:
+                    if bridge.matched("wait", "--until", state, "--frames", str(GAP_FRAMES)):
+                        return f"{state} after {n} presses of {button}"
+            raise WalkError(f"state {state} did not match in {seconds} s after {n} presses")
         case Tap(button, times):
             for _ in range(times):
                 bridge.call("press", button, "--frames", str(PRESS_FRAMES))
-                bridge.call("press", "none", "--frames", str(GAP_FRAMES))
+                time.sleep(0.25)
             return f"{times} presses of {button}"
-        case Hold(frames):
-            bridge.call("press", "none", "--frames", str(frames))
-            return f"{frames} frames with no button"
+        case Hold(seconds):
+            time.sleep(seconds)
+            return f"{seconds} s with no button"
 
 
 def walk(bridge: Bridge, steps: Iterable[Step]) -> None:
@@ -188,6 +198,134 @@ def walk_to_room(
         return False
     print("PASS: Create-an-Urb room", flush=True)
     return True
+
+
+SPEED_RE = re.compile(r"speed: ([\d.]+) game seconds per second at ([\d.]+) fps")
+LIMITS = {
+    60: "60",
+    30: "30",
+    120: "120",
+    144: "144",
+    240: "240",
+    1: "Your display's rate",
+    0: "No limit",
+}
+
+
+def hud_clock(game: camera.Game) -> int:
+    # src/game/hud_state.cpp: hour and minute of the HUD clock. The next word counts
+    # seconds, from 0 to 59 before the minute changes. Read them in one bridge reply.
+    clock = game.u32(0x2EDF60)
+    raw = bytes.fromhex(game.ask("read", hex(clock + 0x14), "14")["bytes"])
+    hour, minute, second = struct.unpack("<H8xHH", raw)
+    if hour >= 24 or minute >= 60 or second >= 60:
+        raise WalkError(f"invalid HUD clock {hour}:{minute}:{second}")
+    return hour * 3600 + minute * 60 + second
+
+
+def clock_rate(game: camera.Game) -> float:
+    """Count HUD minutes over 40 seconds of play, omitting messages and their dismissal."""
+    elapsed = advanced = 0.0
+    last = moved = time.monotonic()
+    end = last + 90
+    previous = None
+    while elapsed < 40:
+        if time.monotonic() > end:
+            raise WalkError("the city HUD was not available for 40 seconds")
+        if camera.message(game):
+            previous = None
+            camera.dismiss(game)
+        elif not camera.hud_visible(game):
+            previous = None
+        else:
+            current = hud_clock(game)
+            now = time.monotonic()
+            if previous is not None:
+                delta = (current - previous) % 86400
+                advanced += delta
+                elapsed += now - last
+                if delta:
+                    moved = now
+                elif now - moved > 2:
+                    raise WalkError("the HUD clock stood still")
+            else:
+                moved = now
+            previous, last = current, now
+        time.sleep(0.1)
+    if not advanced:
+        raise WalkError("the HUD clock did not advance")
+    return advanced / 60 / elapsed
+
+
+def set_limit(log: Path, panel: Path, cap: int) -> int:
+    """Return the log offset after the panel applies the limit."""
+    mark = log.stat().st_size
+    with panel.open("a", encoding="utf-8", newline="\n") as out:
+        out.write(f"open\nfps_cap={cap}\nvsync=0\napply\nclose\n")
+    end = time.monotonic() + 5
+    while time.monotonic() < end:
+        time.sleep(0.1)
+        with log.open("rb") as stream:
+            stream.seek(mark)
+            applied = stream.read()
+            if b"unknown panel command" in applied:
+                break
+            if b"panel command close" in applied:
+                return stream.tell()
+    raise WalkError(f"panel did not apply {LIMITS[cap]}")
+
+
+def speed(pid: int, panel: Path, evidence: Path) -> int:
+    """Check the city clock and each complete SDK interval at every panel limit."""
+    try:
+        game = camera.Game(pid)
+        log = Path(game.ask("status")["log"])
+        # Advance through the Power Social tutorial until the city HUD appears.
+        end = time.monotonic() + 120
+        while not camera.hud_visible(game):
+            if time.monotonic() > end:
+                raise WalkError("the city HUD never appeared")
+            game.tap("a")
+        baseline = 0.0
+        passed = True
+        print("Limit | fps | HUD minutes/s | game seconds/s (min to max)", flush=True)
+        for cap, label in LIMITS.items():
+            mark = set_limit(log, panel, cap)
+            with log.open("rb") as stream:
+                stream.seek(mark)
+                rate = clock_rate(game)
+                # The first speed line can include frames from the previous limit.
+                rows = SPEED_RE.findall(stream.read().decode(errors="replace"))[1:]
+            if not rows:
+                raise WalkError(f"no full speed interval at {label}")
+            steps = [float(step) for step, _ in rows]
+            fps = statistics.fmean(float(f) for _, f in rows)
+            if cap == 60:
+                baseline = rate
+            good = abs(rate - baseline) <= 0.05 * baseline and all(0.99 <= s <= 1.01 for s in steps)
+            passed &= good
+            print(
+                f"{'PASS' if good else 'FAIL'}: {label} | {fps:.1f} | {rate:.4f} | "
+                f"{min(steps):.3f} to {max(steps):.3f}",
+                flush=True,
+            )
+        # The Urb walks into the apartment during the clock checks. Keep the camera
+        # comparisons together so a change of room does not reframe a single limit.
+        reference = None
+        for cap in (60, 144, 240):
+            set_limit(log, panel, cap)
+            numbers = camera.measure(game)
+            (evidence / f"camera-{cap}.json").write_text(
+                json.dumps(asdict(numbers)) + "\n", encoding="utf-8"
+            )
+            if reference is None:
+                reference = numbers
+            else:
+                passed &= camera.compare(numbers, reference)
+        return 0 if passed else 1
+    except (WalkError, camera.CheckError, camera.drive.DriveError, OSError) as failure:
+        print(f"FAIL: speed: {failure}", flush=True)
+        return 1
 
 
 def main() -> int:

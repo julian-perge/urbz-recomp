@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "cpu/x86_ops.h"
+#include "gpu/backend_common.h"
 #include "xdk/hle.h"
 
 // the frame step the engine is working with, seconds, published by sub_0018E360 below
@@ -80,6 +81,7 @@ X86_FUNC(sub_0018E360) {
     X86_MEM32(0x358898u) = X86_MEM32(0x358898u) + uint32_t(ticks);
     ctx.eax = uint32_t(ticks);
     g_dt.store(dt, std::memory_order_relaxed);
+    gpu::LogGameSpeed(dt);
     ctx.esp += 8;  // ret 4
 }
 

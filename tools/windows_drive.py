@@ -7,7 +7,7 @@
 
   windows_drive.py city --bin EXE --stage DIR --evidence DIR --renderer vulkan|d3d12|d3d11
                         [--env NAME=VALUE ...]
-  windows_drive.py scene --bin EXE --stage DIR --evidence DIR --renderer R [--env NAME=VALUE ...]
+  windows_drive.py scene|speed --bin EXE --stage DIR --evidence DIR --renderer R
   windows_drive.py perf --bin EXE --stage DIR --evidence DIR --renderer R
                         [--label NAME] [--settle S] [--seconds S] [--uncapped] [--draws N]
                         [--env NAME=VALUE ...]
@@ -712,6 +712,29 @@ def room_frame(game: Game, shot: Path) -> bool:
     say(f"PASS: the frame of the Create-an-Urb room is a picture ({text})")
     say(f"PASS: wrote {shot}")
     return True
+
+
+def speed(args: argparse.Namespace) -> int:
+    evidence = Path(args.evidence)
+    stage = Path(args.stage).resolve()
+    panel = stage / "panel.txt"
+    env = {
+        "URBZ_PANEL": str(panel),
+        "XBE_BRIDGE": "1",
+        "XBE_PERF": "1",
+        "XBE_VIRTUAL_PAD": str(stage / "pad.txt"),
+    }
+    env.update(switches(args))
+    game = Game(args.bin, stage, args.renderer, env, evidence=evidence)
+    try:
+        if walk_to_city(game) is None:
+            return 1
+        game.pause_captures(True)
+        return scene_walk.speed(game.proc.pid, panel, evidence)
+    finally:
+        game.stop()
+        if game.log.exists():
+            shutil.copy2(game.log, evidence / "speed.log")
 
 
 def scene(args: argparse.Namespace) -> int:
@@ -2185,7 +2208,7 @@ def draws_with(game: Game, renderer: str) -> bool:
 def main() -> int:
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="mode", required=True)
-    for mode in ("city", "scene", "perf"):
+    for mode in ("city", "scene", "speed", "perf"):
         p = sub.add_parser(mode)
         p.add_argument("--bin", required=True)
         p.add_argument("--stage", required=True)
@@ -2230,6 +2253,7 @@ def main() -> int:
     modes = {
         "city": city,
         "scene": scene,
+        "speed": speed,
         "perf": perf,
         "ab": ab,
         "display": display,
