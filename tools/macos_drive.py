@@ -27,9 +27,9 @@ update  Changes files of the compiler folder after a first start, as a newer rel
        what changed: one file for a new build of the executable, every file for a changed header.
 display  Walks to the Create-an-Urb room and changes the aspect ratio, ultrawide and resolution rows
        of the F1 panel there (URBZ_PANEL). Checks the place and size of the picture in the window
-       after each change (XBE_CAPTURE_PRESENT), that the panel has no HDR row, that an hdr setting
-       is logged as without effect, and that Save writes the rows to settings.toml and keeps the
-       HDR keys.
+       after each change (XBE_CAPTURE_PRESENT), that the panel has no HDR row and names fps_cap = 1
+       as RecompLauncher does, that an hdr setting is logged as without effect, and that Save writes
+       the rows to settings.toml and keeps the HDR keys.
 
 --bin is the program that build.sh made, or the one in the app that release.sh packed. An app gets a
 folder for its data in the stage (RECOMPLAUNCHER_DATA), as RecompLauncher gives it one.
@@ -1613,6 +1613,14 @@ def saved(stage: Path, want: list[str]) -> bool:
     return True
 
 
+def launcher_name(key: str, value: str) -> str:
+    """The words of RecompLauncher for a value of settings.toml."""
+    manifest = Path(__file__).parent / "release" / "recomplauncher-macos.json"
+    rows = json.loads(manifest.read_text("utf-8"))["settings"]
+    choices = (choice for row in rows for choice in row.get("choices", []))
+    return next(choice["label"] for choice in choices if choice["set"] == {key: value})
+
+
 def display(args: argparse.Namespace) -> int:
     stage = Path(args.stage).resolve()
     evidence = Path(args.evidence) / "display"
@@ -1643,7 +1651,7 @@ def display(args: argparse.Namespace) -> int:
         if not measure(game, setting, width, height, evidence / "01-start.png"):
             return 1
 
-        if not panel.send("open"):
+        if not panel.send("open", "fps_cap=1", "apply", "close", "open"):
             say("FAIL: the game did not open the settings panel")
             return 1
         rows = None
@@ -1666,6 +1674,11 @@ def display(args: argparse.Namespace) -> int:
             "PASS: the settings panel draws Aspect ratio and Ultrawide and no HDR row:"
             f" {', '.join(labels)}"
         )
+        named = re.findall(r"overlay: the Frame rate cap row says: (.*)", game.text())
+        if not named or named[-1] != launcher_name("fps_cap", "1"):
+            say(f"FAIL: RecompLauncher has another name for fps_cap = 1 than the panel: {named}")
+            return 1
+        say(f"PASS: the settings panel names fps_cap = 1 as RecompLauncher does: {named[-1]}")
         if (shot := fresh_present(game)) is None:
             say("FAIL: no capture of the window with the settings panel")
             return 1
@@ -1697,6 +1710,7 @@ def display(args: argparse.Namespace) -> int:
             f"ultrawide = {ultrawide}",
             f"width = {width}",
             f"height = {height}",
+            "fps_cap = 1",
             "hdr = 'on'",
             "hdr_paper_white = 250",
             "hdr_peak = 600",
