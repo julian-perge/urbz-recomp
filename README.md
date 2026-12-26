@@ -52,7 +52,8 @@ Keep the disc image where it is, because the game reads it each time you play.
 - **Saves** are in `recompdata/hdd/E` in the game's folder. To open `recompdata/hdd`, choose
   **Game Settings**, then **Open** in the row **Saves**.
 - **To quit with a controller**, save in the game, press both sticks in and hold them for one
-  second. Then choose **Quit**. On Windows and Linux you can also press Alt+F4.
+  second. Then choose **Quit**. With a keyboard, press
+  Alt+F4 on Windows and Linux, or Command+Q on a Mac.
 - **On a GNOME desktop**, such as Ubuntu, RecompLauncher's Big Picture mode can stay hidden when
   the game closes. Press Alt+Tab to bring it back.
 
@@ -126,6 +127,7 @@ Apple cannot verify this app. Continue only if you trust the download.
 Keep the disc image where it is. Next time, open **Urbz** directly.
 Your saves are in `~/Library/Application Support/Urbz/hdd/E`.
 To open that folder in Finder, choose **Go**, then **Go to Folder...** and paste the path.
+To quit, press Command+Q.
 
 ### Save and load your first Urb
 
@@ -227,7 +229,7 @@ writes them to `settings.toml`.
 | | Aspect ratio | auto, 4:3, 16:9, 16:10, 21:9, 32:9. The game draws a 4:3 or a 16:9 picture, and black bars fill the rest. A change between those two is complete after a restart |
 | | Ultrawide | no effect in this build: a shape wider than 16:9 gets a 16:9 picture with side bars |
 | | Vertical sync | on, off |
-| | Frame rate cap | unlimited, 30, 60, 72, 120, 144, 165, 240 |
+| | Frame rate cap | unlimited, 30, 60, 72, 120, 144, 165, 240, and from v0.6.0-jp.3 your display's rate |
 | | HDR, Paper white, Peak brightness | Windows only |
 | Quality | Render scale | 50% to 200% of the output height |
 | | Anisotropic filtering | as the game asks, 2x, 4x, 8x, 16x |
