@@ -36,6 +36,8 @@ from typing import Any
 HUD = 0x35A740
 # 0x3C60A reads player one's camera, sub_0001FC20 changes distance, sub_0001F970 yaw.
 CAMERA = 0x35A95C
+# At 0x1F592 the update skips both stick handlers while the director owns the camera.
+DIRECTOR = 0x35A9C8
 DISTANCE = 0x450
 YAW = 0x454
 # sub_0001D530 resets the held direction's accumulator at each repeat.
@@ -46,6 +48,7 @@ TURN_S = 0.5
 MENU_S = 1.0
 # One hold can catch one frame more or less than its time, so the mean of these holds counts.
 HOLDS = 5
+MAX_REPEATS = 10
 WAIT_S = 10
 
 PATH_RE = re.compile(r"input: virtual pad attached, states come from (.+)")
@@ -54,6 +57,10 @@ STATE_RE = re.compile(r"\[\s*([\d.]+)\] input: virtual pad seq=(\d+) ")
 
 class CheckError(Exception):
     """The game is not in a state that the check can measure."""
+
+
+class InterruptedHoldError(Exception):
+    """The director or a message took control during a camera measurement."""
 
 
 def load_drive() -> ModuleType:
@@ -86,6 +93,7 @@ class Game:
         self.pad = Path(path[1].strip())
         self.seq = 0
         self.line = 0
+        self.repeats = 0
 
     def ask(self, *words: str) -> dict[str, Any]:
         return drive.ask(self.session, list(words), WAIT_S)
@@ -113,10 +121,25 @@ class Game:
                     return float(taken[1])
         raise CheckError(f"the game did not take a state from {self.pad}")
 
+    def camera_busy(self) -> bool:
+        director = self.u32(DIRECTOR)
+        return bool(director and self.u32(director + 0x160)) or message(self)
+
+    def require_control(self) -> None:
+        if self.camera_busy():
+            raise InterruptedHoldError
+
+    def wait_in_control(self, seconds: float) -> None:
+        end = time.monotonic() + seconds
+        self.require_control()
+        while (remaining := end - time.monotonic()) > 0:
+            time.sleep(min(0.01, remaining))
+            self.require_control()
+
     def hold_for(self, state: str, seconds: float) -> float:
-        """Hold a state for about that long. Returns how long the game held it."""
+        """Time the stick hold, checking for a takeover even if it ends before release."""
         began = self.hold(state)
-        time.sleep(seconds)
+        self.wait_in_control(seconds)
         return self.hold("buttons=") - began
 
     def tap(self, button: str) -> None:
@@ -153,10 +176,11 @@ def zoomed(game: Game, camera: int) -> float:
     game.hold("ry=-32768")
     end = time.monotonic() + WAIT_S
     while game.f32(camera + DISTANCE) != nearest:
+        game.require_control()
         if time.monotonic() > end:
             raise CheckError("the camera did not zoom in to its nearest view")
     game.hold("buttons=")
-    time.sleep(0.25)  # give the stick the same neutral time at each limit
+    game.wait_in_control(0.25)  # give the stick the same neutral time at each limit
     held = game.hold_for("ry=32767", ZOOM_S)
     game.ask("press", "none", "4")
     return (game.f32(camera + DISTANCE) - nearest) * ZOOM_S / held
@@ -207,13 +231,25 @@ def measure(game: Game) -> Numbers:
 
     def mean_of(how_far: Callable[[Game, int], float]) -> float:
         moves = []
+        before = game.repeats
         while len(moves) < HOLDS:
-            dismiss(game)
-            move = how_far(game, camera)
-            # A message that opened during the hold stops the game.
-            if not message(game):
-                moves.append(move)
-        print(f"Camera holds: {moves}", flush=True)
+            deadline = time.monotonic() + 20
+            while game.camera_busy():
+                if time.monotonic() > deadline:
+                    raise CheckError("the player did not regain control of the camera")
+                dismiss(game)
+                time.sleep(0.05)
+            try:
+                move = how_far(game, camera)
+                game.require_control()
+            except InterruptedHoldError:
+                game.hold("buttons=")
+                game.repeats += 1
+                if game.repeats > MAX_REPEATS:
+                    raise CheckError(f"{game.repeats} interrupted camera holds") from None
+                continue
+            moves.append(move)
+        print(f"Camera holds: {moves}, repeated {game.repeats - before}", flush=True)
         return statistics.fmean(moves)
 
     # The game can reframe the camera as the Urb walks through a doorway.
