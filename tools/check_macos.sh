@@ -16,8 +16,9 @@
 # display     The game is walked into the Create-an-Urb room, and the aspect ratio, ultrawide and
 #        resolution rows of the F1 panel are changed there (URBZ_PANEL). After each change the
 #        picture in the window (XBE_CAPTURE_PRESENT) must have the place and size that the
-#        settings give it. The panel must have no HDR row, an hdr setting must be logged as
-#        without effect, and Save must write the rows to settings.toml and keep the HDR keys.
+#        settings give it. The panel must have no HDR row and must name fps_cap = 1 as
+#        RecompLauncher does, an hdr setting must be logged as without effect, and Save must write
+#        the rows to settings.toml and keep the HDR keys.
 # firststart  The game as a player gets it: the executable and the compiler folder, with no
 #        game code library. It must build the library from assets/ behind its progress window,
 #        start on A from the gamepad, reach the Create-an-Urb room, and build nothing on the

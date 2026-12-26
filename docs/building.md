@@ -147,7 +147,8 @@ game still shows after the build. `URBZ_BIN` names another program for `scene`, 
 - `pad`: START from a virtual SDL gamepad takes the game from the title to the main menu.
 - `display`: in the Create-an-Urb room the aspect ratio, ultrawide and resolution rows of the F1
   panel are changed, and after each change the picture in the window has the place and size that
-  the settings give it. The panel has no HDR row, and Save writes the rows to `settings.toml`.
+  the settings give it. The panel has no HDR row and names `fps_cap = 1` as RecompLauncher does,
+  and Save writes the rows to `settings.toml`.
 - `firststart`: the executable with the `compiler` folder and no library builds the library
   behind its progress window, starts on A from the gamepad, reaches the Create-an-Urb room, and
   builds nothing on the second start.
