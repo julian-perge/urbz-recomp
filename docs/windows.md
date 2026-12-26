@@ -2,33 +2,34 @@
 
 ## What you need
 
-- Windows 10 or newer, 64 bit.
-- A graphics card with Direct3D 12, Direct3D 11 or Vulkan.
-- Your own disc image of the game.
+The [README](../README.md#what-your-computer-needs) has the list. You also need your own
+disc image of the game.
 
 The package needs no Visual C++ redistributable: it carries the runtime DLLs.
 
 ## The package
 
-`Urbz.zip` of release
-[v0.6.0-jp.2](https://github.com/julian-perge/urbz-recomp/releases/tag/v0.6.0-jp.2) holds:
+The [latest release](https://github.com/julian-perge/urbz-recomp/releases/latest) includes
+`Urbz-<version>-windows-x64.zip`. It contains the following files.
 
 - `Urbz.exe`, the game without its translated code
 - `assets/`, the empty folder for your disc image or the extracted disc files
-- `compiler/`, with `clang.exe`, `lld-link.exe` and `xbe_recomp.exe`. The first PLAY translates
-  the game's code from your disc and compiles it with them
+- `compiler/`, with `clang.exe`, `lld-link.exe` and `xbe_recomp.exe`. The setup in RecompLauncher,
+  or the first PLAY without it, translates the game's code from your disc and compiles it with them
+- `recomplauncher.json`, which tells RecompLauncher how to set the game up
 - `dxcompiler.dll` and `dxil.dll` (the DirectX Shader Compiler), and the Visual C++ runtime DLLs
 - `README.md` and `THIRD_PARTY.txt`
 
 A second package, `Urbz-win64-mingw.zip`, can be built with MSYS2 and nothing from
-Visual Studio. Release v0.6.0-jp.2 does not have it. [building.md](building.md#windows-with-mingw)
+Visual Studio. No release has it. [building.md](building.md#windows-with-mingw)
 has the steps.
 
 ## Renderer
 
-The **Renderer** setting on the Graphics page of the launcher (`renderer` in `settings.toml`)
-chooses Direct3D 12, Direct3D 11 or Vulkan. The default is Direct3D 12 where it runs, else
-Direct3D 11. A renderer that fails to start gives way to the others.
+The **Renderer** setting (`renderer` in `settings.toml`) is under Advanced on the game's page in
+RecompLauncher, and on the Graphics page of the game's own launcher. It chooses Direct3D 12,
+Direct3D 11 or Vulkan. The default is Direct3D 12 where it runs, else Direct3D 11. A renderer that
+fails to start gives way to the others.
 
 ## HDR
 
@@ -46,16 +47,21 @@ row whether HDR is on and why.
 
 ## Texture packs
 
-Pictures in `textures/replacement` beside the exe replace the game's own textures
-(`custom_textures`). `dump_textures` saves each texture that the game loads into
-`textures/dumps`, as PNG or DDS (`texture_dump_format`). Both work on Windows only.
+Pictures in `textures/replacement` replace the game's own textures (`custom_textures`).
+`dump_textures` saves each texture that the game loads into `textures/dumps`, as PNG or DDS
+(`texture_dump_format`). Both work on Windows only.
 
-## Other files beside the exe
+## Where the game writes
 
-`settings.toml`, `logs/`, `hdd/` (the saves) and `CrashDumps/` (a crash writes a dump there).
+RecompLauncher keeps `settings.toml`, `textures/`, `logs/`, `hdd/` (the saves) and `CrashDumps/` in
+`recompdata` in the game's folder. Without RecompLauncher they are beside the exe.
 [settings.md](settings.md) has the list.
 
 ## What was tested
+
+On 2026-12-25, RecompLauncher 0.95 Beta 2 installed a test package in Windows Sandbox and set
+the game up from a full disc image. A new game was saved, closed and loaded again. In 13 runs
+with Direct3D 12, the [stall after Create Urb](release-notes.md#known-limits) did not recur.
 
 On 2026-12-04, on a PC with a Ryzen 9 3950X and an RTX 3090 Ti:
 
@@ -68,5 +74,5 @@ On 2026-12-04, on a PC with a Ryzen 9 3950X and an RTX 3090 Ti:
 - The release zip of the `windows-cross` build built its game code at the first start and
   reached the title screen in Windows Sandbox, which has no Visual C++ redistributable.
 
-Not tested on the current SDK: play after the rooftop, saving, and long play sessions.
+Not tested: a real controller, the sound, an AMD or Intel card, Windows 10, and long play sessions.
 [performance.md](performance.md) has the frame rates.

@@ -2,24 +2,27 @@
 
 ## What you need
 
-- An x64 system with glibc 2.35 and the libstdc++ of GCC 12, or newer: Ubuntu 22.04, Debian 12
-  and newer distributions.
+Start with the [system requirements](../README.md#what-your-computer-needs). On Linux you also need
+the following items.
+
 - A Vulkan driver and the Vulkan loader.
-- `zstd`, to unpack the tarball: `tar --zstd -xf Urbz-linux-x64.tar.zst`.
+- `zstd` to unpack the tarball without RecompLauncher. Run `tar --zstd -xf Urbz-*-linux-x64.tar.zst`.
 - Your own disc image of the game.
 
 The build is native: Vulkan and SDL3, no Wine. Wayland and X11 both go through SDL3.
 
 ## The package
 
-`Urbz-linux-x64.tar.zst` of release [v0.6.0-jp.2](https://github.com/julian-perge/urbz-recomp/releases/tag/v0.6.0-jp.2) unpacks to the folder
-`Urbz-linux-x64`:
+`Urbz-<version>-linux-x64.tar.zst` of the
+[latest release](https://github.com/julian-perge/urbz-recomp/releases/latest) unpacks to the
+folder `Urbz-linux-x64`. It contains the following files.
 
 - `Urbz`, the game without its translated code
 - `assets/`, the folder for your disc image or the extracted disc files
-- `compiler/`, with `clang` and `ld.lld` of LLVM's Linux release. The first PLAY translates the
-  game's code from your disc and compiles it with them
+- `compiler/`, with `clang` and `ld.lld` of LLVM's Linux release. The setup in RecompLauncher, or
+  the first PLAY without it, translates the game's code from your disc and compiles it with them
 - `lib/`, with the SPIRV-Tools libraries that the shader compiler of the game loads
+- `recomplauncher.json`, which tells RecompLauncher how to set the game up
 - `README.md` and `THIRD_PARTY.txt`
 
 ## The glibc floor
@@ -33,10 +36,20 @@ versions that each file asks for.
 
 ## What was tested
 
-On 2026-12-03, on the current SDK: the build in a Fedora arm64 container built its game code at
-the first start and reached the title screen with a software Vulkan driver (llvmpipe).
+The checks on 2026-12-25 ran on Ubuntu 26.04 with a Ryzen 9 5950X and a GTX 1650.
 
-Not tested on the current SDK: play, and a Linux x64 PC with a GPU.
+- RecompLauncher 0.95 Beta 2 installed test packages in Big Picture and set the game up from a full
+  disc image, with controller buttons. A new game reached the apartment on 98th Ave. The player
+  saved, closed the game and loaded that save again.
+- On both new installs of v0.6.0-jp.2, the first start ended with code 139 after the build.
+  Pressing **Play** again worked. Six fresh starts with the newer SDK all passed that point.
+  The cause is unknown.
+
+The game ran in a 1920x1080 window on a GNOME Wayland desktop. The logs do not say whether the
+window used native Wayland or Xwayland.
+
+Not tested: a real controller, the sound, an AMD or Intel card on the current SDK, a Steam Deck, and
+long play sessions.
 
 On the old SDK base the Linux build was walked from the title into Create-an-Urb on a PC with an
 AMD GPU, on Wayland and on Xwayland (2026-10-19).

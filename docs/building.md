@@ -118,6 +118,18 @@ details.
 Each check prints PASS or FAIL lines and exits 0 only when every criterion passed. The game
 checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evidence`.
 
+### tools/check_linux.sh
+
+`tools/check_linux.sh [build|scene|all]` checks the native x64 build on Linux.
+
+- `build` checks the SHA-1 of `assets/default.xbe`, runs `./build.sh` and checks that the x86-64
+  ELF executable was built for that XBE and holds none of the translated game code.
+- `scene` needs the built game, `uv` and a desktop session. It starts with an empty Xbox hard
+  disk and walks through the bridge to the Create-an-Urb room. The game must draw a lit 3D scene.
+  The check saves `scene.png`, `scene.log` and `scene-walk.log` in `out/evidence` or the folder
+  named by `URBZ_EVIDENCE_DIR`.
+- `all` (the default) runs `build` and then `scene`.
+
 ### tools/check_macos.sh
 
 `tools/check_macos.sh [build|scene|pad|display|firststart|interrupt|tools|update|package|all]`.
