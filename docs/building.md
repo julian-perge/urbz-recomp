@@ -119,7 +119,7 @@ Each check prints PASS or FAIL lines and exits 0 only when every criterion passe
 checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evidence`.
 
 Run `speed` separately on macOS, Windows or Linux. It walks a new game to the city once and sets the
-seven frame rate limits in the F1 panel. At each limit it compares two clocks. The rate of the HUD
+seven frame rate limits in the F1 panel. At each limit it checks two clocks. The rate of the HUD
 clock must stay within 5% of its rate at 60 fps, and the log must show 0.99 to 1.01 game seconds
 per real second. At 60, 144 and 240 fps it also measures the camera's zoom and turn and the
 repeats of the pause menu.
