@@ -48,7 +48,8 @@ for one second before step 3 and let go. That opens Big Picture mode.
 Keep the disc image where it is, because the game reads it each time you play.
 
 - **Settings** are under **Game Settings** on the game's page in RecompLauncher. **F1** opens a
-  panel with most of them in the game.
+  panel with most of them in the game. In Big Picture mode the game always
+  covers the screen, also with a window setting.
 - **Saves** are in `recompdata/hdd/E` in the game's folder. To open `recompdata/hdd`, choose
   **Game Settings**, then **Open** in the row **Saves**.
 - **To quit with a controller**, save in the game, press both sticks in and hold them for one
@@ -132,9 +133,10 @@ To quit, press Command+Q.
 ### Save and load your first Urb
 
 Choose **1 Player**, then **New Game**. Follow the prompts to create your Urb.
-After the rooftop tutorial, press Start, choose **Save** and select an empty slot.
-Next time, choose **1 Player**, then **Load Game**. Select that slot, choose your Urb
-and press Start. On a keyboard, press Enter for Start, use the arrow keys to move and Space to select.
+After the rooftop tutorial, press the Start button, choose **Save** and select an empty slot.
+Next time, choose **1 Player**, then **Load Game**. Select that slot, choose your Urb,
+then choose **Start** in the list. On a keyboard, Enter is the Start button, the arrow keys move and
+Space selects.
 
 ## Status
 
