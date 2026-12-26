@@ -40,15 +40,18 @@ for one second before step 3 and let go. That opens Big Picture mode.
 
    An empty Library does not show **Add a Recomp**. In that case, add any game from the Catalog to
    the Library first. You do not have to install that game.
-3. Choose **Play**, then **Choose File**, and select your
-   [disc image](https://github.com/julian-perge/urbz-recomp/blob/master/README.md#the-disc).
+3. Choose **Play**, or **Easy Setup** when the page shows that. Then choose **Choose File** and
+   select your [disc image](https://github.com/julian-perge/urbz-recomp/blob/master/README.md#the-disc).
+   On a Mac, RecompLauncher can ask for access to Downloads, Desktop and Documents. Choose **Allow**
+   for the folder with your disc image.
 4. Choose **Set Up**. The launcher checks the disc, and the game builds its code from it.
 5. When the launcher says "Ready to Play", choose **Play**.
 
 Keep the disc image where it is, because the game reads it each time you play.
 
 - **Settings** are under **Game Settings** on the game's page in RecompLauncher. **F1** opens a
-  panel with most of them in the game.
+  panel with most of them in the game. In Big Picture mode the game always
+  covers the screen, also with a window setting.
 - **Saves** are in `recompdata/hdd/E` in the game's folder. To open `recompdata/hdd`, choose
   **Game Settings**, then **Open** in the row **Saves**.
 - **To quit with a controller**, save in the game, press both sticks in and hold them for one
@@ -75,8 +78,7 @@ supported.
 | Graphics | Direct3D 11 or 12 with feature level 11_0, or Vulkan 1.3. Tested with a GeForce RTX 3090 Ti | Vulkan 1.3. Tested with a GeForce GTX 1650 | Metal. Tested on an M2 Pro |
 | Memory | Tested with 8 GB | Tested with 16 GB | Tested with 8 GB in a virtual machine |
 
-On Windows and Linux, leave 1 GB free after installation for setup. A full disc image takes
-another 7.8 GB on any system. Nobody has looked for the slowest computer that runs the game.
+Leave 1 GB free after installation for setup. A full disc image takes another 7.8 GB. Nobody has looked for the slowest computer that runs the game.
 
 See the package details for
 [Windows](https://github.com/julian-perge/urbz-recomp/blob/master/docs/windows.md),
@@ -122,7 +124,8 @@ Apple cannot verify this app. Continue only if you trust the download.
    ![Open Urbz? Choose Open Anyway.](https://raw.githubusercontent.com/julian-perge/urbz-recomp/master/docs/images/mac-confirm.png)
 
 5. Choose **Change**, then **Disc image...**. Select your disc image and press **PLAY**.
-   The app includes the compiler. Allow about 30 to 80 seconds for the first build on a clean Mac.
+   If the first click on **PLAY** does nothing, click it again. The app includes the compiler. Allow
+   about 30 to 80 seconds for the first build on a clean Mac.
 
 Keep the disc image where it is. Next time, open **Urbz** directly.
 Your saves are in `~/Library/Application Support/Urbz/hdd/E`.
@@ -132,9 +135,10 @@ To quit, press Command+Q.
 ### Save and load your first Urb
 
 Choose **1 Player**, then **New Game**. Follow the prompts to create your Urb.
-After the rooftop tutorial, press Start, choose **Save** and select an empty slot.
-Next time, choose **1 Player**, then **Load Game**. Select that slot, choose your Urb
-and press Start. On a keyboard, press Enter for Start, use the arrow keys to move and Space to select.
+After the rooftop tutorial, press the Start button, choose **Save** and select an empty slot.
+Next time, choose **1 Player**, then **Load Game**. Select that slot, choose your Urb,
+then choose **Start** in the list. On a keyboard, Enter is the Start button, the arrow keys move and
+Space selects.
 
 ## Status
 

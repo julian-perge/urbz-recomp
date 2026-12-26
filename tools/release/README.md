@@ -135,24 +135,37 @@ Mac can check that, so run `check` there before a release.
 [The README of the launcher tools](https://github.com/julian-perge/XboxXBERecomp/blob/0cab7edea309d23b842628c787fcaab8e0c05a5b/tools/launcher/README.md#fill-in-the-submit-form)
 has the fields and the picture sizes of the submit form.
 
-For v0.6.0-jp.3, leave a box open until a run on that system's release file shows the feature.
-Replace **open** with the date and result of that run before ticking the box.
+Leave a box **open** until a run on that system's release file shows the feature.
+Replace **open** with the result of that run before ticking the box.
 **No** means the feature is unavailable on that system.
 
 | Box for v0.6.0-jp.3 | Windows | Linux | macOS |
 | --- | --- | --- | --- |
-| Widescreen, 4K | open | open | open |
-| 60 FPS | open | open | open |
-| 120 FPS and up | open | open | open |
-| Unlocked frame rate | open | open | open |
-| HDR | open | No | No |
-| Local multiplayer, Co-op, Split-screen | open | open | open |
-| Controller support | open | open | open |
-| Keyboard and mouse | open | open | open |
-| Texture packs | open | No | No |
-| Cheats | open | open | open |
+| Widescreen | shown | shown | shown |
+| 4K | shown on a 4K display | shown on a virtual 4K display | no 4K display tested |
+| 60 FPS | 59.8 fps | 59.9 fps | 59.7 fps |
+| 120 FPS and up | 120, 144 and 240 fps | 120, 144 and 240 fps | 120 fps |
+| Unlocked frame rate | 851 fps | 1163 fps | 120 fps, the rate of the display |
+| HDR | shown | No | No |
+| Local multiplayer, Co-op, Split-screen | shown | shown | shown |
+| Controller support | virtual controller | virtual controller | virtual controller |
+| Keyboard and mouse | shown | shown | shown |
+| Texture packs | shown | No | No |
+| Cheats | shown | shown | shown |
 | Ultrawide | No | No | No |
 | Online play, DLSS or FSR, Mod support, Gyro aiming | No | No | No |
+
+The runs were on 2026-12-26 with the packages of commit a72335c. The changes after it are texts only.
+On a 3840 x 2160 display the game draws 2880 x 2160 and widens it to 16:9. With **Render resolution** at
+200%, it draws 5760 x 4320.
+In the runs of the table the game kept its normal speed at every frame rate. `speed` compared the HUD
+clock at all seven limits.
+Each controller walked its own Urb. **Cheat gnome** put a gnome into Central Station.
+Nobody tested a real controller or listened to the sound.
+
+On Windows, the first speed run after the setup failed. Two frames took 1.1 and 1.9 seconds while
+Direct3D 12 compiled shaders. They fell into the 60 fps sample, which every other limit is compared
+with. The table has the second run, with the compiled shaders kept.
 
 ## The MinGW zip
 
