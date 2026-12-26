@@ -130,6 +130,29 @@ starts such an app without a question. After a download with a browser, macOS as
 allow it in System Settings. `check` refuses a zip whose app was changed after the signing. Only a
 Mac can check that, so run `check` there before a release.
 
+## The listing on RecompLauncher
+
+[The README of the launcher tools](https://github.com/julian-perge/XboxXBERecomp/blob/0cab7edea309d23b842628c787fcaab8e0c05a5b/tools/launcher/README.md#fill-in-the-submit-form)
+has the fields and the picture sizes of the submit form.
+
+For v0.6.0-jp.3, leave a box open until a run on that system's release file shows the feature.
+Replace **open** with the date and result of that run before ticking the box.
+
+| Box for v0.6.0-jp.3 | Windows | Linux | macOS |
+| --- | --- | --- | --- |
+| Widescreen, 4K | open | open | open |
+| 60 FPS | open | open | open |
+| 120 FPS and up | open | open | open |
+| Unlocked frame rate | open | open | open |
+| HDR | open | open | open |
+| Local multiplayer, Co-op, Split-screen | open | open | open |
+| Controller support | open | open | open |
+| Keyboard and mouse | open | open | open |
+| Texture packs | open | open | open |
+| Cheats | open | open | open |
+| Ultrawide | open | open | open |
+| Online play, DLSS or FSR, Mod support, Gyro aiming | open | open | open |
+
 ## The MinGW zip
 
 The MinGW zip is a second Windows package. It is built in the MSYS2 UCRT64 shell of a Windows PC,

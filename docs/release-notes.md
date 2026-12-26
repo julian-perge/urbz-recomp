@@ -1,15 +1,20 @@
-# Release notes
+# The Urbz: Sims in the City v0.6.0-jp.3
 
-This release works with [RecompLauncher](https://recomplauncher.com) on Windows and Linux. The
-[README](https://github.com/julian-perge/urbz-recomp#readme) has the steps, the disc that you
-need and what your computer needs.
+You need your own USA disc for the original Xbox. The
+[README](https://github.com/julian-perge/urbz-recomp#readme) has the setup steps for
+Windows, Linux and macOS.
 
 ## What is new since v0.6.0-jp.2
 
-- RecompLauncher installs the game, sets it up from your disc and updates it. The game's settings
-  are on its page there.
-- When RecompLauncher started the game, a controller can quit it. Press both sticks in and hold
-  them for one second, then choose **Quit**. Save in the game first.
+- This is the first version with a Mac package. It needs Apple Silicon and macOS 12 or newer.
+  The compiler comes with the app. Install through [RecompLauncher](https://recomplauncher.com)
+  or follow the [Safari steps with pictures](https://github.com/julian-perge/urbz-recomp/blob/master/README.md#mac-with-safari).
+- In v0.6.0-jp.3, RecompLauncher offers 120 fps and **Your display's rate** alongside
+  30 and 60 fps. Windows and Linux also offer 144, 240 and **No limit**.
+- This is the first version with RecompLauncher support. It installs the game, sets it up
+  from your disc and updates it. You can change the settings on the game's page.
+- To quit with a controller after starting the game from RecompLauncher, save in the game,
+  press both sticks in and hold them for one second. Then choose **Quit**.
 - Without RecompLauncher, the game opens a launcher of its own. You choose your disc and the
   settings there.
 - Choose **Modern** or **Original** under **HUD** on the game's page. The modern HUD now shows
@@ -19,17 +24,23 @@ need and what your computer needs.
 On Linux, v0.6.0-jp.2 crashed on the first start in both tests of a new install. Starting the game
 again worked. The crash did not recur in six fresh starts with the newer SDK. The cause is unknown.
 
+## Where to find your saves
+
+With RecompLauncher, open `recompdata/hdd/E` in the game's folder on any system.
+Without it, open `hdd/E` beside the program on Windows or Linux. On a Mac, use
+`~/Library/Application Support/Urbz/hdd/E`.
+
 ## Keep your saves from v0.6.0-jp.2
 
-Your saves stay in the folder `hdd` beside the program. To take them along, close the game and copy
-`hdd/E` into `recompdata/hdd`.
+Close the game. To move to RecompLauncher, copy the `E` folder from `hdd` beside the old
+program into `recompdata/hdd`.
 
 `recompdata` is in the game's folder in RecompLauncher. The game makes `recompdata/hdd` when it
 starts for the first time after the setup. To open that folder, choose **Game Settings** on the
 game's page, then **Open** in the row **Saves**. Copy your saves before you save a new game, because
 the copy can replace a save in the same slot.
 
-Without RecompLauncher, copy `hdd/E` into the folder `hdd` beside the new program.
+Without RecompLauncher, copy the old `E` folder into the new `hdd` folder listed above.
 
 ## Known limits
 
@@ -37,13 +48,17 @@ Without RecompLauncher, copy `hdd/E` into the folder `hdd` beside the new progra
   ([#61](https://github.com/julian-perge/urbz-recomp/issues/61)). Close the game and start again.
   Once you reach the city, save early. The game stalled once in about 45 Windows runs in December
   and in none of 13 runs on December 25.
+- The modern HUD shows a question mark for some letters and punctuation
+  ([#99](https://github.com/julian-perge/urbz-recomp/issues/99)). Choose **Original** under **HUD** to use the game's font.
+- After you load a save at 98th Ave, the radio can cover the last digits of the time under
+  the address until the text fades ([#102](https://github.com/julian-perge/urbz-recomp/issues/102)).
 - A screen wider than 16:9 gets a 16:9 picture with black bars.
 - On a GNOME desktop, such as Ubuntu, RecompLauncher's Big Picture mode can stay hidden when the game
   closes. Press Alt+Tab to bring it back.
 - Texture packs and HDR work on Windows only.
-- There is no macOS package.
+- macOS draws no point sprites.
 
-## What nobody has tested
+## What nobody has tested with v0.6.0-jp.3
 
 - A real controller. The tests used a virtual one.
 - The sound. The tests ran without it.
