@@ -132,7 +132,7 @@ Mac can check that, so run `check` there before a release.
 
 ## The listing on RecompLauncher
 
-[The README of the launcher tools](https://github.com/julian-perge/XboxXBERecomp/blob/0cab7edea309d23b842628c787fcaab8e0c05a5b/tools/launcher/README.md#fill-in-the-submit-form)
+[The README of the launcher tools](https://github.com/julian-perge/XboxXBERecomp/blob/7afe7b416eeeab48217c975235d3a88637b4eaa9/tools/launcher/README.md#fill-in-the-submit-form)
 has the fields and the picture sizes of the submit form.
 
 Leave a box **open** until a run on that system's release file shows the feature.
