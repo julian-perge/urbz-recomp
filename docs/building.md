@@ -134,7 +134,9 @@ repeats of the pause menu.
   disk and walks through the bridge to the Create-an-Urb room. The game must draw a lit 3D scene.
   The check saves `scene.png`, `scene.log` and `scene-walk.log` in `out/evidence` or the folder
   named by `URBZ_EVIDENCE_DIR`. It ends with the F1 panel, the mouse cursor, the icon and the exit,
-  as `scene` of `tools/check_macos.sh` does.
+  as `scene` of `tools/check_macos.sh` does. The icon also passes when the log says that the
+  desktop does not support `xdg_toplevel_icon_v1`, as GNOME on Wayland does not
+  ([bustinout-recomp#191](https://github.com/julian-perge/bustinout-recomp/issues/191)).
 - `all` (the default) runs `build` and then `scene`.
 
 ### tools/check_macos.sh
