@@ -29,7 +29,11 @@
 #        swap chain line of the log and the status line of the HDR row must follow each change, and
 #        a picture of the window must show the panel. On an HDR display the white level in that log
 #        line must follow Paper white and Peak brightness. Save must write the rows to
-#        settings.toml. The pictures go to <evidence>/display.
+#        settings.toml. The pictures go to <evidence>/display. Direct3D 12 ends with the cursor, the
+#        icon and the exit (bustinout-recomp#176): Windows must show the mouse cursor over the
+#        window only while the panel is open, for which the check moves the real pointer there and
+#        back. The log must name the icon of the disc, the window must have both icons, and the
+#        panel command quit must end the game cleanly within 8 s.
 # launcher The game starts as a fresh unzip does, with no settings.toml, and opens its launcher. A
 #        script (--launcher-script) works it: the disc is taken away and chosen again, each preset
 #        must set its values, the game's own settings must be on the Game and the Controls page,

@@ -9,7 +9,8 @@
 #        plus zoom, turn and pause menu repeats at 60, 144 and 240 fps.
 # scene  The built game boots that XBE on an empty hard disk with its bridge on (XBE_BRIDGE).
 #        tools/scene_walk.py walks it into the Create-an-Urb room. The game must draw the room
-#        and present a lit 3D scene (<evidence>/scene.png).
+#        and present a lit 3D scene (<evidence>/scene.png). Then the F1 panel (<evidence>/panel.png),
+#        the mouse cursor, the icon and the exit are checked as in tools/check_macos.sh scene.
 # all    build and scene.
 #
 # scene needs uv and a desktop session. It writes the xbe-drive calls of the walk to

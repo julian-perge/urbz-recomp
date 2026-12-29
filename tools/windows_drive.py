@@ -72,6 +72,7 @@ import contextlib
 import ctypes
 import functools
 import importlib
+import itertools
 import json
 import os
 import re
@@ -173,6 +174,15 @@ def user32() -> ctypes.WinDLL:
     ]
     dll.MonitorFromWindow.argtypes = [wintypes.HWND, wintypes.DWORD]
     dll.MonitorFromWindow.restype = wintypes.HMONITOR
+    dll.SendMessageTimeoutW.argtypes = [
+        wintypes.HWND,
+        wintypes.UINT,
+        wintypes.WPARAM,
+        wintypes.LPARAM,
+        wintypes.UINT,
+        wintypes.UINT,
+        ctypes.POINTER(ctypes.c_size_t),
+    ]
     return dll
 
 
@@ -1711,13 +1721,17 @@ def wait_line(game: Game, pattern: str, since: int, timeout: float = 10) -> re.M
     return None
 
 
+def keep_on_top(hwnd: int, on: bool) -> None:
+    flags = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+    user32().SetWindowPos(hwnd, HWND_TOPMOST if on else HWND_NOTOPMOST, 0, 0, 0, 0, flags)
+
+
 def window_shot(game: Game, png: Path) -> Picture | None:
     hwnds = game.windows()
     if not hwnds:
         return None
     hwnd = hwnds[0]
-    flags = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
-    user32().SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags)
+    keep_on_top(hwnd, True)
     try:
         time.sleep(1.0)
         rect, origin = wintypes.RECT(), wintypes.POINT(0, 0)
@@ -1728,7 +1742,7 @@ def window_shot(game: Game, png: Path) -> Picture | None:
             all_screens=True,
         ).convert("RGB")
     finally:
-        user32().SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, flags)
+        keep_on_top(hwnd, False)
     shot.save(png)
     return np.asarray(shot).astype(int)
 
@@ -2057,7 +2071,7 @@ def hdr_state(
     return panel.send("close")
 
 
-def display_d3d12(game: Game, evidence: Path, hdr_display: bool) -> bool:
+def display_d3d12(game: Game, panel: Panel, evidence: Path, hdr_display: bool) -> bool:
     if not loaded_keys(game, "d3d12"):
         return False
     before = window_shot(game, evidence / "20-city-d3d12.png")
@@ -2067,7 +2081,6 @@ def display_d3d12(game: Game, evidence: Path, hdr_display: bool) -> bool:
             "panel"
         )
         return False
-    panel = Panel(game)
     hdr10 = (
         r"d3d12: hdr = {mode}, swap chain HDR10 \(R10G10B10A2, ST\.2084, BT\.2020\), display HDR "
         r"{display}.*"
@@ -2127,6 +2140,66 @@ def display_d3d12(game: Game, evidence: Path, hdr_display: bool) -> bool:
     return saved(game.stage, ["hdr = 'on'", "hdr_paper_white = 300", "hdr_peak = 800"])
 
 
+class CursorInfo(ctypes.Structure):
+    _fields_ = [
+        ("size", wintypes.DWORD),
+        ("flags", wintypes.DWORD),
+        ("cursor", wintypes.HANDLE),
+        ("at", wintypes.POINT),
+    ]
+
+
+CURSOR_SHOWING = 1
+WM_GETICON, SMTO_ABORTIFHUNG = 0x7F, 2
+
+
+def icons_set(hwnd: int) -> bool:
+    missing = []
+    for kind, name in enumerate(("small", "big")):
+        icon = ctypes.c_size_t()
+        user32().SendMessageTimeoutW(
+            hwnd, WM_GETICON, kind, 0, SMTO_ABORTIFHUNG, 5000, ctypes.byref(icon)
+        )
+        if not icon.value:
+            missing.append(name)
+    if missing:
+        say(f"FAIL: the game window has no {' and no '.join(missing)} icon")
+        return False
+    say("PASS: the game window has a small and a big icon")
+    return True
+
+
+def cursor_and_quit(game: Game, panel: Panel) -> bool:
+    if not (hwnds := game.windows()):
+        say("FAIL: no game window for the checks of the mouse cursor and the icon")
+        return False
+    hwnd = hwnds[0]
+    before, rect = wintypes.POINT(), wintypes.RECT()
+    user32().GetCursorPos(ctypes.byref(before))
+    user32().GetClientRect(hwnd, ctypes.byref(rect))
+    middle = wintypes.POINT(rect.right // 2, rect.bottom // 2)
+    user32().ClientToScreen(hwnd, ctypes.byref(middle))
+    nudge = itertools.cycle((0, 1))
+
+    def shown() -> bool:
+        user32().SetCursorPos(middle.x + next(nudge), middle.y)
+        time.sleep(0.1)
+        info = CursorInfo()
+        info.size = ctypes.sizeof(info)
+        user32().GetCursorInfo(ctypes.byref(info))
+        return bool(info.flags & CURSOR_SHOWING and info.cursor)
+
+    keep_on_top(hwnd, True)
+    try:
+        followed = scene_walk.cursor_follows_panel(shown, panel.send)
+    finally:
+        keep_on_top(hwnd, False)
+        user32().SetCursorPos(before.x, before.y)
+    icon = scene_walk.icon_logged(game.text())
+    icon = icons_set(hwnd) and icon
+    return scene_walk.quits(game.proc, panel.send, game.text) and followed and icon
+
+
 def display(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence).resolve() / "display"
     shutil.rmtree(evidence, ignore_errors=True)
@@ -2176,6 +2249,7 @@ def display(args: argparse.Namespace) -> int:
         height=WINDOW_H,
         evidence=evidence.parent,
     )
+    panel = Panel(game)
     try:
         ok = True
         if target and not move_to_display(game, rects[target]):
@@ -2185,9 +2259,10 @@ def display(args: argparse.Namespace) -> int:
         ok = (
             path is not None
             and city_frame_passed(game, path, evidence / "city-d3d12.png", "d3d12")
-            and display_d3d12(game, evidence, target is not None)
+            and display_d3d12(game, panel, evidence, target is not None)
         )
         ok = ok and game.alive() and not game.trapped()
+        ok = ok and cursor_and_quit(game, panel)
     finally:
         game.stop()
         if game.log.exists():

@@ -133,7 +133,8 @@ repeats of the pause menu.
 - `scene` needs the built game, `uv` and a desktop session. It starts with an empty Xbox hard
   disk and walks through the bridge to the Create-an-Urb room. The game must draw a lit 3D scene.
   The check saves `scene.png`, `scene.log` and `scene-walk.log` in `out/evidence` or the folder
-  named by `URBZ_EVIDENCE_DIR`.
+  named by `URBZ_EVIDENCE_DIR`. It ends with the F1 panel, the mouse cursor, the icon and the exit,
+  as `scene` of `tools/check_macos.sh` does.
 - `all` (the default) runs `build` and then `scene`.
 
 ### tools/check_macos.sh
@@ -150,6 +151,12 @@ game still shows after the build. `URBZ_BIN` names another program for `scene`, 
   is built for macOS 12.
 - `scene`: the game boots, is walked through its bridge from the boot movies into the
   Create-an-Urb room, and the frame there is a lit 3D scene. The check saves it as `scene.png`.
+  Then the F1 panel opens, and `panel.png` shows it with its Quit game button. The `cursor` field of
+  `xbe-drive status` is false while the panel is closed, true while it is open and false after it
+  closes (`scene-cursor.log`). The log has the line `icon: title image 128x128`. Last, the panel
+  command `quit` ends the game within 8 seconds, with exit code 0 and the log line `Exit (0)`
+  ([bustinout-recomp#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). It does what
+  the Quit button does after its question. The check does not click the button.
 - `pad`: START from a virtual SDL gamepad takes the game from the title to the main menu.
 - `display`: in the Create-an-Urb room the aspect ratio, ultrawide and resolution rows of the F1
   panel are changed, and after each change the picture in the window has the place and size that
@@ -225,7 +232,12 @@ after `build.bat`.
   the Ultrawide row says decides what a shape wider than 16:9 must show. Then in Direct3D 12, on a
   display that Windows runs in HDR when there is one, the HDR rows are changed: the log and the HDR
   row must follow each change, and on an HDR display the white level in the log must follow Paper
-  white and Peak brightness. Save must write the rows to `settings.toml`.
+  white and Peak brightness. Save must write the rows to `settings.toml`. The Direct3D 12 start ends
+  with three more checks. Windows must show the mouse cursor over the game window only while the
+  panel is open. The check moves the real pointer to the middle of the window for some seconds and
+  then puts it back, so do not move the mouse then. The log must have the line
+  `icon: title image 128x128`, and the window must have a small and a big icon. The panel command
+  `quit` must end the game as in `scene` on macOS.
 - `launcher`: the game starts as a fresh unzip does, with no `settings.toml`, and opens its
   launcher. A script (`--launcher-script`) takes the disc away and chooses it again, picks each
   preset and expects the values it sets, changes the settings of the Game and the Controls page
@@ -311,7 +323,7 @@ Environment variables for test runs. Unset is the normal path.
 | `XBE_BIND_LOG=1` | logs each handler that the game's input binding executor calls, once |
 | `XBE_BIND_SCALE=<addresses>` | the guest addresses of the handlers whose stick input the host scales to the frame time (`src/game/hooks.cpp`) |
 | `URBZ_STEP=<file>` | each token written to the file is one burst of presses on controller 1 (`START`, `A`, `UPx3`). The check scripts walk from the Create-an-Urb room to the city with it, and `check_macos.sh pad` skips the boot movies with it |
-| `URBZ_PANEL=<file>` | each line written to the file is a command for the F1 panel. `check_macos.sh display` changes the rows with it |
+| `URBZ_PANEL=<file>` | each line written to the file is a command for the F1 panel. `check_macos.sh display` changes the rows with it, and `quit` ends the game |
 | `URBZ_AUTOSTART=1` | a scripted controller that repeats Start, Up, A |
 | `URBZ_NO_STEP=1` | turns the frame-step fix of `src/game/hooks.cpp` off: the game speed follows the frame rate again |
 | `URBZ_NO_ZOOM=1`, `URBZ_NO_REPEAT=1`, `URBZ_NO_UIGATE=1`, `URBZ_NO_IDLECAM=1`, `URBZ_NO_BINDINGS=1`, `URBZ_NO_SHOTCAM=1` | each turns one more frame-rate fix off: the camera zoom, the menu repeat, the menu cursor, the idle camera, the stick bindings, the shot camera |
