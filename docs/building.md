@@ -119,9 +119,10 @@ Each check prints PASS or FAIL lines and exits 0 only when every criterion passe
 checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evidence`.
 
 Run `speed` separately on macOS, Windows or Linux. It walks a new game to the city once and sets the
-seven frame rate limits in the F1 panel. At each limit it checks two clocks. The rate of the HUD
+seven frame rate limits in the F1 panel. At each limit it checks three clocks. The rate of the HUD
 clock must stay within 5% of its rate at 60 fps, and the log must show 0.99 to 1.01 game seconds
-per real second. At 60, 144 and 240 fps it also measures the camera's zoom and turn and the
+per real second. The sound scripts must step within 5% of the measured frame rate, or of 60 a second
+above 60 fps ([#119](https://github.com/julian-perge/urbz-recomp/issues/119)). At 60, 144 and 240 fps it also measures the camera's zoom and turn and the
 repeats of the pause menu.
 
 ### tools/check_linux.sh
@@ -262,7 +263,8 @@ of each script. It also runs `tools/test_captures.py`, which starts no game. It 
 ### tools/check_docs.py
 
 `uv run tools/check_docs.py` checks each link of `README.md`, `docs/` and `tools/`: the file
-exists, and the heading of an `#anchor` exists. It also checks that `README.md` is ASCII. With
+exists, and the heading of an `#anchor` exists. It also checks that `README.md` is ASCII, and
+that [deviations.md](deviations.md) names each function that `src/game` replaces. With
 `--external` it fetches each http link too.
 
 ## Release
@@ -315,6 +317,7 @@ Environment variables for test runs. Unset is the normal path.
 | `URBZ_AUTOSTART=1` | a scripted controller that repeats Start, Up, A |
 | `URBZ_NO_STEP=1` | turns the frame-step fix of `src/game/hooks.cpp` off: the game speed follows the frame rate again |
 | `URBZ_NO_ZOOM=1`, `URBZ_NO_REPEAT=1`, `URBZ_NO_UIGATE=1`, `URBZ_NO_IDLECAM=1`, `URBZ_NO_BINDINGS=1`, `URBZ_NO_SHOTCAM=1` | each turns one more frame-rate fix off: the camera zoom, the menu repeat, the menu cursor, the idle camera, the stick bindings, the shot camera |
+| `URBZ_NO_CONSOLE_RATE=1` | the sound scripts and fades, the interaction menu, the action queue, the camera that follows the Urb and the height of the selection cursor run once a frame again, so they run faster above 60 fps ([frame-rate.md](frame-rate.md#code-that-counts-frames-2026-12-29)) |
 | `URBZ_NO_HUDHIDE=1`, `URBZ_NO_HUDREFRESH=1` | the modern HUD: the first leaves the game's own HUD drawing, the second stops the host reading the motive values |
 | `URBZ_UNLOCK_DISTRICTS=1` | opens the nine districts on the subway |
 

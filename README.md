@@ -308,6 +308,7 @@ Research write-ups. The ones marked "history" at their top were made on the old 
   [kernel-coverage](https://github.com/julian-perge/urbz-recomp/blob/master/docs/kernel-coverage.md),
   [gap-analysis](https://github.com/julian-perge/urbz-recomp/blob/master/docs/gap-analysis.md)
 - The SDK as it was on 2026-10-11: [sdk-workflow](https://github.com/julian-perge/urbz-recomp/blob/master/docs/sdk-workflow.md)
+- What the port changes in the original game: [deviations](https://github.com/julian-perge/urbz-recomp/blob/master/docs/deviations.md)
 - Bring-up, frame rate, the modern HUD, the cheats and the Linux target: [status](https://github.com/julian-perge/urbz-recomp/blob/master/docs/status.md)
 - Input and the draw path of the game: [input-and-draw-path](https://github.com/julian-perge/urbz-recomp/blob/master/docs/input-and-draw-path.md)
 

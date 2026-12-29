@@ -20,6 +20,11 @@ LINK = re.compile(r"\[[^\]]*\]\(([^()\s]+)\)")
 INLINE_CODE = re.compile(r"`[^`]*`")
 LINK_TEXT = re.compile(r"\[([^\]]*)\]\([^)]*\)")
 GONE = (404, 410)
+HOOKS = ROOT / "src/game"
+DEVIATIONS = ROOT / "docs/deviations.md"
+REPLACED = re.compile(
+    r"^(?:X86_FUNC|HLE_(?:STDCALL|FASTCALL|CDECL|WRAP))\((?!__imp__)(\w+)", re.MULTILINE
+)
 
 
 def prose_lines(path: Path) -> list[str]:
@@ -80,6 +85,16 @@ def link_fault(source: Path, target: str) -> str | None:
     return None
 
 
+def unlisted_hooks() -> list[str]:
+    listed = DEVIATIONS.read_text(encoding="utf-8")
+    return [
+        f"{path.relative_to(ROOT).as_posix()}: {name}"
+        for path in sorted(HOOKS.glob("*.cpp"))
+        for name in dict.fromkeys(REPLACED.findall(path.read_text(encoding="utf-8")))
+        if name not in listed
+    ]
+
+
 def url_status(url: str) -> int | str:
     request = urllib.request.Request(url, method="GET", headers={"User-Agent": "link-check"})
     try:
@@ -93,7 +108,8 @@ def url_status(url: str) -> int | str:
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="check the links of README.md, docs/ and tools/, and that README.md is ASCII"
+        description="check the links of README.md, docs/ and tools/, that README.md is ASCII, "
+        "and that docs/deviations.md names each function that src/game replaces"
     )
     parser.add_argument(
         "--external", action="store_true", help="also fetch each http link (needs the network)"
@@ -122,6 +138,12 @@ def main() -> int:
     for number, line in enumerate(readme.splitlines(), 1):
         if not line.isascii():
             faults.append(f"README.md:{number}: a character outside ASCII")
+
+    listing = DEVIATIONS.relative_to(ROOT).as_posix()
+    faults += [
+        f"{hook} is replaced, and {listing} does not name it: add its row"
+        for hook in unlisted_hooks()
+    ]
 
     if args.external:
         for url, where in urls.items():

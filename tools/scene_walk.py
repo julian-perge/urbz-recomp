@@ -223,6 +223,11 @@ def hud_clock(game: camera.Game) -> int:
     return hour * 3600 + minute * 60 + second
 
 
+def sound_clock(game: camera.Game) -> tuple[int, float]:
+    # sub_000FB840 adds 1 at +0x34 in each update of the sound scripts.
+    return game.u32(game.u32(0x2EE088) + 0x34), time.monotonic()
+
+
 def clock_rate(game: camera.Game) -> float:
     """Count HUD minutes over 40 seconds of play, omitting messages and their dismissal."""
     elapsed = advanced = 0.0
@@ -288,12 +293,17 @@ def speed(pid: int, panel: Path, evidence: Path) -> int:
             game.tap("a")
         baseline = 0.0
         passed = True
-        print("Limit | fps | HUD minutes/s | game seconds/s (min to max)", flush=True)
+        print(
+            "Limit | fps | HUD minutes/s | game seconds/s (min to max) | sound script steps/s",
+            flush=True,
+        )
         for cap, label in LIMITS.items():
             mark = set_limit(log, panel, cap)
             with log.open("rb") as stream:
                 stream.seek(mark)
+                ticks, began = sound_clock(game)
                 rate = clock_rate(game)
+                last_ticks, ended = sound_clock(game)
                 # The first speed line can include frames from the previous limit.
                 rows = SPEED_RE.findall(stream.read().decode(errors="replace"))[1:]
             if not rows:
@@ -302,11 +312,18 @@ def speed(pid: int, panel: Path, evidence: Path) -> int:
             fps = statistics.fmean(float(f) for _, f in rows)
             if cap == 60:
                 baseline = rate
-            good = abs(rate - baseline) <= 0.05 * baseline and all(0.99 <= s <= 1.01 for s in steps)
+            sound = (last_ticks - ticks) / (ended - began)
+            console_fps = statistics.fmean(min(float(f), 60) for _, f in rows)
+            good = (
+                abs(rate - baseline) <= 0.05 * baseline
+                and all(0.99 <= s <= 1.01 for s in steps)
+                # https://github.com/julian-perge/urbz-recomp/issues/119
+                and abs(sound - console_fps) <= 0.05 * console_fps
+            )
             passed &= good
             print(
                 f"{'PASS' if good else 'FAIL'}: {label} | {fps:.1f} | {rate:.4f} | "
-                f"{min(steps):.3f} to {max(steps):.3f}",
+                f"{min(steps):.3f} to {max(steps):.3f} | {sound:.1f}",
                 flush=True,
             )
         # The Urb walks into the apartment during the clock checks. Keep the camera

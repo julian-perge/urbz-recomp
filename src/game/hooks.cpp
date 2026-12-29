@@ -16,11 +16,14 @@
 // the frame step the engine is working with, seconds, published by sub_0018E360 below
 namespace {
 std::atomic<double> g_dt{1.0 / 60.0};
+std::atomic<double> g_console_frames{1.0};
+std::atomic<bool> g_console_frame_due{true};
 
 // Each frame-rate wrapper below can be switched off for the run, so a defect can be bisected
 // against the stock behaviour without a rebuild: URBZ_NO_STEP (the frame step itself),
 // URBZ_NO_ZOOM (camera zoom rate), URBZ_NO_REPEAT (pad auto-repeat counts), URBZ_NO_UIGATE (the
-// menu held-repeat gate). Off means the recompiled function runs exactly as the image wrote it.
+// menu held-repeat gate), URBZ_NO_CONSOLE_RATE (the wrappers that keep frame-counted code at the
+// console's rate). Off means the recompiled function runs exactly as the image wrote it.
 bool HookOff(const char* name) {
     const char* v = std::getenv(name);
     return v && v[0] && std::strcmp(v, "0") != 0;
@@ -76,6 +79,14 @@ X86_FUNC(sub_0018E360) {
     // not (elapsed > 0): a NaN or a negative reading takes the smallest step, as the clamp did
     const double dt = elapsed > 0.0f ? std::min(double(elapsed), kMaxTicks * kTick) : kTick;
     const int ticks = std::clamp(int(dt / kTick + 0.5), 1, kMaxTicks);
+    constexpr double kEarly = 0.0015;
+    static const double console_frame = X86_MEMF32(0x2F024Cu);
+    static double owed = 0.0;
+    owed += dt;
+    const bool due = owed > console_frame - kEarly;
+    if (due) owed = std::min(owed - console_frame, console_frame);
+    g_console_frames.store(dt / console_frame, std::memory_order_relaxed);
+    g_console_frame_due.store(due, std::memory_order_relaxed);
     X86_MEMF32(0x2F024Cu) = float(dt / ticks);  // ticks * this == the time that really passed
     X86_MEM32(0x2E2A7Cu) = uint32_t(ticks);
     X86_MEM32(0x358898u) = X86_MEM32(0x358898u) + uint32_t(ticks);
@@ -84,10 +95,6 @@ X86_FUNC(sub_0018E360) {
     gpu::LogGameSpeed(dt);
     ctx.esp += 8;  // ret 4
 }
-
-// Two subsystems step per call instead of per dt, so they sped up with the frame rate even once
-// the frame step above was real: they are the only ones in the engine (every other consumer
-// multiplies by the delta at [0x2E2A80]).
 
 // The camera zoom, sub_0001FC20(camera in eax), called once a frame from the camera update
 // sub_0001F4A0. It applies `distance(cam+0x450) -= rate * RY` with rate = [[cam+0x08]+0x54] = 1.3
@@ -285,6 +292,122 @@ X86_FUNC(sub_0001F320) {
     X86_MEMF32(0x2E4DA4u) = step * scale;
     __imp__sub_0001F320(ctx, base);
     X86_MEMF32(0x2E4DA4u) = step;
+}
+
+// The wrappers from here to sub_000BD250 keep frame-counted code at the console's rate (#119).
+// docs/frame-rate.md explains each one.
+namespace {
+bool ConsoleRate() { return !HookOff("URBZ_NO_CONSOLE_RATE"); }
+bool HoldsCount() { return !g_console_frame_due.load(std::memory_order_relaxed) && ConsoleRate(); }
+
+// The share of a distance to close in this frame, for code that closes `share` of it in each console frame.
+float ShareOfFrame(float share) {
+    const double frames = g_console_frames.load(std::memory_order_relaxed);
+    return float(1.0 - std::pow(1.0 - double(share), frames));
+}
+}  // namespace
+
+// The update of the sound scripts, no arguments. Its one caller reads no result.
+X86_FUNC(__imp__sub_000FB840);
+X86_FUNC(sub_000FB840) {
+    if (HoldsCount()) { ctx.esp += 4; return; }
+    __imp__sub_000FB840(ctx, base);
+}
+
+// The update of the sound manager in ecx adds 1 to a clock at [this+0xC]+4 (0xB3BAF).
+X86_FUNC(__imp__sub_000B3B90);
+X86_FUNC(sub_000B3B90) {
+    const uint32_t events = X86_MEM32(ctx.ecx + 0xCu);
+    if (!events || !HoldsCount()) { __imp__sub_000B3B90(ctx, base); return; }
+    const uint32_t before = X86_MEM32(events + 4u);
+    __imp__sub_000B3B90(ctx, base);
+    if (X86_MEM32(events + 4u) == before + 1) X86_MEM32(events + 4u) = before;
+}
+
+// The interaction menu in eax. In the states 2, 3, 5 and 6 (open, close, scroll) it only counts frames, and in the
+// others it reads the buttons, so a call may be skipped only in those four.
+X86_FUNC(__imp__sub_0012F2D0);
+X86_FUNC(sub_0012F2D0) {
+    const uint8_t state = X86_MEM8(ctx.eax + 0x69u);
+    const bool counts = state == 2 || state == 3 || state == 5 || state == 6;
+    if (counts && HoldsCount()) { ctx.esp += 4; return; }
+    __imp__sub_0012F2D0(ctx, base);
+}
+
+// The two updates of the action queue in eax take 1 from a countdown at +0x30A, draw it, and then read the buttons.
+// One more before the call leaves the count as it was, and the buttons still work.
+namespace {
+void HoldQueue(uint32_t queue, uint8_t* base) {
+    const uint32_t count = queue + 0x30Au;
+    if (X86_MEM8(count) != 0 && HoldsCount()) X86_MEM8(count) = uint8_t(X86_MEM8(count) + 1);
+}
+}  // namespace
+X86_FUNC(__imp__sub_001302E0);
+X86_FUNC(sub_001302E0) {
+    HoldQueue(ctx.eax, base);
+    __imp__sub_001302E0(ctx, base);
+}
+X86_FUNC(__imp__sub_00130640);
+X86_FUNC(sub_00130640) {
+    HoldQueue(ctx.eax, base);
+    __imp__sub_00130640(ctx, base);
+}
+
+// The camera's follow of the Urb closes [0x2E4DCC] = 0.3 of the distance outside its free area in each call.
+X86_FUNC(__imp__sub_00020880);
+X86_FUNC(sub_00020880) {
+    const float share = X86_MEMF32(0x2E4DCCu);
+    if (ConsoleRate()) X86_MEMF32(0x2E4DCCu) = ShareOfFrame(share);
+    __imp__sub_00020880(ctx, base);
+    X86_MEMF32(0x2E4DCCu) = share;
+}
+
+// Both updates of a selection cursor close [0x2E4D44] = 0.3 of the height that is left in each call.
+X86_FUNC(__imp__sub_0017C1E0);
+X86_FUNC(sub_0017C1E0) {
+    const float share = X86_MEMF32(0x2E4D44u);
+    if (ConsoleRate()) X86_MEMF32(0x2E4D44u) = ShareOfFrame(share);
+    __imp__sub_0017C1E0(ctx, base);  // pops its own argument
+    X86_MEMF32(0x2E4D44u) = share;
+}
+X86_FUNC(__imp__sub_0017E400);
+X86_FUNC(sub_0017E400) {
+    const float share = X86_MEMF32(0x2E4D44u);
+    if (ConsoleRate()) X86_MEMF32(0x2E4D44u) = ShareOfFrame(share);
+    __imp__sub_0017E400(ctx, base);  // pops its own argument
+    X86_MEMF32(0x2E4D44u) = share;
+}
+
+// The update of the sound streams, manager in ecx. A sound at [this+0x404] fades its volume at +0x2C over the calls
+// counted at +0x28, and a music stream at [this+0x408] over those at +0x18, by two fixed steps in each call. The rest
+// of the function starts loaded sounds and frees finished ones, so it runs in every frame. A count of 1 means "now".
+X86_FUNC(__imp__sub_000BD250);
+X86_FUNC(sub_000BD250) {
+    if (!ConsoleRate()) { __imp__sub_000BD250(ctx, base); return; }
+    struct Fade { uint32_t sound, count, volume; };
+    std::vector<Fade> held;
+    const uint32_t manager = ctx.ecx;
+    if (!g_console_frame_due.load(std::memory_order_relaxed)) {
+        for (uint32_t s = X86_MEM32(manager + 0x404u); s; s = X86_MEM32(s + 0x30u)) {
+            const uint32_t count = X86_MEM32(s + 0x28u);
+            if (X86_MEM32(s + 0x14u) == 0 || int32_t(count) < 2) continue;
+            held.push_back({s, count, X86_MEM32(s + 0x2Cu)});
+            X86_MEM32(s + 0x28u) = count + 1;
+        }
+        for (uint32_t m = X86_MEM32(manager + 0x408u); m; m = X86_MEM32(m + 0x1Cu))
+            if (const uint32_t count = X86_MEM32(m + 0x18u); int32_t(count) >= 2) X86_MEM32(m + 0x18u) = count + 1;
+    }
+    const double frames = std::min(g_console_frames.load(std::memory_order_relaxed), 1.0);
+    const float down = X86_MEMF32(0x2D2EA0u), up = X86_MEMF32(0x2D2A00u);
+    X86_MEMF32(0x2D2EA0u) = float(down * frames);
+    X86_MEMF32(0x2D2A00u) = float(up * frames);
+    __imp__sub_000BD250(ctx, base);
+    X86_MEMF32(0x2D2EA0u) = down;
+    X86_MEMF32(0x2D2A00u) = up;
+    if (held.empty()) return;
+    for (uint32_t s = X86_MEM32(manager + 0x404u); s; s = X86_MEM32(s + 0x30u))
+        for (const Fade& fade : held)
+            if (fade.sound == s && X86_MEM32(s + 0x28u) == fade.count) X86_MEM32(s + 0x2Cu) = fade.volume;
 }
 
 // URBZ_UNLOCK_DISTRICTS=1: every city district is offered on the subway, so a district the save has
