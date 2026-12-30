@@ -311,7 +311,9 @@ Two subsystems stepped per *call* rather than per delta and are wrapped the same
   the call rate it measures itself (smoothed), which keeps the original logic running on every
   call at console timing.
 
-Everything else was checked and is already delta-driven: animation channels and blend weights
+Nine more functions that step per call were found on 2026-12-29
+([frame-rate.md](frame-rate.md#code-that-counts-frames-2026-12-29)). Already delta-driven are the
+animation channels and blend weights
 (`sub_001A31A0`, `sub_001A6770`), camera rotate/follow/recenter (`sub_0001F970`, `sub_0001EA30`,
 `sub_00021B10`), needs decay and the game clock. Movie playback is not frame-driven at all - the
 XMV decoder is paced by the D3D vertical-blank count (host thread, 16667 us) and corrected by the
