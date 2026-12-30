@@ -122,8 +122,9 @@ Run `speed` separately on macOS, Windows or Linux. It walks a new game to the ci
 seven frame rate limits in the F1 panel. At each limit it checks three clocks. The rate of the HUD
 clock must stay within 5% of its rate at 60 fps, and the log must show 0.99 to 1.01 game seconds
 per real second. The sound scripts must step within 5% of the measured frame rate, or of 60 a second
-above 60 fps ([#119](https://github.com/julian-perge/urbz-recomp/issues/119)). At 60, 144 and 240 fps it also measures the camera's zoom and turn and the
-repeats of the pause menu.
+above 60 fps. Julian accepted this limit on 2026-12-30
+([#119](https://github.com/julian-perge/urbz-recomp/issues/119)). At 60, 144 and 240 fps it also
+measures the camera's zoom and turn and the repeats of the pause menu.
 
 ### tools/check_linux.sh
 
