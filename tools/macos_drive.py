@@ -404,9 +404,22 @@ def speed(args: argparse.Namespace) -> int:
 
 def scene(args: argparse.Namespace) -> int:
     evidence = Path(args.evidence)
-    game = Game(args.bin, args.stage, {"XBE_BRIDGE": "1"})
+    panel_file = Path(args.stage).resolve() / "panel.txt"
+    env = {"XBE_BRIDGE": "1", "URBZ_PANEL": str(panel_file), "XBE_CAPTURE_PRESENT": "1"}
+    game = Game(args.bin, args.stage, env)
+    panel = Panel(game, panel_file)
     try:
-        return 0 if walk_to_scene(game, evidence / "scene.png", evidence / "scene-walk.log") else 1
+        (evidence / "panel.png").unlink(missing_ok=True)
+        if not walk_to_scene(game, evidence / "scene.png", evidence / "scene-walk.log"):
+            return 1
+        shot = fresh_present(game) if panel.send("open") else None
+        if shot is None:
+            say("FAIL: no capture of the window with the settings panel")
+        else:
+            Image.open(shot).convert("RGB").save(evidence / "panel.png")
+            say(f"PASS: wrote {evidence / 'panel.png'}")
+        left = cursor_and_quit(game, panel, evidence / "scene-cursor.log")
+        return 0 if left and shot is not None else 1
     finally:
         game.close()
         if evidence.exists():
@@ -1724,6 +1737,20 @@ def display(args: argparse.Namespace) -> int:
     finally:
         game.close()
         shutil.copy2(game.log, evidence / "display.log")
+
+
+def cursor_and_quit(game: Game, panel: Panel, log: Path) -> bool:
+    with log.open("w", encoding="utf-8") as out:
+        bridge = scene_walk.Bridge(game.proc.pid, out, lambda: walk_stopped(game))
+        try:
+            followed = scene_walk.cursor_follows_panel(
+                lambda: bridge.call("status").get("cursor"), panel.send
+            )
+        except scene_walk.WalkError as failure:
+            say(f"FAIL: the mouse cursor: {failure}")
+            followed = False
+    icon = scene_walk.icon_logged(game.text())
+    return scene_walk.quits(game.proc, panel.send, game.text) and followed and icon
 
 
 def at_least_one(text: str) -> int:

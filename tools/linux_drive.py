@@ -8,7 +8,8 @@
   linux_drive.py scene|speed --bin BIN --stage DIR --evidence DIR
 
 Start a new game with the bridge on and walk it to the Create-an-Urb room.
-The walk, draw count and picture test are the same as on macOS.
+The walk, draw count and picture test are the same as on macOS, and so are the checks of the F1
+panel, the mouse cursor, the icon and the exit.
 """
 
 import argparse

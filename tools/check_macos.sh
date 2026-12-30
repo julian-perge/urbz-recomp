@@ -10,7 +10,10 @@
 #        plus zoom, turn and pause menu repeats at 60, 144 and 240 fps.
 # scene  The built game boots that XBE, is walked from the boot movies into the Create-an-Urb
 #        room through its bridge (XBE_BRIDGE), and the frame it presents there is a lit 3D scene.
-#        The frame is written to <evidence>/scene.png.
+#        The frame is written to <evidence>/scene.png. Then the F1 panel opens for a picture
+#        (<evidence>/panel.png). The bridge status must give the mouse cursor as hidden, shown and
+#        hidden with the panel closed, open and closed, the log must name the icon of the disc, and
+#        the panel command quit must end the game cleanly within 8 s (bustinout-recomp#176).
 # pad    A virtual SDL gamepad (XBE_VIRTUAL_PAD) is attached inside the game, and START from
 #        that pad alone must take the game from the title to the main menu.
 # display     The game is walked into the Create-an-Urb room, and the aspect ratio, ultrawide and
