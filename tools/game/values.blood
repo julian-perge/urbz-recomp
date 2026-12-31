@@ -108,6 +108,7 @@ pub const GAME: values.Game = values.Game {
         number(CAMERA, ("\nMAX_REPEATS = ", "\n"), CAMERA_INTERRUPTIONS.value),
         number(CAMERA, ("\nCAMERA_FRAMES = ", "\n"), MENU_MOVES.value),
         number(CAMERA, ("\nMENU_HOLD_MAX_S = ", "\n"), MENU_HOLD_S.value),
+        text(CAMERA, ("if held > ", ":"), "MENU_HOLD_MAX_S"),
         number(WINDOWS, ("return dark and even >= ", ", text"), PANEL_ONE_COLOUR.value),
         number(MACOS, ("\nSTILL_MAX_CHANGE = ", "\n"), STILL_PIXELS.value),
         number(WINDOWS, ("\nSTILL_MAX_CHANGE = ", "\n"), STILL_PIXELS.value),
