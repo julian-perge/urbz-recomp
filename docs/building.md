@@ -61,8 +61,8 @@ workload and "C++ CMake tools for Windows"):
 
 `build.bat` takes the clang of Visual Studio, else the first `clang++` on `PATH` for `x86_64-pc-windows-msvc`.
 It names the compiler, or offers to install one, configures the `release` preset, then recompiles the XBE and builds `Urbz.exe` into
-`out/build/release`. `release.bat` packs that exe with the README, the SDK's `THIRD_PARTY.txt`,
-the `compiler` folder and an empty `assets/` folder into `Urbz.zip`.
+`out/build/release`. `blood run recomp.main -- release pack windows` packs that exe with the README, the
+SDK's `THIRD_PARTY.txt`, the `compiler` folder and an empty `assets/` folder into `Urbz.zip`.
 
 The release zip is built on Linux with the `windows-cross` preset (clang and xwin).
 [toolchain.md](toolchain.md#windows-target-cross-compiled-from-linux) has the commands.
@@ -82,8 +82,8 @@ pacman -S --needed mingw-w64-ucrt-x86_64-clang mingw-w64-ucrt-x86_64-lld \
 
 In that shell `build.sh` takes the `mingw-release` preset and builds `Urbz.exe` into
 `out/build/mingw-release` with the clang, `ld.lld` and `llvm-dlltool` of MSYS2. The exe links
-the C++ runtime statically and imports only DLLs of Windows. `./release.sh mingw` packs
-`Urbz-win64-mingw.zip`: the exe, the DXC DLLs, the README, `THIRD_PARTY.txt`, an empty
+the C++ runtime statically and imports only DLLs of Windows. `blood run recomp.main -- release pack mingw`
+packs `Urbz-win64-mingw.zip`: the exe, the DXC DLLs, the README, `THIRD_PARTY.txt`, an empty
 `assets/` folder and the `compiler` folder, without `Urbz.dll`. The compiler folder holds
 `clang.exe` and `ld.lld.exe` of MSYS2 and the MSYS2 DLLs that they load (about 220 MB unpacked,
 most of it libLLVM), and the first start builds the game code with them. The zip needs no
@@ -101,8 +101,8 @@ Vulkan and SDL3, no Wine:
 
 `build.sh` takes the `linux-release` preset and builds `Urbz` into `out/build/linux-release`.
 Pass a preset name to override it. You need clang, cmake and ninja on `PATH`, plus the Vulkan
-headers and loader, glslang and zlib of your distribution. `./release.sh` packs the binary with
-the README, the SDK's `THIRD_PARTY.txt` and an `assets/` folder that holds only
+headers and loader, glslang and zlib of your distribution. `blood run recomp.main -- release pack linux`
+packs the binary with the README, the SDK's `THIRD_PARTY.txt` and an `assets/` folder that holds only
 `PUT_YOUR_GAME_HERE.txt` into `Urbz-linux-x64.tar.zst`. The build also makes `Urbz.so`, the game's translated code. The
 tarball leaves it out and carries the `compiler` folder, with `clang` and `ld.lld` of LLVM's
 Linux release, and the first start builds the library from the player's disc.
@@ -118,7 +118,7 @@ brew install cmake ninja vulkan-loader vulkan-headers molten-vk
 
 On macOS `build.sh` takes the `macos-release` preset and builds `Urbz` and `Urbz.dylib` into
 `out/build/macos-release`. clang comes from the Xcode command line tools. Start the game with
-`./out/build/macos-release/Urbz`. `./release.sh macos <tag>` packs
+`./out/build/macos-release/Urbz`. `blood run recomp.main -- release pack macos --tag <tag>` packs
 `Urbz-<tag>-macos-arm64.zip`: the app with its own compiler and MoltenVK, without the library. The
 first run builds that compiler, which takes about 10 minutes. [macos.md](macos.md) has the details.
 
@@ -137,8 +137,8 @@ measures the camera's zoom and turn and the repeats of the pause menu.
 
 ### recomp check
 
-`recomp check` of the SDK runs every mode on Linux, and `build` on all three systems. The other modes
-of macOS and Windows are still in the two scripts below, and `recomp check` refuses them with exit
+`recomp check` of the SDK runs every mode on Linux and macOS, and `build` on all three systems. The
+other modes of Windows are still in the script below, and `recomp check` refuses them with exit
 code 2. Commit first, and start a mode in the root of this repository with Blood 0.0.28:
 
 ```
@@ -150,12 +150,13 @@ blood run recomp.main -- check all
 
 - `build`: `./build.sh` or `build.bat` exits 0, and the program was built from the XBE in `assets/`. On
   Linux it is an x86-64 ELF executable that holds no `sub_` symbol, and its link takes no object file
-  of the translated code. On macOS and Windows the rules are those of `build` in the two scripts.
+  of the translated code. [The modes on macOS](#the-modes-on-macos) has the rules of macOS, and on Windows
+  they are those of `build` in the script.
 - `scene`, on Linux with a desktop session: the game starts with an empty Xbox hard disk and walks
   through the bridge to the Create-an-Urb room. The room must have 570 to 599 draws within 10
   seconds, and its frame is a lit 3D scene (`scene.png`). The F1 panel must open within 10 seconds, and
   its picture must follow within 15. The mouse cursor, the icon and the exit are checked as in `scene`
-  of `tools/check_macos.sh`. The icon also passes when the log says that the desktop does
+  on macOS. The icon also passes when the log says that the desktop does
   not support `xdg_toplevel_icon_v1`, as GNOME on Wayland does not
   ([bustinout-recomp#191](https://github.com/julian-perge/bustinout-recomp/issues/191)).
 - `speed`, on Linux with a desktop session: the measurements at the top of this section. The game must
@@ -167,8 +168,8 @@ blood run recomp.main -- check all
   `all`, and it writes no record and no line in the ledger.
 - `all`: `build` and `scene` on Linux. It walks into the room at most 1 time.
 
-`check --list` prints every mode in the table of this system. On macOS and Windows that includes modes that
-still run only in the two scripts: `recomp check` refuses them with exit code 2. On Linux it lacks `camera`,
+`check --list` prints every mode in the table of this system. On Windows that includes modes that
+still run only in the script: `recomp check` refuses them with exit code 2. On Linux it lacks `camera`,
 which uses the rows of `speed`.
 
 Each criterion prints a line with the measured value and its limit, such as
@@ -209,16 +210,21 @@ starts no game. `--again "<reason>"` runs the mode anyway, and the reason goes i
 The ledger lies in one folder for each user of a computer: `~/Library/Application Support/recomp` on macOS,
 `%LOCALAPPDATA%\recomp` on Windows, and `~/.local/state/recomp` on Linux (`$XDG_STATE_HOME/recomp` when that
 is set). The lock `turn` beside it lets one check run at a time, for both games. A second check waits, and says once a minute which check has the turn.
-The two scripts below do not know the lock.
+The Windows script below does not know the lock.
 
-### tools/check_macos.sh
+### The modes on macOS
 
-`tools/check_macos.sh [build|scene|speed|pad|display|firststart|interrupt|update|tools|package|all]`.
-Every mode but `build` needs `uv` and starts the game for some minutes. The checks start the game
+`blood run recomp.main -- check [build|scene|speed|pad|display|firststart|interrupt|update|tools|package|ab|verify|all]`.
+Every mode but `build` starts the game for some minutes. The checks start the game
 without the launcher (`XBE_SKIP_LAUNCHER=1`), except `package`. The first start of `firststart`
 skips it with `skip_launcher = true` in `settings.toml`, so the page that asks whether to start the
-game still shows after the build. `URBZ_BIN` names another program for `scene`, `speed`, `pad` and
-`display`, such as the one in the app of a release.
+game still shows after the build. `--package FOLDER` or `URBZ_BIN` takes another program, such as the one
+in the app of a release.
+
+Each walk into the Create-an-Urb room presses buttons through the game's bridge (`XBE_BRIDGE=1`) until the
+game's memory holds a named state of `tools/states.toml`, or of the file that `URBZ_STATES` names. When a
+state does not match, the FAIL line names it. `record.json` in the evidence folder holds the bridge calls
+of each walk.
 
 - `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in
   `assets/`. It holds no `sub_` symbol of the translated code, loads no library from Homebrew and
@@ -227,7 +233,7 @@ game still shows after the build. `URBZ_BIN` names another program for `scene`, 
   Create-an-Urb room, and the frame there is a lit 3D scene. The check saves it as `scene.png`.
   Then the F1 panel opens, and `panel.png` shows it with its Quit game button. The `cursor` field of
   `recomp bridge status` is false while the panel is closed, true while it is open and false after it
-  closes (`scene-cursor.log`). The log has the line `icon: title image 128x128`. Last, the panel
+  closes. The log has the line `icon: title image 128x128`. Last, the panel
   command `quit` ends the game within 8 seconds, with exit code 0 and the log line `Exit (0)`
   ([bustinout-recomp#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). It does what
   the Quit button does after its question. The check does not click the button.
@@ -246,22 +252,23 @@ game still shows after the build. `URBZ_BIN` names another program for `scene`, 
   release is unpacked over the game. The game compiles one file again for a new build of the
   executable, and every file for a changed header.
 - `tools`: with Apple's developer tools and Homebrew hidden from it, the app of
-  `./release.sh macos` builds the game code with its own compiler and starts the game with its own
-  MoltenVK.
-- `package`: `release.py check` accepts the zip of `./release.sh macos`. Unpacked, the app opens its
-  launcher, where a script clicks through the pages. After PLAY it builds the game code and reaches
-  the Create-an-Urb room. The second PLAY builds nothing, and the signature of the app is still
+  `recomp release pack macos` builds the game code with its own compiler and starts the game with its
+  own MoltenVK.
+- `package`: `recomp release check` accepts the zip of `recomp release pack macos`. Unpacked, the app
+  opens its launcher, where a script clicks through the pages. After PLAY it builds the game code and
+  reaches the Create-an-Urb room. The second PLAY builds nothing, and the signature of the app is still
   valid.
+- `all`: `build`, `pad`, `display`, `firststart`, `interrupt`, `update`, `tools` and `package`. `display`
+  also judges each row of `scene`, so the round walks into the room at most 3 times.
 
-Two modes measure and are not part of `all`. Each takes the options of
-`tools/macos_drive.py --help`, and `--label NAME` names its evidence files.
+Two more modes measure and are not part of `all`. `check ab --help` and `check verify --help` list their
+options, and `--evidence FOLDER` names their folder.
 
 - `ab`: a new game is walked through Create-an-Urb to the rooftop in the city. Then the code from
   before the two speed-ups of
   [XboxXBERecomp#28](https://github.com/julian-perge/XboxXBERecomp/issues/28) and the code with
-  them run in turns in that one game. The medians of both go to `ab-<label>.json`, with a frame
-  from before the measurement and one from after each turn (`ab-<label>-frame-<n>.png`) and the
-  game log (`ab-<label>.log`). With `--still` the walk goes through the talk with the guitar
+  them run in turns in that one game. The evidence has a frame from before the measurement, one from
+  after each turn and the game log. With `--still` the walk goes through the talk with the guitar
   player and opens the pause menu, which stops the rooftop, so both codes draw the same frames.
   The run then fails when the draw list of a later frame differs from the first, or more than 0.5
   percent of its pixels do. `--draws N` fails a run whose scene is more than 1 percent from N
@@ -270,14 +277,7 @@ Two modes measure and are not part of `all`. Each takes the options of
   when the windows of one code do not agree (their medians of `state` or `draw` differ by more
   than 0.2 ms and 15 percent): other work on the machine was in the numbers.
 - `verify`: the same walk with `XBE_STATE_VERIFY=1`. It fails when the log names a change of draw
-  state that no mark covered. The log is `verify-<label>.log`.
-
-`tools/macos_drive.py` does the work of each mode but `build`. It keeps the game's windows out
-of focus. Each walk into the Create-an-Urb room is that of `tools/scene_walk.py`: the game runs
-with `XBE_BRIDGE=1`, and `recomp bridge` of the SDK presses a button until the game's memory holds
-a named state of `tools/states.toml`, or of the file that `URBZ_STATES` names. When a
-state does not match, the FAIL line names it. The calls of the walk go to `<name>-walk.log` in the
-evidence folder. `ab` and `verify` go on from the room to the city with scripted pad pulses (`URBZ_STEP`).
+  state that no mark covered.
 
 ### tools/check_windows.sh
 
@@ -380,9 +380,9 @@ GitHub has no file of the game. The build steps come from the `sdk` submodule, a
 
 ## Release
 
-`uv run tools/release/release.py publish <tag> --windows-zip <zip>` checks, packs and publishes a
+`blood run recomp.main -- release publish <tag> --windows-zip <zip>` checks, packs and publishes a
 release of this fork. No package carries translated game code: each executable builds it from
-the player's disc at the first start. The script checks each package against the lists in
+the player's disc at the first start. The tool checks each package against the lists in
 `tools/release/` (the file list, the XBE SHA-1 in the executable, the libraries it loads, no game
 files), and checks that the macOS and Linux executables hold no `sub_` symbol and are below
 16 MB. [tools/release/README.md](../tools/release/README.md) has the steps, the Linux glibc
@@ -423,8 +423,8 @@ Environment variables for test runs. Unset is the normal path.
 | `XBE_LAUNCHER_SCRIPT=<file>`, `XBE_LAUNCHER_SHOTS=<folder>` | the test mode of the launcher: one command a line, and the folder for its screenshots |
 | `XBE_BIND_LOG=1` | logs each handler that the game's input binding executor calls, once |
 | `XBE_BIND_SCALE=<addresses>` | the guest addresses of the handlers whose stick input the host scales to the frame time (`src/game/hooks.cpp`) |
-| `URBZ_STEP=<file>` | each token written to the file is one burst of presses on controller 1 (`START`, `A`, `UPx3`). The check scripts walk from the Create-an-Urb room to the city with it, and `check_macos.sh pad` skips the boot movies with it |
-| `URBZ_PANEL=<file>` | each line written to the file is a command for the F1 panel. `check_macos.sh display` changes the rows with it, and `quit` ends the game |
+| `URBZ_STEP=<file>` | each token written to the file is one burst of presses on controller 1 (`START`, `A`, `UPx3`). The checks walk from the Create-an-Urb room to the city with it, and `check pad` skips the boot movies with it |
+| `URBZ_PANEL=<file>` | each line written to the file is a command for the F1 panel. `check display` changes the rows with it, and `quit` ends the game |
 | `URBZ_AUTOSTART=1` | a scripted controller that repeats Start, Up, A |
 | `URBZ_NO_STEP=1` | turns the frame-step fix of `src/game/hooks.cpp` off: the game speed follows the frame rate again |
 | `URBZ_NO_ZOOM=1`, `URBZ_NO_REPEAT=1`, `URBZ_NO_UIGATE=1`, `URBZ_NO_IDLECAM=1`, `URBZ_NO_BINDINGS=1`, `URBZ_NO_SHOTCAM=1` | each turns one more frame-rate fix off: the camera zoom, the menu repeat, the menu cursor, the idle camera, the stick bindings, the shot camera |
