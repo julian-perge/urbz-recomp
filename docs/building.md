@@ -325,7 +325,7 @@ floor and the MinGW zip.
   `__imp__sub_XXXXXXXX` for the original) or as `[[hook]]` entries in `config/game.toml`.
 - Analysis mistakes are corrected in `config/game.toml` with `[[function]]`, `[[switch]]` and
   `[xbe] data_ranges`.
-- `uv run sdk/tools/symbols/xbe2pe.py config/game.toml game.exe` writes a flat PE with the
+- `blood run recomp.main -- xbe to-pe config/game.toml game.exe` writes a flat PE with the
   recompiled functions as exports, for symbol work in Ghidra.
 - [sdk.md](sdk.md) says which SDK the port uses and how to move the pin.
 

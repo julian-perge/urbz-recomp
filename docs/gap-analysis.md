@@ -48,7 +48,7 @@ A name left at `0` in `[symbols]` gets a placeholder whose body traps, so a host
 
 ### Misses worth resolving by hand
 
-Find them in Ghidra (`python sdk/tools/symbols/xbe2pe.py config/game.toml game.exe`) and fill the
+Find them in Ghidra (`blood run recomp.main -- xbe to-pe config/game.toml game.exe`) and fill the
 addresses into `[symbols]`:
 
 - D3D8: `D3DDevice_SetIndices`, `SetLight`, `LightEnable`, `SetMaterial`, `SetPalette`, `SetTile`,
