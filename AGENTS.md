@@ -5,7 +5,7 @@ read it before you write or run a check.
 
 | Rule | What enforces it |
 |---|---|
-| A mode runs once per commit and computer. | `recomp check` prints the pass from its ledger and starts no game. Only `--again "<reason>"` runs the mode again, and the reason goes into the ledger. The old scripts for macOS and Windows have no ledger: nothing. |
+| A mode runs once per commit and computer. | `recomp check` prints the pass from its ledger and starts no game. Only `--again "<reason>"` runs the mode again, and the reason goes into the ledger. The old script for Windows has no ledger: nothing. |
 
 ## Code Review Rules
 
