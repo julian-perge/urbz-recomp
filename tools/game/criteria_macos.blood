@@ -149,7 +149,7 @@ pub const CHECKS_ON_MACOS: Vec<values.Check> = [
             row("display.draws_in_time", .PictureInTime { picture: "room", within: ROOM_DRAWS_S }),
             row("display.picture", .Picture { picture: "scene", rule: PICTURE, part: .Whole }),
             row("display.settings_loaded", .SettingsLoaded(OLD_SETTINGS)),
-            row("display.hdr_no_effect", .Logged(values.LogLine { pattern: "^vulkan: hdr = on has no effect" })),
+            row("display.hdr_no_effect", .Logged(HDR_HAS_NO_EFFECT)),
             row("display.boxes", .Boxes(values.BoxRule { offset: BOX_OFFSET_PX, smaller: BOX_SMALLER_PX })),
             row("display.panel_rows", .PanelRows { wanted: ["Aspect ratio", "Ultrawide"], never: ["HDR", "Paper white", "Peak brightness"], within: PANEL_ROWS_S }),
             row("display.panel_cap_label", .PanelCapLabel(CAP_OF_THE_DISPLAY)),
@@ -166,6 +166,8 @@ pub const CHECKS_ON_MACOS: Vec<values.Check> = [
             settings: "display_mode = \"windowed\"\nwidth = 1280\nheight = 720\nfps_cap = 60\nvsync = true\naspect_ratio = \"21:9\"\nultrawide = false\nhdr = \"on\"\nhdr_paper_white = 250\nhdr_peak = 600\n"
             switches: [("XBE_BRIDGE", "1"), ("URBZ_PANEL", "panel.txt"), ("XBE_CAPTURE_PRESENT", "1")]
             acts: [
+                .WaitForLine(HDR_HAS_NO_EFFECT),
+                .MustHold(["display.settings_loaded"]),
                 .Walk(TO_ROOM),
                 .Frame("scene"),
                 .WaitForDraws { picture: "room", limits: [ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY] },

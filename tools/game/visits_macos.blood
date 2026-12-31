@@ -10,6 +10,7 @@ const RENDERER: values.LogLine = values.LogLine { pattern: "^Vulkan device: ", w
 const RENDERER_AFTER_THE_BUILD: values.LogLine = values.LogLine { after: .Some("^Game code: ready"), ..RENDERER }
 const RENDERER_AFTER_A: values.LogLine = values.LogLine { after: .Some(PRESSED_A), ..RENDERER }
 const PAD_TAKEN: values.LogLine = values.LogLine { pattern: PRESSED_A, after: .Some("^Game code: ready"), within: .Some(PAD_TAKEN_S) }
+const HDR_HAS_NO_EFFECT: values.LogLine = values.LogLine { pattern: "^vulkan: hdr = on has no effect", within: .Some(RENDERER_S) }
 const OTHER_XBE: values.LogLine = values.LogLine { pattern: "^Game: .* another release", within: .Some(OTHER_XBE_S) }
 const LAUNCHER_OPEN: values.LogLine = values.LogLine { pattern: "^launcher: open, ", within: .Some(LAUNCHER_OPENS_S) }
 const LAUNCHER_BUILDS: values.LogLine = values.LogLine { pattern: "^launcher: the game code is built first$", after: .Some("^launcher: open, "), within: .Some(LAUNCHER_BUILDS_S) }
@@ -108,8 +109,10 @@ const PACKAGE: values.Visit = values.Visit {
         .Build(.WatchCompilers { when: IN_THE_BUILD, until: LAUNCHER_BUILT }),
         shot(LAUNCHER_SHOTS[0]), shot(LAUNCHER_SHOTS[1]), shot(LAUNCHER_SHOTS[2]), shot(LAUNCHER_SHOTS[3]), shot(LAUNCHER_SHOTS[4]), shot(LAUNCHER_SHOTS[5]), shot(LAUNCHER_SHOTS[6]), shot(LAUNCHER_SHOTS[7]),
         .Build(.LookAtFiles("after the build")),
+        .MustHold(["package.launcher_script", "package.launcher_pictures", "package.library", "package.compiler"]),
         .WaitForLine(RENDERER_AFTER_PLAY),
         .Build(.LookAtLibraries(IN_THE_PLAY)),
+        .MustHold(["package.moltenvk"]),
         .Walk(TO_ROOM),
         .Frame("launcher-scene"),
         .WaitForDraws { picture: "room", limits: [ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY] },
@@ -139,6 +142,7 @@ const AB: values.Visit = values.Visit {
     settings: DEFAULT_SETTINGS
     switches: [("URBZ_STEP", "step.txt"), ("XBE_BRIDGE", "1"), ("XBE_PERF", "1")]
     acts: [
+        .WaitForLine(RENDERER), .MustHold(["ab.rate_logged", "ab.uncapped_logged"]),
         .Walk(TO_ROOM), .Walk(PAGES), .Walk(NAMES), .Walk(TO_CITY),
         .OpenPauseMenu { first: "pause 1", then: "pause 2" },
         .Capture("frame 0"),
