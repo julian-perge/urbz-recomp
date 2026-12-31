@@ -60,7 +60,7 @@ MODE="${1:-all}"
 PRESET="macos-release"
 BIN="${URBZ_BIN:-out/build/${PRESET}/Urbz}"
 XBE="assets/default.xbe"
-WANT_SHA1="${URBZ_XBE_SHA1:-5712b6a3e2eaaacfcae228cf6154ade499a0033c}"
+WANT_SHA1="5712b6a3e2eaaacfcae228cf6154ade499a0033c"
 EVIDENCE="${URBZ_EVIDENCE_DIR:-out/evidence}"
 # The executable is 10.8 MB without the game's translated code and was 19.8 MB with it.
 MAX_EXE_BYTES=16000000

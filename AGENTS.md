@@ -1,5 +1,12 @@
 # Rules for agents in this repository
 
+Each rule names what stops the mistake. A rule with "nothing" in the second column is a judgment call:
+read it before you write or run a check.
+
+| Rule | What enforces it |
+|---|---|
+| A mode runs once per commit and computer. | `recomp check` prints the pass from its ledger and starts no game. Only `--again "<reason>"` runs the mode again, and the reason goes into the ledger. The old scripts for macOS and Windows have no ledger: nothing. |
+
 ## Code Review Rules
 
 Report only what a user or a later check would meet, with the file, the line and the input that shows it. Report these as high priority:

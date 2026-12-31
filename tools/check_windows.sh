@@ -83,7 +83,7 @@ cd "$(dirname "$0")/.."
 MODE="${1:-all}"
 BIN="out/build/release/Urbz.exe"
 XBE="assets/default.xbe"
-WANT_SHA1="${URBZ_XBE_SHA1:-5712b6a3e2eaaacfcae228cf6154ade499a0033c}"
+WANT_SHA1="5712b6a3e2eaaacfcae228cf6154ade499a0033c"
 EVIDENCE="${URBZ_EVIDENCE_DIR:-out/evidence}"
 
 fail() { echo "FAIL: $*"; exit 1; }
