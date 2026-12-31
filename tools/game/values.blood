@@ -8,6 +8,7 @@ const APP: values.App = values.App { name: "The Urbz", identifier: "io.github.ju
 const RETAIL: str = "5712b6a3e2eaaacfcae228cf6154ade499a0033c"
 const ENV_PREFIX: str = "URBZ_"
 const CAP_OF_THE_DISPLAY: str = "Your display's rate"
+const ASSETS_NOTE: str = "Put your own legally acquired copy of The Urbz: Sims in the City (original Xbox,\nUSA) in this folder: either the extracted disc files (including default.xbe) or\nthe disc image itself as a .iso. The port ships no game data of its own.\n"
 
 const WALK: str = "tools/scene_walk.py"
 const CAMERA: str = "tools/camera_check.py"
@@ -39,6 +40,7 @@ pub const GAME: values.Game = values.Game {
         COMPILE_STARTS_S, COMPILED_S, BUILD_S, RENDERER_S, SIGNAL_S, COMPILERS_S, OTHER_XBE_S, BAR_FULL_PART, BAR_EMPTY_PART, BAR_TEXT_PIXELS, BAR_COLOUR_OFF,
         LAUNCHER_OPENS_S, LAUNCHER_BUILDS_S, SECOND_PLAY_S, SWITCHED_S, PAD_ATTACHED_S, PAD_TAKEN_S, TITLE_S, MENU_S,
     ]
+    release: .Some(values.Release { assets_note: ASSETS_NOTE, executable_bytes: EXECUTABLE_BYTES, oldest_macos: MACOS_FLOOR })
     places: [
         text(".recomp.json", ("\"sha1\": \"", "\""), RETAIL),
         text("tools/check_macos.sh", ("\nWANT_SHA1=\"", "\""), RETAIL),
