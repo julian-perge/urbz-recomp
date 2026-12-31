@@ -26,8 +26,8 @@ The Urbz too ([#119](https://github.com/julian-perge/urbz-recomp/issues/119)).
    It changes only when evidence shows that the original game does something else. Evidence is the
    game's code in Ghidra.
 4. **Each change gets a row in this file**, in the pull request that makes the change.
-   `tools/check_docs.py` fails when a file in `src/game` replaces a function that this file does
-   not name.
+   `blood run recomp.main -- docs` fails when a file in `src/game` replaces a function that this
+   file does not name.
 
 ## Changes to the speed of the game
 

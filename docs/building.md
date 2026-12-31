@@ -292,12 +292,13 @@ of each script. It also runs `tools/test_captures.py`, which starts no game. It 
 `ruff.toml` and `ty.toml` hold the rules. Each script has a PEP 723 header and runs with
 `uv run tools/<script>.py`.
 
-### tools/check_docs.py
+### recomp docs
 
-`uv run tools/check_docs.py` checks each link of `README.md`, `docs/` and `tools/`: the file
+`blood run recomp.main -- docs` checks each link of `README.md`, `docs/` and `tools/`: the file
 exists, and the heading of an `#anchor` exists. It also checks that `README.md` is ASCII, and
-that [deviations.md](deviations.md) names each function that `src/game` replaces. With
-`--external` it fetches each http link too.
+that [deviations.md](deviations.md) names each function that a file in `src/game` replaces. With
+`--external` it also asks each outside link for its status. GitHub runs it without `--external` in
+each pull request, also in one that changes only documents.
 
 ### Merge gate
 
