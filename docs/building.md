@@ -156,7 +156,7 @@ game still shows after the build. `URBZ_BIN` names another program for `scene`, 
 - `scene`: the game boots, is walked through its bridge from the boot movies into the
   Create-an-Urb room, and the frame there is a lit 3D scene. The check saves it as `scene.png`.
   Then the F1 panel opens, and `panel.png` shows it with its Quit game button. The `cursor` field of
-  `xbe-drive status` is false while the panel is closed, true while it is open and false after it
+  `recomp bridge status` is false while the panel is closed, true while it is open and false after it
   closes (`scene-cursor.log`). The log has the line `icon: title image 128x128`. Last, the panel
   command `quit` ends the game within 8 seconds, with exit code 0 and the log line `Exit (0)`
   ([bustinout-recomp#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). It does what
@@ -204,7 +204,7 @@ Two modes measure and are not part of `all`. Each takes the options of
 
 `tools/macos_drive.py` does the work of each mode but `build`. It keeps the game's windows out
 of focus. Each walk into the Create-an-Urb room is that of `tools/scene_walk.py`: the game runs
-with `XBE_BRIDGE=1`, and `sdk/tools/xbe-drive.py` presses a button until the game's memory holds
+with `XBE_BRIDGE=1`, and `recomp bridge` of the SDK presses a button until the game's memory holds
 a named state of `tools/states.toml`, or of the file that `URBZ_STATES` names. When a
 state does not match, the FAIL line names it. The calls of the walk go to `<name>-walk.log` in the
 evidence folder. `ab` and `verify` go on from the room to the city with scripted pad pulses (`URBZ_STEP`).
@@ -338,7 +338,7 @@ Environment variables for test runs. Unset is the normal path.
 | `XBE_MUTE=1` | no sound output |
 | `XBE_SKIP_LAUNCHER=1` | starts the game without the launcher, and at once when the first-start build is done |
 | `XBE_PERF=1` | `perf:` lines in the log once a second: the frame times of the render thread and the title thread, and the counts (draws, shaders and pipelines built, stand-in draws and waits for a pipeline). Also a `perf: late frame` line for each frame whose guest work and present take more than 1.5 frames of the frame cap (25 ms with no cap) |
-| `XBE_BRIDGE=1` | the game listens for `sdk/tools/xbe-drive.py`, which reads its memory and holds its pad |
+| `XBE_BRIDGE=1` | the game listens for `recomp bridge` of the SDK, which reads its memory and holds its pad |
 | `XBE_CAPTURE_DIR=<folder>` | F3 saves one frame capture into a new subfolder of the folder, named by the time of day: `final.bmp` and `frame.txt`, the list of the frame's draws. A relative path is taken from the executable's folder |
 | `XBE_CAPTURE_EVERY=<n>` | captures every nth frame without a key press, until the capture folder holds a file named `pause` |
 | `XBE_CAPTURE_PRESENT=1` | each capture of the Vulkan renderer also holds `present.bmp`, the picture as the window gets it, with the bars and the F1 panel |

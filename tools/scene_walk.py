@@ -8,15 +8,16 @@
   scene_walk.py --pid N --log FILE
 
 The walk talks to the game through its bridge (the game runs with XBE_BRIDGE=1) with
-sdk/tools/xbe-drive.py. It presses and waits until the named states of tools/states.toml hold, or
+recomp bridge of the SDK. It presses and waits until the named states of tools/states.toml hold, or
 those of the file URBZ_STATES names. Each press stops at the frame its state holds, so the walk
 takes as long as the game does. The UP presses on the new game question have no state: they are
-counted. Waits have real-time deadlines even when the frame rate changes. Every xbe-drive call
+counted. Waits have real-time deadlines even when the frame rate changes. Every bridge call
 and its reply go to the log. The drive scripts import this module and start the game themselves.
 Run alone, it walks the game that already runs as process N.
 """
 
 import argparse
+import functools
 import json
 import os
 import re
@@ -33,9 +34,9 @@ from typing import Any, TextIO
 import camera_check as camera
 
 REPO = Path(__file__).resolve().parent.parent
-DRIVE = REPO / "sdk" / "tools" / "xbe-drive.py"
 STATES = Path(os.environ.get("URBZ_STATES") or REPO / "tools" / "states.toml").resolve()
 BRIDGE_SECONDS = 120
+BRIDGE_POLL_SECONDS = 0.05
 STOPPED_POLL_SECONDS = 0.5
 PRESS_FRAMES = 8
 GAP_FRAMES = 15
@@ -95,6 +96,29 @@ TO_ROOM: tuple[Step, ...] = (
 )
 
 
+@functools.cache
+def client() -> Path:
+    """The program recomp of the SDK, built once for each run of a check.
+
+    A walk starts it for each step, and blood run looks at every source each time.
+    """
+    out = REPO / "out" / ("recomp.exe" if os.name == "nt" else "recomp")
+    out.parent.mkdir(exist_ok=True)
+    for command in (
+        ["blood", "pkg", "fetch"],
+        ["blood", "--frozen", "build", "recomp.main", "-o", str(out)],
+    ):
+        try:
+            done = subprocess.run(
+                command, cwd=REPO / "sdk", capture_output=True, text=True, check=False
+            )
+        except FileNotFoundError:
+            raise WalkError("blood is not on PATH") from None
+        if done.returncode != 0:
+            raise WalkError(f"{' '.join(command)} failed: {done.stderr.strip()}")
+    return out
+
+
 class Bridge:
     def __init__(self, pid: int, log: TextIO, stopped: Callable[[], str | None]) -> None:
         self.pid = pid
@@ -103,7 +127,7 @@ class Bridge:
         self.started = time.monotonic()
 
     def run(self, *words: str) -> tuple[int, str]:
-        command = [sys.executable, str(DRIVE), *words, "--pid", str(self.pid)]
+        command = [str(client()), "bridge", *words, "--pid", str(self.pid)]
         if words[0] in ("press", "wait"):
             command += ["--states", str(STATES)]
         began = time.monotonic()
@@ -124,7 +148,9 @@ class Bridge:
 
     def note(self, words: tuple[str, ...], began: float, code: int | None, reply: str) -> None:
         at, took = began - self.started, time.monotonic() - began
-        self.log.write(f"[{at:7.2f} s] xbe-drive {' '.join(words)}  ({took:.2f} s, exit {code})\n")
+        self.log.write(
+            f"[{at:7.2f} s] recomp bridge {' '.join(words)}  ({took:.2f} s, exit {code})\n"
+        )
         self.log.write(f"  {reply}\n")
         self.log.flush()
 
@@ -133,13 +159,14 @@ class Bridge:
         if reason := self.stopped():
             raise WalkError(reason)
         if code != 0:
-            raise WalkError(f"xbe-drive {' '.join(words)} failed: {reply}")
+            raise WalkError(f"recomp bridge {' '.join(words)} failed: {reply}")
         return json.loads(reply)
 
     def matched(self, *words: str) -> bool:
         return self.call(*words).get("matched") is True
 
     def connect(self) -> None:
+        client()
         end = time.monotonic() + BRIDGE_SECONDS
         reply = ""
         while time.monotonic() < end:
@@ -148,6 +175,7 @@ class Bridge:
                 raise WalkError(f"{reason} before its bridge answered")
             if code == 0:
                 return
+            time.sleep(BRIDGE_POLL_SECONDS)
         raise WalkError(
             f"the bridge of process {self.pid} did not answer in {BRIDGE_SECONDS} s: {reply}"
         )
@@ -421,7 +449,7 @@ def main() -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--pid", type=int, required=True, help="the process of the game")
-    parser.add_argument("--log", type=Path, required=True, help="the file for xbe-drive calls")
+    parser.add_argument("--log", type=Path, required=True, help="the file for the bridge calls")
     args = parser.parse_args()
     return 0 if walk_to_room(args.pid, args.log, lambda: None) else 1
 
