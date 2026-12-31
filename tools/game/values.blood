@@ -42,6 +42,7 @@ pub const GAME: values.Game = values.Game {
         NO_MENU_DRAWS, FIRST_LOOK_S, SECOND_LOOK_S, PAD_ANSWERS_S,
     ]
     release: .Some(values.Release { assets_note: ASSETS_NOTE, executable_bytes: EXECUTABLE_BYTES, oldest_macos: MACOS_FLOOR })
+    own: ["hud_text"]
     places: [
         text(".recomp.json", ("\"sha1\": \"", "\""), RETAIL),
         text("tools/check_windows.sh", ("\nWANT_SHA1=\"", "\""), RETAIL),

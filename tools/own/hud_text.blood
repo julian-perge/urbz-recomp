@@ -1,0 +1,176 @@
+/// The dialogue text of the modern HUD: the button names, the coloured words and the marks. It compiles
+/// src/game/hud_text.h with clang++ and gives it texts with the tags of the game. It starts no game and needs no game files.
+namespace own.hud_text
+
+const HEADER: str = "src/game/hud_text.h"
+const BYTES_OF_A_BODY: u64 = 512
+const FEWEST_BYTES: u64 = 8
+const MOST_BYTES: u64 = 32
+
+const PROBE: str = r#"
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "game/hud_text.h"
+
+int main(int count, char** words) {
+    for (int at = 1; at + 1 < count; at += 2) {
+        const int cap = std::atoi(words[at]);
+        const std::string hex = words[at + 1];
+        std::u16string text;
+        for (size_t i = 0; i < hex.size(); i += 4) text += char16_t(std::stoul(hex.substr(i, 4), nullptr, 16));
+        std::vector<char> buf(size_t(cap) + 32, '#');
+        hud::Span spans[16];
+        int found = 0;
+        hud::ParseText(text, buf.data(), cap, spans, &found);
+        for (size_t i = size_t(cap); i < buf.size(); i++)
+            if (buf[i] != '#') return 3;
+        for (const char* c = buf.data(); *c; c++) std::printf("%02x", unsigned(uint8_t(*c)));
+        for (const hud::Span* s = spans; s < spans + found; s++)
+            std::printf(" %u %u %06x", unsigned(s->start), unsigned(s->length), unsigned(s->colour));
+        std::printf("\n");
+    }
+}
+"#
+
+@derive(Eq, Show)
+pub struct Shown { pub body: str, pub coloured: Vec<(str, str)> = [] }
+
+pub struct Case { pub name: str, pub text: str, pub shown: Shown }
+
+/// The picture that the game draws for each number, by the table that sub_0012DDE0 fills.
+const BUTTONS: Vec<str> = ["A", "B", "Left Stick", "D-pad", "Right Stick", "START", "X", "Y", "White", "White", "Black", "L", "R", "X", "Y", "X", "Y", "X", "Y", "X"]
+const EFFECTS: Vec<str> = [
+    "REVEAL_01", "TIPSY", "BULGE_01", "SEARCHLIGHT_01", "OUTLINE_01", "WAVE_01", "RUMBLE_01", "PARTICLE_04", "BLINK_3E64", "ROTATE_01", "ROCK_L_5C0A", "PULSE_9601303164", "FONT_96",
+]
+
+priv fn case(name: str, text: str, body: str, coloured: Vec<(str, str)>) -> Case { Case { name: name.clone(), text: text.clone(), shown: Shown { body: body.clone(), coloured: coloured.clone() } } }
+
+priv fn written_cases() -> Vec<Case> {
+    [
+        case("a button", "Press <BUTTON_00> to start", "Press [A] to start", []),
+        case("a button with an effect in front", "<PARTICLE_01><BUTTON_0B>!", "[L]!", []),
+        case("a colour after a button", "Move <BUTTON_02> to the <COLOR_FFBF692A>BAR<COLOR_FFFFFFFF>.", "Move [Left Stick] to the BAR.", [("BAR", "bf692a")]),
+        case("a colour that ends at a blank", "Use <COLOR_FFBF692A>STAIRS and <BUTTON_00>, <COLOR_FF33CC33>Rep", "Use STAIRS and [A], Rep", [("STAIRS", "bf692a"), ("Rep", "33cc33")]),
+        case("a colour that ends at a line break", "<COLOR_FFBF692A>STYLE\r\nand more", "STYLE\nand more", [("STYLE", "bf692a")]),
+        case("a colour that ends at an effect", "from <COLOR_FFFFFF33>Darius<FONT_64>.", "from Darius.", [("Darius", "ffff33")]),
+        case("a colour with a blank before its word", "have <COLOR_FFBF692A> MORE fun", "have  MORE fun", [("MORE", "bf692a")]),
+        case("a colour that ends at a button", "<COLOR_FFBF692A><BUTTON_02>STAIRS", "[Left Stick]STAIRS", [("[Left Stick]", "bf692a")]),
+        case("a star after a word with no blank", "<COLOR_FFFFFF33>REP<COLOR_FFFFFF33>` now", "REP now", [("REP", "ffff33")]),
+        case("a star with a comma", "<COLOR_FFFFFF33>REP <COLOR_FFFFFF33>`, now", "REP, now", [("REP", "ffff33"), (",", "ffff33")]),
+        case("a star at the end", "your REP <COLOR_FFFFFF33><FONT_96>`", "your REP", []),
+        case("a colour that starts at a button", "\u{e9}\u{2122}<COLOR_FFFFFF33><BUTTON_06><COLOR_FFFFFFFF>", "\u{e9}\u{2122}[X]", [("[X]", "ffff33")]),
+        case("an unknown tag", "Press UP on <Dpad>", "Press UP on [Dpad]", []),
+        case("a button number the game does not have", "<BUTTON_14><BUTTON_1>", "[BUTTON_14][BUTTON_1]", []),
+        case("a cut tag", "Press <BUTTON_0", "Press [BUTTON_0]", []),
+        case("an ellipsis in a coloured word", "enough <COLOR_FFBF692A>FUN\u{2026}. \r\nBored staff get <COLOR_FFDD0000>FIRED", "enough FUN.... \nBored staff get FIRED", [("FUN....", "bf692a"), ("FIRED", "dd0000")]),
+        case("curly quotes", "you\u{2019}re in \u{201e}<COLOR_FFBF692A>Pulsie\". Oto", "you're in \"Pulsie\". Oto", [("Pulsie\".", "bf692a")]),
+        case(
+            "a text of the tutorial: POWER SOCIAL",
+            "Press <BUTTON_00> to start the <COLOR_FFBF692A><PARTICLE_04>POWER_SOCIAL.  Press <BUTTON_00> again to set the target zone size, then press <BUTTON_00> to hit the zone.\r\n\r\n1... 2... 3!  Hit the smallest zone you can!",
+            "Press [A] to start the POWER SOCIAL.  Press [A] again to set the target zone size, then press [A] to hit the zone.\n\n1... 2... 3!  Hit the smallest zone you can!",
+            [("POWER SOCIAL.", "bf692a")],
+        ),
+        case(
+            "a text of the tutorial: REPUTATION",
+            "Nice\u{2026} you could get a <COLOR_FFFFFF33>REPUTATION <COLOR_FFFFFF33><FONT_96><ROCK_L_5C19>` in this city!  I'll be checking up on you.",
+            "Nice... you could get a REPUTATION in this city!  I'll be checking up on you.",
+            [("REPUTATION", "ffff33")],
+        ),
+        case("a text of the tutorial: APARTMENT", "pay <COLOR_FFBF692A>RENT on your new <COLOR_FFBF692A><PARTICLE_06>APARTMENT!", "pay RENT on your new APARTMENT!", [("RENT", "bf692a"), ("APARTMENT!", "bf692a")]),
+        case(
+            "a text of the tutorial: Darius",
+            "Hi, I'm <COLOR_FFBF692A>Darius. <COLOR_FFBF692A>Will tells me that you can do a <COLOR_FFBF692A><PARTICLE_04>POWER_SOCIAL. Let's see it!",
+            "Hi, I'm Darius. Will tells me that you can do a POWER SOCIAL. Let's see it!",
+            [("Darius.", "bf692a"), ("Will", "bf692a"), ("POWER SOCIAL.", "bf692a")],
+        ),
+    ]
+}
+
+pub fn cases() -> Vec<Case> {
+    let out = written_cases()
+    for i in 0..BUTTONS.len() {
+        let number = std.text.ascii_upper_str(std.enc.hex_str([i.to_u8()]))
+        out.push(case("button $number", "<BUTTON_$number>", "[${BUTTONS[i]}]", []))
+    }
+    for tag in EFFECTS { out.push(case("effect $tag", "a<$tag>b", "ab", [])) }
+    out
+}
+
+/// Two bytes for each UTF-16 unit, as 4 hex digits. Each letter of the cases is one unit.
+priv fn units(text: str) -> str {
+    let bytes: Vec<u8> = []
+    for letter in text.chars() { let code: u32 = letter; bytes.push((code / 256).to_u8()); bytes.push((code % 256).to_u8()) }
+    std.enc.hex_str(bytes)
+}
+
+priv fn not_understood(line: str) -> core.Problem { core.Problem { why: "the probe printed `$line`" } }
+
+pub fn read(line: str) -> Shown fails { core.Problem } {
+    let words = line.split(" ")
+    let bytes = std.enc.hex_decode_vec(words[0]) catch { _ => fail not_understood(line) }
+    let coloured: Vec<(str, str)> = []
+    if words.len() % 3 != 1 { fail not_understood(line) }
+    for i in 0..words.len() / 3 {
+        let start = std.num.parse_u64(words[i * 3 + 1]) catch { _ => fail not_understood(line) }
+        let length = std.num.parse_u64(words[i * 3 + 2]) catch { _ => fail not_understood(line) }
+        if start + length > bytes.len() { fail not_understood(line) }
+        coloured.push((std.text.from_utf8_lossy(bytes[start..start + length]), words[i * 3 + 3].clone()))
+    }
+    Shown { body: std.text.from_utf8_lossy(bytes), coloured }
+}
+
+priv fn shown_by(probe: str, folder: str, asked: Vec<(u64, str)>) -> Vec<Shown> needs { std.sys.Env, std.sys.Process } fails { core.Problem } {
+    let words: Vec<str> = [probe.clone()]
+    for (cap, text) in asked { words.push("$cap"); words.push(units(text)) }
+    match host.program.run(words, folder, [])? {
+        .NoExitCode(why) => fail core.Problem { why: why.clone() },
+        .Ended(ended) => {
+            if ended.exit == 3 { fail core.Problem { why: "a text wrote behind its buffer" } }
+            if ended.exit != 0 { fail core.Problem { why: "the probe ended with ${ended.exit}" } }
+            [read(line)? for line in ended.stdout.lines()]
+        }
+    }
+}
+
+const SHORTENED: Vec<(str, str)> = [("Move <BUTTON_02> now", "Move [Left Stick] now"), ("Nice\u{2026} or\u{2026} not\u{2026} at\u{2026} all", "Nice... or... not... at... all")]
+
+priv fn found(wrong: Vec<str>, count: u64) -> core.Verdict { if wrong.is_empty() { core.Verdict.passed(count) } else { .Fail(std.text.join(wrong, "; ")) } }
+
+/// `root` has the folder src of the game, and `out` takes the compiled probe.
+pub fn check(root: str, out: str) -> core.Report needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { core.Problem } {
+    host.files.make_folder(out)?
+    let source = "$out/hud_text_probe.cpp"
+    let probe = "$out/hud_text_probe.exe"
+    host.files.write(source, PROBE)?
+    let _ = host.program.must(["clang++", "-std=c++20", "-Wall", "-Wextra", "-Werror", "-I", "$root/src", source, "-o", probe.clone()], root, [])?
+
+    let cases = cases()
+    let shown = shown_by(probe, root, [(BYTES_OF_A_BODY, one.text.clone()) for one in cases])?
+    let texts: Vec<str> = []
+    if shown.len() != cases.len() { texts.push("${shown.len()} answers for ${cases.len()} texts") }
+    for i in 0..std.num.min(shown.len(), cases.len()) { if shown[i] != cases[i].shown { texts.push("${cases[i].name}: ${std.text.fmt_quoted(cases[i].text)} gives ${shown[i]}, not ${cases[i].shown}") } }
+
+    let asked: Vec<(u64, str)> = []
+    let whole: Vec<str> = []
+    for cap in FEWEST_BYTES..MOST_BYTES { for (text, body) in SHORTENED { asked.push((cap, text.clone())); whole.push(body.clone()) } }
+    let cut = shown_by(probe, root, asked)?
+    let buffers: Vec<str> = []
+    if cut.len() != asked.len() { buffers.push("${cut.len()} answers for ${asked.len()} buffers") }
+    for i in 0..std.num.min(cut.len(), asked.len()) { if cut[i].body.len() >= asked[i].0 || !whole[i].starts_with(cut[i].body) { buffers.push("a buffer of ${asked[i].0} bytes holds ${std.text.fmt_quoted(cut[i].body)}") } }
+
+    core.Report.of(game.GAME.program, [core.Criterion { id: "hud_text.texts" }, core.Criterion { id: "hud_text.buffers" }], [
+        core.Line { criterion: "hud_text.texts", verdict: found(texts, cases.len()) },
+        core.Line { criterion: "hud_text.buffers", verdict: found(buffers, asked.len()) },
+    ])
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    try {
+        let root = host.sdk.game_folder()?
+        host.report.ended(check(root, "$root/out/own")?)?
+    } catch { core.Problem { why } => { std.sys.Stdio.eprintln(why); 1 } }
+}
