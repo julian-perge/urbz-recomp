@@ -196,8 +196,9 @@ Recorded 2026-10-15.
   The widening moves the viewport offset, never its scale, so a display wider than 16:9 shows more
   world at the sides at an unchanged vertical field of view (Hor+, no stretch); only the main frame
   target grows, so off-screen passes keep their own size and centre.
-- `tools/upscale_movies.py` upscales the disc's `.xmv` movies 6x into `assets/movies_4k` with
-  realesrgan-ncnn-vulkan. It is offline tooling only: no runtime path reads those files yet.
+- `blood run recomp.main -- movies upscale` upscales the disc's `.xmv` movies 6x into
+  `assets/movies_4k` with realesrgan-ncnn-vulkan. It is offline tooling only: no runtime path
+  reads those files yet.
 
 Release check, the shape a player gets: a folder holding nothing but `Urbz.exe` and
 `assets\Urbz, The - Sims in the City (USA).iso` (no extracted files). The log records
