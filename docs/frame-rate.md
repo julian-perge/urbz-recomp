@@ -5,7 +5,7 @@ with the [test package at 20462af](https://github.com/julian-perge/urbz-recomp/c
 The test covered 30, 60, 120, 144 and 240 fps, **Your display's rate** and **No limit**.
 Without a limit the game reached 1171 fps.
 
-The [camera check](../tools/camera_check.py) held the right stick for 0.12 seconds to zoom
+The camera rows of [`recomp check speed`](building.md#recomp-check) come from a script that held the right stick for 0.12 seconds to zoom
 and 0.5 seconds to turn. Each number is the mean of five holds.
 
 | Limit (fps) | Zoom (game units) | Turn (degrees) |
