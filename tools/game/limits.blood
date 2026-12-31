@@ -538,3 +538,129 @@ pub const WALKS_ON_WINDOWS: values.Limit = values.Limit {
     accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/XboxXBERecomp/pull/241", text: "take all" }
     limits: "walks into the room in one round on Windows"
 }
+
+pub const WALK_TITLE_S: values.Limit = values.Limit {
+    value: 120.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/135", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 10.6 to 11.8 s." }
+    limits: "seconds of the walk until the title"
+}
+
+pub const WALK_MAIN_MENU_S: values.Limit = values.Limit {
+    value: 32.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/135", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 6.1 to 7.8 s." }
+    limits: "seconds of the walk from the title to the main menu"
+}
+
+pub const WALK_NEW_GAME_S: values.Limit = values.Limit {
+    value: 32.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/135", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 2.6 to 5.3 s." }
+    limits: "seconds of the walk until the new game"
+}
+
+pub const WALK_CONFIRM_S: values.Limit = values.Limit {
+    value: 32.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/135", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 2.0 to 3.8 s." }
+    limits: "seconds of the walk until the question behind the new game"
+}
+
+pub const WALK_SELECT_URB_S: values.Limit = values.Limit {
+    value: 15.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/135", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 0.4 to 0.6 s." }
+    limits: "seconds of the walk until the choice of the Urb"
+}
+
+pub const WALK_STYLE_LIST_S: values.Limit = values.Limit {
+    value: 32.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/135", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 4.2 to 5.1 s." }
+    limits: "seconds of the walk until the list of the styles"
+}
+
+pub const WALK_NO_LOADING_S: values.Limit = values.Limit {
+    value: 10.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/135", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 0.7 to 1.0 s." }
+    limits: "seconds of the walk until the loading picture ends"
+}
+
+pub const WALK_ROOM_S: values.Limit = values.Limit {
+    value: 52.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/135", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 0.7 to 1.1 s." }
+    limits: "seconds of the walk until the Create-an-Urb room"
+}
+
+pub const HAIR_DRAWS_S: values.Limit = values.Limit {
+    value: 5.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/135", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. No run on the Windows PC wrote it down." }
+    limits: "seconds after a press on the page Gender until the draws of the page Hair, on Windows"
+}
+
+pub const LEAVE_GENDER_S: values.Limit = values.Limit {
+    value: 90.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/135", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 6.9 to 19.9 s." }
+    limits: "seconds until the walk has left the page Gender, on Windows"
+}
+
+pub const LEAVE_HAIR_S: values.Limit = values.Limit {
+    value: 90.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/135", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 5.2 to 10.3 s." }
+    limits: "seconds until the walk has left the page Hair, on Windows"
+}
+
+pub const FIRST_NAME_PICTURES: values.Limit = values.Limit {
+    value: 6.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/135", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. No run on the Windows PC wrote it down." }
+    limits: "new pictures in which the walk looks for the field of the first name"
+}
+
+pub const NAME_PRESSES: values.Limit = values.Limit {
+    value: 6.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/135", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. No run on the Windows PC wrote it down." }
+    limits: "presses that answer the question behind the names"
+}
+
+pub const WALK_CITY_S: values.Limit = values.Limit {
+    value: 120.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/135", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. On the Windows PC it took 18.8 and 19.7 s in 2 runs." }
+    limits: "seconds of the walk until the Urb stands still in the city"
+}
+
+pub const WALK_HUD_S: values.Limit = values.Limit {
+    value: 120.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/135", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. No run on the Windows PC wrote it down." }
+    limits: "seconds of the walk until the clock of the game shows"
+}
+
+pub const HUD_RUNS_WITHIN_S: values.Limit = values.Limit {
+    value: 90.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/135", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. No run on the Windows PC wrote it down." }
+    limits: "seconds within which the clock of the game must have run for the measured time"
+}
+
+pub const FRAME_LIMIT_LOGGED_S: values.Limit = values.Limit {
+    value: 5.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/135", text: "Julian answered \"Take all windows limits\" to the list of these limits on 2026-12-31. It stays as it was. No run on the Windows PC wrote it down." }
+    limits: "seconds until a changed frame limit stands in the log, in speed"
+}
+
+pub const CLOSED_WINDOW_S: values.Limit = values.Limit {
+    value: 8.0
+    direction: .AtMost
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/135", text: "Julian answered \"keep all of them as they are\" to the second list of the Windows limits on 2026-12-31. No run on the Windows PC wrote it down." }
+    limits: "seconds until the game ends after the check has closed its window, on Windows"
+}
