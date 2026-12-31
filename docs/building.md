@@ -267,6 +267,23 @@ after `build.bat`.
 The head of the script lists the options of `perf` and `ab`. `tools/windows_drive.py` does the
 work.
 
+### tools/game
+
+`tools/game/values.blood` holds what the shared tools of the SDK must know about this game: its names,
+the SHA-1 of its XBE, its modes, and each place that repeats one of these values.
+`tools/game/limits.blood` holds each limit of the checks, with who accepted it and where. Start the
+tools in the root of this repository with Blood 0.0.28:
+
+- `blood run recomp.main -- facts --check` fails when a place says something else than the values.
+  `--write` writes the values into the places. With the real `assets/default.xbe` it also takes the
+  SHA-1 from the file itself.
+- `blood run recomp.main -- pins` fails when `workspace.blood` or `package.lock` is not the copy that
+  the `sdk` pin needs. After a move of the pin, copy `sdk/templates/game/workspace.blood` and
+  `sdk/package.lock` to the root.
+- `blood run recomp.main -- rules` fails when a commit changes or removes a limit without a new quote
+  and a line `Accepted: <place>, <date>` in its message.
+- `blood test` runs the tests of the tools.
+
 ### tools/check_python.sh
 
 Checks the Python tools on macOS, Linux and in Git Bash on Windows: `ruff format --check`,

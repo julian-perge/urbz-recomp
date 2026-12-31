@@ -1,0 +1,114 @@
+/// The values of this game for the shared tools in sdk/tools/blood.
+namespace game
+
+const PROGRAM: str = "Urbz"
+const TITLE: str = "The Urbz: Sims in the City"
+const REPO: str = "julian-perge/urbz-recomp"
+const APP: values.App = values.App { name: "The Urbz", identifier: "io.github.julian-perge.urbz-recomp" }
+const RETAIL: str = "5712b6a3e2eaaacfcae228cf6154ade499a0033c"
+const ENV_PREFIX: str = "URBZ_"
+
+const WALK: str = "tools/scene_walk.py"
+const MACOS: str = "tools/macos_drive.py"
+const WINDOWS: str = "tools/windows_drive.py"
+
+pub const GAME: values.Game = values.Game {
+    program: PROGRAM
+    title: TITLE
+    repo: REPO
+    app: APP
+    xbe: values.Xbe { sha1: RETAIL, also_accepted: [] }
+    env_prefix: ENV_PREFIX
+    modes: values.PerSystem {
+        macos: ["build", "scene", "speed", "pad", "display", "firststart", "interrupt", "update", "tools", "package", "ab", "verify"]
+        windows: ["build", "city", "scene", "speed", "display", "launcher", "perf", "ab"]
+        linux: ["build", "scene", "speed"]
+    }
+    walks_per_round: values.PerSystem { macos: .None, windows: .None, linux: .None }
+    limits: [
+        ROOM_DRAWS, HAIR_DRAWS, CITY_DRAWS, MOVIE_DRAWS, TITLE_DRAWS, MENU_DRAWS, LIT_PART, MEAN_LUMA_ON_WINDOWS, COLOURS,
+        PANEL_ONE_COLOUR, STILL_PIXELS, STILL_DRAWS, DRAWS_FROM_REFERENCE, DRAWS_FROM_REFERENCE_WINDOWS_AB, STEADY_MS, STEADY_PART,
+        DISC_LOOK_PART, LAUNCHER_SCRIPT_S, VERIFY_S, CURSOR_S, QUIT_S, HUD_RATE, GAME_SPEED, SOUND_RATE, CAMERA_FRAMES,
+        EXECUTABLE_BYTES, MACOS_FLOOR,
+    ]
+    places: [
+        text(".recomp.json", ("\"sha1\": \"", "\""), RETAIL),
+        text("tools/check_linux.sh", ("WANT_SHA1=\"$${URBZ_XBE_SHA1:-", "}\""), RETAIL),
+        text("tools/check_macos.sh", ("WANT_SHA1=\"$${URBZ_XBE_SHA1:-", "}\""), RETAIL),
+        text("tools/check_windows.sh", ("WANT_SHA1=\"$${URBZ_XBE_SHA1:-", "}\""), RETAIL),
+        text("docs/building.md", ("3,035,136 bytes, SHA-1 `", "`"), RETAIL),
+        text("docs/iso-extract.md", ("magic `XBEH`, SHA-1 `", "`"), RETAIL),
+        text("docs/status.md", ("retail, XDK 5849, SHA-1 `", "`"), RETAIL),
+        text("docs/xbe-analysis.md", ("| SHA-1 | `", "`"), RETAIL),
+        text("src/common/game_info.cpp", ("    .title = L\"", "\""), TITLE),
+        text("src/common/game_info.cpp", ("    .name = L\"", "\""), PROGRAM),
+        text("src/common/game_info.cpp", (".images = {{\"default.xbe\", \"", "\"}}"), PROGRAM),
+        text("CMakeLists.txt", ("add_xbe_image(", " "), PROGRAM),
+        text("config/game.toml", ("library = \"", ".dll\""), PROGRAM),
+        text("build.sh", ("GAME_EXE=\"", "\""), PROGRAM),
+        text("build.bat", ("set \"GAME_EXE=", "\""), PROGRAM),
+        text("build.bat", ("set \"GAME_TITLE=", "\""), TITLE),
+        text("release.bat", ("set \"GAME_EXE=", "\""), PROGRAM),
+        text("release.sh", ("\nEXE=\"", "\""), PROGRAM),
+        text("release.sh", ("--name \"", "\""), APP.name),
+        text("release.sh", ("--identifier ", " "), APP.identifier),
+        text("tools/release/release.py", ("\nEXE = \"", "\""), PROGRAM),
+        text("tools/release/recomplauncher-linux.json", ("\"repo\": \"", "\""), REPO),
+        text("tools/release/recomplauncher-macos.json", ("\"repo\": \"", "\""), REPO),
+        text("tools/release/recomplauncher-windows.json", ("\"repo\": \"", "\""), REPO),
+        text("tools/check_linux.sh", ("\nBIN=\"out/build/linux-release/", "\""), PROGRAM),
+        text("tools/check_macos.sh", ("\nBIN=\"$${URBZ_BIN:-out/build/$${PRESET}/", "}\""), PROGRAM),
+        text("tools/check_windows.sh", ("\nBIN=\"out/build/release/", ".exe\""), PROGRAM),
+        text("tools/check_linux.sh", ("WANT_SHA1=\"$${", "XBE_SHA1:-"), ENV_PREFIX),
+        text("tools/check_macos.sh", ("WANT_SHA1=\"$${", "XBE_SHA1:-"), ENV_PREFIX),
+        text("tools/check_windows.sh", ("WANT_SHA1=\"$${", "XBE_SHA1:-"), ENV_PREFIX),
+        number(MACOS, ("\nMOVIE_MAX_DRAWS = ", "\n"), MOVIE_DRAWS.value),
+        number(MACOS, ("\nTITLE_MAX_DRAWS = ", "\n"), TITLE_DRAWS.value),
+        number(MACOS, ("\nMENU_MIN_DRAWS = ", "\n"), MENU_DRAWS.value),
+        number(MACOS, ("\nSCENE_MIN_DRAWS = ", "\n"), ROOM_DRAWS.value),
+        number(WINDOWS, ("\nROOM_MIN_DRAWS = ", "\n"), ROOM_DRAWS.value),
+        number(MACOS, ("\nHAIR_MAX_DRAWS = ", "\n"), HAIR_DRAWS.value),
+        number(WINDOWS, ("\nHAIR_MAX_DRAWS = ", "\n"), HAIR_DRAWS.value),
+        number(MACOS, ("\nCITY_MIN_DRAWS = ", "\n"), CITY_DRAWS.value),
+        number(WINDOWS, ("\nCITY_MIN_DRAWS = ", "\n"), CITY_DRAWS.value),
+        number(MACOS, ("max(recent) - min(recent) <= ", " * min(recent)"), STILL_DRAWS.value),
+        number(WINDOWS, ("max(recent) - min(recent) <= ", " * min(recent)"), STILL_DRAWS.value),
+        number(WALK, ("\nCURSOR_SECONDS = ", "\n"), CURSOR_S.value),
+        number(WALK, ("\nQUIT_SECONDS = ", "\n"), QUIT_S.value),
+        number(WALK, ("abs(rate - baseline) <= ", " * baseline"), HUD_RATE.value),
+        number(WALK, ("and all(", " <= s <= "), 1.0 - GAME_SPEED.value),
+        number(WALK, (" <= s <= ", " for s in steps)"), 1.0 + GAME_SPEED.value),
+        number(WALK, ("abs(sound - console_fps) <= ", " * console_fps"), SOUND_RATE.value),
+        number(MACOS, ("\nVERIFY_STAY_SECONDS = ", "\n"), VERIFY_S.value),
+        number(WINDOWS, ("\nMIN_MEAN_LUMA = ", "\n"), MEAN_LUMA_ON_WINDOWS.value),
+        number(MACOS, ("\nMIN_LIT_FRACTION = ", "  #"), LIT_PART.value),
+        number(WINDOWS, ("\nMIN_LIT_FRACTION = ", "  #"), LIT_PART.value),
+        number(MACOS, ("\nMIN_COLOURS = ", "\n"), COLOURS.value),
+        number(WINDOWS, ("\nMIN_COLOURS = ", "\n"), COLOURS.value),
+        number(WINDOWS, ("return dark and even >= ", ", text"), PANEL_ONE_COLOUR.value),
+        number(MACOS, ("\nSTILL_MAX_CHANGE = ", "\n"), STILL_PIXELS.value),
+        number(WINDOWS, ("\nSTILL_MAX_CHANGE = ", "\n"), STILL_PIXELS.value),
+        number(MACOS, ("counts[-1] - counts[0] > ", " * counts[0]"), STILL_DRAWS.value),
+        number(WINDOWS, ("counts[-1] - counts[0] > ", " * counts[0]"), STILL_DRAWS.value),
+        number(MACOS, ("abs(count_draws(first) - args.draws) > ", " * args.draws"), DRAWS_FROM_REFERENCE.value),
+        number(MACOS, ("abs(middle - args.draws) > ", " * args.draws"), DRAWS_FROM_REFERENCE.value),
+        number(WINDOWS, ("abs(middle - args.draws) > ", " * args.draws"), DRAWS_FROM_REFERENCE.value),
+        number(WINDOWS, ("\nDRAWS_MAX_OFF = ", "\n"), DRAWS_FROM_REFERENCE_WINDOWS_AB.value),
+        number(MACOS, ("\nSTEADY_MS = ", "\n"), STEADY_MS.value),
+        number(MACOS, ("\nSTEADY_PART = ", "\n"), STEADY_PART.value),
+        number(WINDOWS, ("\nMIN_DISC_LOOK_SHARE = ", "\n"), DISC_LOOK_PART.value),
+        number(WINDOWS, ("\nLAUNCHER_SCRIPT_SECONDS = ", "\n"), LAUNCHER_SCRIPT_S.value),
+        number("tools/check_macos.sh", ("\nMAX_EXE_BYTES=", "\n"), EXECUTABLE_BYTES.value),
+        number("tools/release/release.py", ("\nMAX_EXE_BYTES = ", "\n"), EXECUTABLE_BYTES.value),
+        number("tools/check_macos.sh", ("\nWANT_MINOS=\"", "\""), MACOS_FLOOR.value),
+        number("tools/release/release.py", ("\nMACOS_FLOOR = \"", "\""), MACOS_FLOOR.value),
+    ]
+}
+
+priv fn text(file: str, around: (str, str), value: str) -> values.Place {
+    values.Place { file: file.clone(), before: around.0.clone(), fact: .Text(value.clone()), after: around.1.clone() }
+}
+
+priv fn number(file: str, around: (str, str), value: f64) -> values.Place {
+    values.Place { file: file.clone(), before: around.0.clone(), fact: .Number(value), after: around.1.clone() }
+}
