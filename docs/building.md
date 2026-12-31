@@ -31,12 +31,12 @@ The build itself needs `assets/default.xbe`, to hash and recompile it.
 1. Clone with the SDK: `git clone --recurse-submodules https://github.com/julian-perge/urbz-recomp`.
 2. Extract your disc image:
    ```
-   uv run tools/xiso_extract.py info    "<your>.iso"
-   uv run tools/xiso_extract.py extract "<your>.iso" assets
+   blood run recomp.main -- disc info    "<your>.iso"
+   blood run recomp.main -- disc extract "<your>.iso" assets
    ```
 3. Check that the XBE has the SHA-1 of the table above:
    ```
-   uv run tools/xbe_info.py assets/default.xbe
+   blood run recomp.main -- xbe info assets/default.xbe
    ```
 4. Build for your platform.
 
@@ -44,17 +44,23 @@ The first build is long: it compiles one C++ function for each function of the g
 them, `generated/game/x86_recomp_stats.txt`). `config/game.toml` is committed for this XBE, so
 the build does not write it again.
 
+`build.sh` and `build.bat` only name the game. `build.sh` and `build.bat` of the SDK do the work, so
+a clone without the submodule `sdk` does not build. The build needs no
+[Blood](https://github.com/anomalyco/blood), but the tools and the checks need Blood 0.0.28 on `PATH`.
+The build scripts write the compiler to `built_with.txt` in the build folder, and build everything again when
+that file is missing or names another compiler.
+
 ### Windows
 
 Direct3D 12, Direct3D 11 and Vulkan, with XAudio2. On a Windows PC with Visual Studio (the C++
-workload):
+workload and "C++ CMake tools for Windows"):
 
 ```
-tools\env.bat
-build.bat
+.\build.bat
 ```
 
-`build.bat` configures the `release` preset, then recompiles the XBE and builds `Urbz.exe` into
+`build.bat` takes the clang of Visual Studio, else the first `clang++` on `PATH` for `x86_64-pc-windows-msvc`.
+It names the compiler, or offers to install one, configures the `release` preset, then recompiles the XBE and builds `Urbz.exe` into
 `out/build/release`. `release.bat` packs that exe with the README, the SDK's `THIRD_PARTY.txt`,
 the `compiler` folder and an empty `assets/` folder into `Urbz.zip`.
 
@@ -156,7 +162,7 @@ game still shows after the build. `URBZ_BIN` names another program for `scene`, 
 - `scene`: the game boots, is walked through its bridge from the boot movies into the
   Create-an-Urb room, and the frame there is a lit 3D scene. The check saves it as `scene.png`.
   Then the F1 panel opens, and `panel.png` shows it with its Quit game button. The `cursor` field of
-  `xbe-drive status` is false while the panel is closed, true while it is open and false after it
+  `recomp bridge status` is false while the panel is closed, true while it is open and false after it
   closes (`scene-cursor.log`). The log has the line `icon: title image 128x128`. Last, the panel
   command `quit` ends the game within 8 seconds, with exit code 0 and the log line `Exit (0)`
   ([bustinout-recomp#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). It does what
@@ -204,7 +210,7 @@ Two modes measure and are not part of `all`. Each takes the options of
 
 `tools/macos_drive.py` does the work of each mode but `build`. It keeps the game's windows out
 of focus. Each walk into the Create-an-Urb room is that of `tools/scene_walk.py`: the game runs
-with `XBE_BRIDGE=1`, and `sdk/tools/xbe-drive.py` presses a button until the game's memory holds
+with `XBE_BRIDGE=1`, and `recomp bridge` of the SDK presses a button until the game's memory holds
 a named state of `tools/states.toml`, or of the file that `URBZ_STATES` names. When a
 state does not match, the FAIL line names it. The calls of the walk go to `<name>-walk.log` in the
 evidence folder. `ab` and `verify` go on from the room to the city with scripted pad pulses (`URBZ_STEP`).
@@ -267,6 +273,23 @@ after `build.bat`.
 The head of the script lists the options of `perf` and `ab`. `tools/windows_drive.py` does the
 work.
 
+### tools/game
+
+`tools/game/values.blood` holds what the shared tools of the SDK must know about this game: its names,
+the SHA-1 of its XBE, its modes, and each place that repeats one of these values.
+`tools/game/limits.blood` holds each limit of the checks, with who accepted it and where. Start the
+tools in the root of this repository with Blood 0.0.28:
+
+- `blood run recomp.main -- facts --check` fails when a place says something else than the values.
+  `--write` writes the values into the places. With the real `assets/default.xbe` it also takes the
+  SHA-1 from the file itself.
+- `blood run recomp.main -- pins` fails when `workspace.blood` or `package.lock` is not the copy that
+  the `sdk` pin needs. After a move of the pin, copy `sdk/templates/game/workspace.blood` and
+  `sdk/package.lock` to the root.
+- `blood run recomp.main -- rules` fails when a commit changes or removes a limit without a new quote
+  and a line `Accepted: <place>, <date>` in its message.
+- `blood test` runs the tests of the tools.
+
 ### tools/check_python.sh
 
 Checks the Python tools on macOS, Linux and in Git Bash on Windows: `ruff format --check`,
@@ -275,12 +298,13 @@ of each script. It also runs `tools/test_captures.py`, which starts no game. It 
 `ruff.toml` and `ty.toml` hold the rules. Each script has a PEP 723 header and runs with
 `uv run tools/<script>.py`.
 
-### tools/check_docs.py
+### recomp docs
 
-`uv run tools/check_docs.py` checks each link of `README.md`, `docs/` and `tools/`: the file
+`blood run recomp.main -- docs` checks each link of `README.md`, `docs/` and `tools/`: the file
 exists, and the heading of an `#anchor` exists. It also checks that `README.md` is ASCII, and
-that [deviations.md](deviations.md) names each function that `src/game` replaces. With
-`--external` it fetches each http link too.
+that [deviations.md](deviations.md) names each function that a file in `src/game` replaces. With
+`--external` it also asks each outside link for its status. GitHub runs it without `--external` in
+each pull request, also in one that changes only documents.
 
 ### Merge gate
 
@@ -307,7 +331,7 @@ floor and the MinGW zip.
   `__imp__sub_XXXXXXXX` for the original) or as `[[hook]]` entries in `config/game.toml`.
 - Analysis mistakes are corrected in `config/game.toml` with `[[function]]`, `[[switch]]` and
   `[xbe] data_ranges`.
-- `uv run sdk/tools/symbols/xbe2pe.py config/game.toml game.exe` writes a flat PE with the
+- `blood run recomp.main -- xbe to-pe config/game.toml game.exe` writes a flat PE with the
   recompiled functions as exports, for symbol work in Ghidra.
 - [sdk.md](sdk.md) says which SDK the port uses and how to move the pin.
 
@@ -320,7 +344,7 @@ Environment variables for test runs. Unset is the normal path.
 | `XBE_MUTE=1` | no sound output |
 | `XBE_SKIP_LAUNCHER=1` | starts the game without the launcher, and at once when the first-start build is done |
 | `XBE_PERF=1` | `perf:` lines in the log once a second: the frame times of the render thread and the title thread, and the counts (draws, shaders and pipelines built, stand-in draws and waits for a pipeline). Also a `perf: late frame` line for each frame whose guest work and present take more than 1.5 frames of the frame cap (25 ms with no cap) |
-| `XBE_BRIDGE=1` | the game listens for `sdk/tools/xbe-drive.py`, which reads its memory and holds its pad |
+| `XBE_BRIDGE=1` | the game listens for `recomp bridge` of the SDK, which reads its memory and holds its pad |
 | `XBE_CAPTURE_DIR=<folder>` | F3 saves one frame capture into a new subfolder of the folder, named by the time of day: `final.bmp` and `frame.txt`, the list of the frame's draws. A relative path is taken from the executable's folder |
 | `XBE_CAPTURE_EVERY=<n>` | captures every nth frame without a key press, until the capture folder holds a file named `pause` |
 | `XBE_CAPTURE_PRESENT=1` | each capture of the Vulkan renderer also holds `present.bmp`, the picture as the window gets it, with the bars and the F1 panel |

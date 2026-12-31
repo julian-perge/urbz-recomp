@@ -295,7 +295,7 @@ generated/     the recompiler's output (never committed)
 | To do this | Read |
 | --- | --- |
 | Build the game from source on Windows, Linux or macOS | [docs/building.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/building.md) |
-| Run the checks: `tools/check_linux.sh`, `tools/check_macos.sh`, `tools/check_windows.sh`, `tools/check_python.sh`, `tools/check_docs.py` | [docs/building.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/building.md#checks) |
+| Run the checks: `tools/check_linux.sh`, `tools/check_macos.sh`, `tools/check_windows.sh`, `tools/check_python.sh`, `blood run recomp.main -- docs` | [docs/building.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/building.md#checks) |
 | Change the port: hooks, `config/game.toml`, test switches | [docs/building.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/building.md#work-on-the-port) |
 | Make a release with `tools/release/release.py` | [tools/release/README.md](https://github.com/julian-perge/urbz-recomp/blob/master/tools/release/README.md) |
 | Know the SDK: the forks, the pinned commit, what changed with the move | [docs/sdk.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/sdk.md) |

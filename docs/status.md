@@ -152,7 +152,7 @@ runs that followed, which present frames and reach gameplay.)
 1. **Unmatched XDK functions.** 108 of 238 names are `0` in `config/game.toml` and become trapping
    stubs if called. Many are plainly absent from this game (Bink, XNet/Winsock, XOnline), but these are
    likely real misses that the game does use and that must be found by hand in Ghidra
-   (`python sdk/tools/symbols/xbe2pe.py config/game.toml game.exe`):
+   (`blood run recomp.main -- xbe to-pe config/game.toml game.exe`):
    `D3DDevice_SetIndices`, `D3DDevice_SetLight`, `D3DDevice_LightEnable`, `D3DDevice_SetMaterial`,
    `D3DDevice_BeginPush`, `D3DDevice_EndPush`, `D3DDevice_FlushVertexCache`,
    `D3DDevice_GetVertexShaderFunction`, `D3DResource_BlockUntilNotBusy`,

@@ -13,7 +13,7 @@
 #        the mouse cursor, the icon and the exit are checked as in tools/check_macos.sh scene.
 # all    build and scene.
 #
-# scene needs uv and a desktop session. It writes the xbe-drive calls of the walk to
+# scene needs uv and a desktop session. It writes the bridge calls of the walk to
 # <evidence>/scene-walk.log and the game log to <evidence>/scene.log.
 # URBZ_STATES names a file of states for the walk in place of tools/states.toml.
 #

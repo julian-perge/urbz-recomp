@@ -46,7 +46,7 @@ branch.
   README (`sdk/README.md`, section Launcher) says how a game adds settings, presets and a skin.
 - Point sprites are not drawn on macOS. Texture packs and texture dumps are off outside Windows.
 - The SDK has no `sdk/harness` now.
-- `tools/kernel_coverage.py` counts all 124 kernel imports of the game as covered by the current
+- `recomp xbe kernel` counts all 124 kernel imports of the game as covered by the current
   SDK, and 270 exports in all. [kernel-coverage.md](kernel-coverage.md) is the count on the old
   base (124 of 124, 269 exports).
 

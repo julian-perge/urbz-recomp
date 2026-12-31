@@ -46,9 +46,10 @@ usage: xbe_symbols <game.xbe> <sdk>/xdk [--out config/game.toml] [--name game]
   `sdk/runtime/xbe/xbe.h:126-134`). Priority is the `D3D8`, then `D3D8LTCG`, then `XAPILIB` build, then any
   other library's build (`main.cpp:952-959`); the first of those with an existing
   `xdk/<build>/signatures.toml` wins (`main.cpp:963-967`).
-- If no shipped build matches, it prints `no signatures for these library builds; available:` with the
-  builds it does have and exits 1 **without writing a config** (`main.cpp:969-974`, `1298-1299`).
-  Producing a new set then needs `xdk/<build>/layout.toml` plus `xbe_symbols --sign` over games whose
+- If no shipped build matches, it prints `no signatures for build <build>, using the nearest ones` and
+  writes the config with the signatures of the nearest build (`SignatureDir` in `main.cpp`). It exits 1
+  **without writing a config** only when no folder has a `signatures.toml`, or when the XBE names no library.
+  Producing a new set needs `xdk/<build>/layout.toml` plus `xbe_symbols --sign` over games whose
   configs are already complete.
 - Report lines it prints: `found %zu of %zu functions, %zu of %zu data` (`main.cpp:1244-1245`) and
   `missing (0, the host traps if the game calls one):` (`main.cpp:1248`). A name left at `0` becomes a

@@ -50,6 +50,7 @@ MENU_S = 1.0
 HOLDS = 5
 MAX_REPEATS = 10
 WAIT_S = 10
+CAMERA_FRAMES = 1
 
 PATH_RE = re.compile(r"input: virtual pad attached, states come from (.+)")
 STATE_RE = re.compile(r"\[\s*([\d.]+)\] input: virtual pad seq=(\d+) ")
@@ -277,9 +278,9 @@ def compare(now: Numbers, base: Numbers) -> bool:
     frame = 1 / min(now.fps, base.fps)
     same = True
     for name, here, there, step in (
-        ("zoom", now.zoom, base.zoom, base.zoom / ZOOM_S * frame),
-        ("turn", now.turn, base.turn, base.turn / TURN_S * frame),
-        ("menu moves", now.menu_moves, base.menu_moves, 1),
+        ("zoom", now.zoom, base.zoom, CAMERA_FRAMES * base.zoom / ZOOM_S * frame),
+        ("turn", now.turn, base.turn, CAMERA_FRAMES * base.turn / TURN_S * frame),
+        ("menu moves", now.menu_moves, base.menu_moves, CAMERA_FRAMES),
     ):
         good = here > 0 and there > 0 and abs(here - there) <= step
         same &= good

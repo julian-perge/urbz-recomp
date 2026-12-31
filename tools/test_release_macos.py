@@ -102,7 +102,7 @@ class MacosPackage(unittest.TestCase):
             self.refusals(),
             [
                 "recomplauncher.json of tools/release/macos-files.txt is missing",
-                "recomplauncher.json: is not in the package",
+                "Urbz-v0.6.0-jp.3-macos-arm64.zip recomplauncher.json: it is not in the package",
             ],
         )
 
