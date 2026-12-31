@@ -72,7 +72,7 @@ pub const SPEED: values.Speed = values.Speed {
     hud: .Read { at: values.GuestNumber { kind: .U16, base: 0x2EDF60, offsets: [0x14] }, each: s(0.1), visible: HUD_IS_VISIBLE }
     hud_runs: s(40.0)
     hud_within: s(90.0)
-    hud_stands_still: s(2.0)
+    hud_stands_still: s(HUD_STANDS_STILL_S.value)
     message: .OneOf { number: MESSAGE, values: [1, 2] }
     sound: values.GuestNumber { kind: .U32, base: 0x2EE088, offsets: [0x34] }
     averages: .Means

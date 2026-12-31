@@ -1016,7 +1016,7 @@ def pad(args: argparse.Namespace) -> int:
         return False
 
     try:
-        end = time.monotonic() + 20
+        end = time.monotonic() + 10
         while time.monotonic() < end and "input: virtual pad attached" not in game.text():
             time.sleep(0.2)
         if "input: virtual pad attached" not in game.text():
@@ -1077,7 +1077,7 @@ def progress_ok(bmp: Path) -> bool:
     px = [tuple(raw[i : i + 3]) for i in range(0, len(raw), 3)]
 
     def count(colour: tuple[int, int, int]) -> int:
-        return sum(1 for p in px if max(abs(p[i] - colour[i]) for i in range(3)) <= 3)
+        return sum(1 for p in px if max(abs(p[i] - colour[i]) for i in range(3)) <= 1)
 
     full, empty = count(BAR_FULL), count(BAR_EMPTY)
     text = sum(1 for r, g, b in px if 0.299 * r + 0.587 * g + 0.114 * b > 170)
@@ -1085,7 +1085,7 @@ def progress_ok(bmp: Path) -> bool:
         f"  window {img.width}x{img.height}: {full} filled and {empty} empty bar pixels, {text} "
         "text pixels"
     )
-    return full > len(px) * 0.005 and empty > len(px) * 0.005 and text > 200
+    return full > len(px) * 0.02 and empty > len(px) * 0.02 and text > 200
 
 
 def compile_log_tail(game: Game, lines: int = 15) -> str:
@@ -1097,7 +1097,7 @@ def compile_log_tail(game: Game, lines: int = 15) -> str:
         return ""
 
 
-def wait_ready(game: Game, timeout: float = 3600) -> bool:
+def wait_ready(game: Game, timeout: float = 600) -> bool:
     """True when the first-start build finished. Says why when it did not."""
     if game.wait_log(r"Game code: ready", timeout):
         return True
@@ -1119,7 +1119,7 @@ def firststart(args: argparse.Namespace) -> int:
         ready_page=True,
     )
     try:
-        m = game.wait_log(r"Game code: compiling (\d+) files", 300)
+        m = game.wait_log(r"Game code: compiling (\d+) files", 60)
         if not m:
             say("FAIL: the game did not start to build its code")
             say(compile_log_tail(game))
@@ -1170,12 +1170,12 @@ def firststart(args: argparse.Namespace) -> int:
             say("FAIL: the game started before Start was pressed in the window")
             return 1
         state.write_text("seq=1 buttons=a\n")
-        if not game.wait_log(r"input: virtual pad seq=1 ", 10):
+        if not game.wait_log(r"input: virtual pad seq=1 ", 5):
             say("FAIL: the window did not read the virtual gamepad")
             return 1
         time.sleep(0.3)
         state.write_text("seq=2 buttons=\n")
-        if not game.wait_log(r"Vulkan device", 60):
+        if not game.wait_log(r"Vulkan device", 15):
             say("FAIL: A on the gamepad did not start the game from the ready page")
             return 1
         say("PASS: A on the gamepad started the game from the ready page")
@@ -1188,7 +1188,7 @@ def firststart(args: argparse.Namespace) -> int:
         shutil.copy2(game.log, evidence / "firststart.log")
     game = Game(args.bin, args.stage, {}, keep=True, log="second.log")
     try:
-        if not game.wait_log(r"Vulkan device", 60):
+        if not game.wait_log(r"Vulkan device", 15):
             say("FAIL: the second start did not reach the renderer in 60 s")
             return 1
         if "Game code: building" in game.text():
@@ -1233,7 +1233,7 @@ def launcherstart(args: argparse.Namespace) -> int:
         launcher_script=script,
     )
     try:
-        m = game.wait_log(r"launcher: open, (.*)", 60)
+        m = game.wait_log(r"launcher: open, (.*)", 15)
         if not m:
             say("FAIL: the game did not open its launcher")
             return 1
@@ -1244,7 +1244,7 @@ def launcherstart(args: argparse.Namespace) -> int:
             say("FAIL: PLAY in the launcher did not start to build the game code")
             return 1
         say("PASS: with no game code library beside it, PLAY in the launcher builds one")
-        played = game.wait_log(LAUNCHER_TIME_RE.format("PLAY"), 3600)
+        played = game.wait_log(LAUNCHER_TIME_RE.format("PLAY"), 600)
         if not played:
             say("FAIL: the launcher did not start the game")
             say(compile_log_tail(game))
@@ -1263,7 +1263,7 @@ def launcherstart(args: argparse.Namespace) -> int:
             say(f"FAIL: the build left no {game.library.name} with its {game.stamp.name}")
             return 1
         say(f"PASS: {game.library.name} is in the data folder, {game.library.stat().st_size} bytes")
-        if not game.wait_log(r"Vulkan device", 60):
+        if not game.wait_log(r"Vulkan device", 15):
             say("FAIL: PLAY did not start the game after the build")
             return 1
         say("PASS: PLAY started the game after the build")
@@ -1276,8 +1276,8 @@ def launcherstart(args: argparse.Namespace) -> int:
         args.bin, args.stage, {}, keep=True, log="second.log", launcher_script=LAUNCHER_PLAY
     )
     try:
-        if not game.wait_log(LAUNCHER_TIME_RE.format("PLAY"), 120) or not game.wait_log(
-            r"Vulkan device", 60
+        if not game.wait_log(LAUNCHER_TIME_RE.format("PLAY"), 15) or not game.wait_log(
+            r"Vulkan device", 15
         ):
             say("FAIL: the second PLAY did not reach the renderer")
             return 1
@@ -1314,11 +1314,11 @@ def tools(args: argparse.Namespace) -> int:
     say(f"PASS: the app cannot read {', '.join(hidden)}")
     game = Game(args.bin, args.stage, {}, code="compiler", prefix=without_tools)
     try:
-        if not game.wait_log(r"Game code: compiling \d+ files", 300) or not wait_ready(game):
+        if not game.wait_log(r"Game code: compiling \d+ files", 60) or not wait_ready(game):
             say("FAIL: without the tools of the Mac, the app did not build the game code")
             return 1
         say("PASS: without the tools of the Mac, the app built the game code")
-        if not game.wait_log(r"Vulkan device", 60):
+        if not game.wait_log(r"Vulkan device", 15):
             say("FAIL: without Homebrew, the game did not reach its renderer")
             return 1
         say("PASS: without Homebrew, the game started with the MoltenVK of the app")
@@ -1346,7 +1346,7 @@ def update(args: argparse.Namespace) -> int:
     game = Game(args.bin, args.stage, {}, code="compiler")
     host = game.stage / "compiler" / (game.exe.name + "_host.cpp")
     try:
-        m = game.wait_log(r"Game code: compiling (\d+) files", 300)
+        m = game.wait_log(r"Game code: compiling (\d+) files", 60)
         if not m or not wait_ready(game):
             say("FAIL: the first start did not build the game code")
             return 1
@@ -1358,7 +1358,7 @@ def update(args: argparse.Namespace) -> int:
     release(host)
     game = Game(args.bin, args.stage, {}, keep=True, log="run2.log")
     try:
-        m = game.wait_log(r"Game code: compiling (\d+) files", 300)
+        m = game.wait_log(r"Game code: compiling (\d+) files", 60)
         if not m or int(m.group(1)) != 1 or not wait_ready(game):
             say(
                 f"FAIL: after a release that changed only {host.name}: "
@@ -1376,7 +1376,7 @@ def update(args: argparse.Namespace) -> int:
     release(host, game.stage / "compiler" / "include" / "cpu" / "x86_ops.h")
     game = Game(args.bin, args.stage, {}, keep=True, log="run3.log")
     try:
-        m = game.wait_log(r"Game code: compiling (\d+) files", 300)
+        m = game.wait_log(r"Game code: compiling (\d+) files", 60)
         if not m or int(m.group(1)) != total:
             say(
                 "FAIL: after a release that changed a header: "
@@ -1398,14 +1398,14 @@ def interrupt(args: argparse.Namespace) -> int:
     # 1. The player quits in the middle of the compile.
     game = Game(args.bin, args.stage, {}, code="compiler")
     try:
-        m = game.wait_log(r"Game code: compiling (\d+) files", 300)
-        if not m or not game.wait_log(r"Game code: compiled \d+ of", 900):
+        m = game.wait_log(r"Game code: compiling (\d+) files", 60)
+        if not m or not game.wait_log(r"Game code: compiled \d+ of", 60):
             say("FAIL: the game did not start to compile its code")
             return 1
         total = int(m.group(1))
         game.proc.send_signal(signal.SIGTERM)
         try:
-            game.proc.wait(timeout=20)
+            game.proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
             say("FAIL: the game did not end within 20 s of a quit in the middle of the compile")
             return 1
@@ -1436,7 +1436,7 @@ def interrupt(args: argparse.Namespace) -> int:
     # 2. The next start carries on, and this time the game is killed.
     game = Game(args.bin, args.stage, {}, keep=True, log="run2.log")
     try:
-        m = game.wait_log(r"Game code: compiling (\d+) files", 300)
+        m = game.wait_log(r"Game code: compiling (\d+) files", 60)
         if not m or int(m.group(1)) >= total:
             say(
                 f"FAIL: the next start did not carry on: {m.group(0) if m else 'no compile'}, "
@@ -1444,11 +1444,11 @@ def interrupt(args: argparse.Namespace) -> int:
             )
             return 1
         say(f"PASS: the next start carried on with {m.group(1)} of {total} files")
-        game.wait_log(r"Game code: compiled \d+ of", 900)
+        game.wait_log(r"Game code: compiled \d+ of", 60)
         game.proc.kill()
         game.proc.wait()
         # Nothing of the game is left to end its compilers: they must end on their own.
-        end = time.monotonic() + 10
+        end = time.monotonic() + 5
         left = ["?"]
         while left and time.monotonic() < end:
             time.sleep(0.5)
@@ -1465,7 +1465,7 @@ def interrupt(args: argparse.Namespace) -> int:
     # 3. The start after a kill finishes the build.
     game = Game(args.bin, args.stage, {}, keep=True, log="run3.log")
     try:
-        m = game.wait_log(r"Game code: compiling (\d+) files", 300)
+        m = game.wait_log(r"Game code: compiling (\d+) files", 60)
         if not m or int(m.group(1)) >= total:
             say(
                 "FAIL: the start after a kill did not carry on: "
@@ -1497,7 +1497,7 @@ def interrupt(args: argparse.Namespace) -> int:
         args.bin, other.with_name(other.name + "-other-xbe"), {}, code="compiler", xbe=bytes(xbe)
     )
     try:
-        if not game.wait_log(r"Game: .* another release", 30):
+        if not game.wait_log(r"Game: .* another release", 5):
             say("FAIL: the game did not report a default.xbe that is not the one it was made from")
             return 1
         time.sleep(5)
@@ -1671,7 +1671,7 @@ def display(args: argparse.Namespace) -> int:
             say("FAIL: the game did not open the settings panel")
             return 1
         rows = None
-        end = time.monotonic() + 5
+        end = time.monotonic() + 1
         while rows is None and time.monotonic() < end:
             rows = re.search(r"overlay: the settings panel draws the rows (.*)", game.text())
             time.sleep(0.2)

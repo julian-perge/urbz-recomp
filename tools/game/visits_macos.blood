@@ -53,7 +53,7 @@ const INTERRUPT_KILL: values.Visit = values.Visit {
 const INTERRUPT_FINISH: values.Visit = values.Visit { settings: "", switches: [], start: "finish", code: .OfTheStartBefore, acts: [.WaitForLine(COMPILING), .WaitForLine(BUILT), .Build(.LookAtFiles("after the build"))] }
 const INTERRUPT_OTHER_XBE: values.Visit = values.Visit {
     settings: DEFAULT_SETTINGS, switches: [], start: "other-xbe", code: .Compiler, has_other_xbe: true
-    acts: [.WaitForLine(OTHER_XBE), .Stay(values.Seconds { count: 5.0 }), .Build(.LookAtWindows("while it asks")), .Build(.LookAtFiles("while it asks"))]
+    acts: [.WaitForLine(OTHER_XBE), .Stay(values.Seconds { count: OTHER_XBE_LOOK_S.value }), .Build(.LookAtWindows("while it asks")), .Build(.LookAtFiles("while it asks"))]
 }
 
 const HOST_FILE: str = "${PROGRAM}_host.cpp"
@@ -118,9 +118,9 @@ const PAD: values.Visit = values.Visit {
         .WaitForLine(PAD_PLUGGED),
         .Pad(.PressUntilDraws { picture: "title", button: "start", on: .ScriptedPad, limits: [TITLE_DRAWS], none_of: [MOVIE_DRAWS] }),
         .Stay(values.Seconds { count: 7.0 }),
-        .Stay(values.Seconds { count: 1.0 }),
+        .Stay(values.Seconds { count: NO_LATE_PRESS_S.value }),
         .NewestCapture("title after 1 s"),
-        .Stay(values.Seconds { count: 8.0 }),
+        .Stay(values.Seconds { count: MENU_STAYS_SHUT_S.value }),
         .NewestCapture("title after 9 s"),
         .Pad(.PressUntilDraws { picture: "menu", button: "start", on: .VirtualPad, limits: [MENU_DRAWS], none_of: [] }),
     ]
