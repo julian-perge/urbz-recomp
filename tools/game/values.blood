@@ -40,6 +40,7 @@ pub const GAME: values.Game = values.Game {
         HUD_STANDS_STILL_S, OTHER_XBE_LOOK_S, NO_LATE_PRESS_S, MENU_STAYS_SHUT_S,
         COMPILE_STARTS_S, COMPILED_S, BUILD_S, RENDERER_S, SIGNAL_S, COMPILERS_S, OTHER_XBE_S, BAR_FULL_PART, BAR_EMPTY_PART, BAR_TEXT_PIXELS, BAR_COLOUR_OFF,
         LAUNCHER_OPENS_S, LAUNCHER_BUILDS_S, SECOND_PLAY_S, SWITCHED_S, PAD_ATTACHED_S, PAD_TAKEN_S, TITLE_S, MENU_S,
+        NO_MENU_DRAWS, FIRST_LOOK_S, SECOND_LOOK_S, PAD_ANSWERS_S,
     ]
     release: .Some(values.Release { assets_note: ASSETS_NOTE, executable_bytes: EXECUTABLE_BYTES, oldest_macos: MACOS_FLOOR })
     places: [
@@ -75,6 +76,8 @@ pub const GAME: values.Game = values.Game {
         number(MACOS, ("\nMOVIE_MAX_DRAWS = ", "\n"), MOVIE_DRAWS.value),
         number(MACOS, ("\nTITLE_MAX_DRAWS = ", "\n"), TITLE_DRAWS.value),
         number(MACOS, ("\nMENU_MIN_DRAWS = ", "\n"), MENU_DRAWS.value),
+        number(MACOS, ("\nNO_MENU_DRAWS = ", "\n"), NO_MENU_DRAWS.value),
+        number(MACOS, ("    time.sleep(", ")\n    return game.alive()"), -NO_LATE_PRESS_S.value + FIRST_LOOK_S.value),
         number(MACOS, ("\nSCENE_MIN_DRAWS = ", "\n"), ROOM_DRAWS.value),
         number(WINDOWS, ("\nROOM_MIN_DRAWS = ", "\n"), ROOM_DRAWS.value),
         number(MACOS, ("\nHAIR_MAX_DRAWS = ", "\n"), HAIR_DRAWS.value),
@@ -109,13 +112,15 @@ pub const GAME: values.Game = values.Game {
         number(MACOS, ("        end = time.time() + ", "\n        while (switched"), SWITCHED_S.value),
         number(MACOS, ("        end = time.monotonic() + ", "\n        while time.monotonic() < end and \"input: virtual pad attached\""), PAD_ATTACHED_S.value),
         number(MACOS, ("r\"input: virtual pad seq=1 \", ", ")"), PAD_TAKEN_S.value),
+        number(MACOS, ("state.write_text(f\"seq={seq} buttons={buttons}\\n\")\n        end = time.monotonic() + ", "\n"), PAD_ANSWERS_S.value),
         number(MACOS, ("lambda d: MOVIE_MAX_DRAWS < d <= TITLE_MAX_DRAWS, ", ", press_start"), TITLE_S.value),
         number(MACOS, ("lambda d: d >= MENU_MIN_DRAWS, ", ", start"), MENU_S.value),
         number(MACOS, ("SCENE_MIN_DRAWS <= d < SCENE_BELOW_DRAWS, ", "):"), ROOM_DRAWS_S.value),
         number(WALK, ("elif now - moved > ", ":"), HUD_STANDS_STILL_S.value),
         number(MACOS, ("        time.sleep(", ")\n        if game.proc.poll()"), OTHER_XBE_LOOK_S.value),
         number(MACOS, ("walk.path.write_text(\"NONE\\n\")\n        time.sleep(", ")"), NO_LATE_PRESS_S.value),
-        number(MACOS, ("        time.sleep(", ")\n        if game.draws() >= MENU_MIN_DRAWS:\n            say(\"FAIL: the main menu opened with no input\")"), MENU_STAYS_SHUT_S.value),
+        number(MACOS, ("        time.sleep(", ")\n        if game.draws() >= NO_MENU_DRAWS:\n            say(\"FAIL: the main menu opened with no input\")"), MENU_STAYS_SHUT_S.value),
+        number(MACOS, ("        time.sleep(", ")\n        if game.draws() >= NO_MENU_DRAWS:\n            say(\"FAIL: the main menu opened with no input\")"), SECOND_LOOK_S.value),
         number(WALK, ("abs(rate - baseline) <= ", " * baseline"), HUD_RATE.value),
         number(WALK, ("and all(", " <= s <= "), 1.0 - GAME_SPEED.value),
         number(WALK, (" <= s <= ", " for s in steps)"), 1.0 + GAME_SPEED.value),

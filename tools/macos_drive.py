@@ -75,6 +75,7 @@ type PerfSample = dict[str, float]
 MOVIE_MAX_DRAWS = 6
 TITLE_MAX_DRAWS = 30
 MENU_MIN_DRAWS = 50
+NO_MENU_DRAWS = 40
 SCENE_MIN_DRAWS = 570
 SCENE_BELOW_DRAWS = 600
 HAIR_MAX_DRAWS = 450
@@ -1034,7 +1035,7 @@ def pad(args: argparse.Namespace) -> int:
             return 1
         walk.path.write_text("NONE\n")
         time.sleep(1)
-        if game.draws() >= MENU_MIN_DRAWS:
+        if game.draws() >= NO_MENU_DRAWS:
             say("FAIL: the main menu opened before the virtual gamepad pressed START")
             return 1
 
@@ -1046,7 +1047,7 @@ def pad(args: argparse.Namespace) -> int:
             return 1
         # The title must hold with no input, or the menu could open by itself.
         time.sleep(8)
-        if game.draws() >= MENU_MIN_DRAWS:
+        if game.draws() >= NO_MENU_DRAWS:
             say("FAIL: the main menu opened with no input")
             return 1
         sent: list[bool] = []
