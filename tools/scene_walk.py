@@ -361,7 +361,7 @@ def speed(pid: int, panel: Path, evidence: Path) -> int:
             sound = (last_ticks - ticks) / (ended - began)
             console_fps = statistics.fmean(min(float(f), 60) for _, f in rows)
             good = (
-                abs(rate - baseline) <= 0.05 * baseline
+                abs(rate - baseline) <= 0.01 * baseline
                 and all(0.99 <= s <= 1.01 for s in steps)
                 # https://github.com/julian-perge/urbz-recomp/issues/119
                 and abs(sound - console_fps) <= 0.05 * console_fps

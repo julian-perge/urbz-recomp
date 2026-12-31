@@ -126,7 +126,7 @@ checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evid
 
 Run `speed` separately on macOS, Windows or Linux. It walks a new game to the city once and sets the
 seven frame rate limits in the F1 panel. At each limit it checks three clocks. The rate of the HUD
-clock must stay within 5% of its rate at 60 fps, and the log must show 0.99 to 1.01 game seconds
+clock must stay within 1% of its rate at 60 fps, and the log must show 0.99 to 1.01 game seconds
 per real second. The sound scripts must step within 5% of the measured frame rate, or of 60 a second
 above 60 fps. Julian accepted this limit on 2026-12-30
 ([#119](https://github.com/julian-perge/urbz-recomp/issues/119)). At 60, 144 and 240 fps it also
@@ -199,7 +199,7 @@ Two modes measure and are not part of `all`. Each takes the options of
   from before the measurement and one from after each turn (`ab-<label>-frame-<n>.png`) and the
   game log (`ab-<label>.log`). With `--still` the walk goes through the talk with the guitar
   player and opens the pause menu, which stops the rooftop, so both codes draw the same frames.
-  The run then fails when the draw list of a later frame differs from the first, or more than 2
+  The run then fails when the draw list of a later frame differs from the first, or more than 0.5
   percent of its pixels do. `--draws N` fails a run whose scene is more than 1 percent from N
   draws per frame. The Urb stops at one of two places after the talk, and the pause menu then
   has about 725 or about 743 draws: start a run that fails on `--draws` again. A run also fails

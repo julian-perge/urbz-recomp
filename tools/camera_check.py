@@ -46,9 +46,10 @@ DOWN_REPEAT = 0x3584D8 + 4
 ZOOM_S = 0.12
 TURN_S = 0.5
 MENU_S = 1.0
+MENU_HOLD_MAX_S = 1.05
 # One hold can catch one frame more or less than its time, so the mean of these holds counts.
 HOLDS = 5
-MAX_REPEATS = 10
+MAX_REPEATS = 5
 WAIT_S = 10
 CAMERA_FRAMES = 1
 
@@ -214,7 +215,7 @@ def menu_moves(game: Game) -> int:
         last = now
         time.sleep(0.005)
     held = game.hold("buttons=") - began
-    if held > MENU_S + 0.1:
+    if held > MENU_HOLD_MAX_S:
         raise CheckError(f"DOWN was held for {held:.2f} s and not for {MENU_S} s")
     game.tap("b")
     end = time.monotonic() + WAIT_S
