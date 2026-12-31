@@ -51,16 +51,23 @@ pub const NAMES: values.Walk = values.Walk {
 
 const CITY_BARS: values.Bars = values.Bars { from_line: 30, to_line: 95, lit: CUTSCENE_BARS }
 
-pub const TO_CITY: values.Walk = values.Walk {
-    name: "city"
-    steps: [
-        .StandStill {
-            button: .A
-            still: values.Still { captures: 5, draws: CITY_DRAWS, spread: STILL_DRAWS, bars: CITY_BARS }
-            limit: s(120.0)
-        },
-    ]
+const CITY_BARS_ON_WINDOWS: values.Bars = values.Bars { lit: NO_CUTSCENE_BARS, ..CITY_BARS }
+
+priv fn to_city(bars: values.Bars) -> values.Walk {
+    values.Walk {
+        name: "city"
+        steps: [
+            .StandStill {
+                button: .A
+                still: values.Still { captures: 5, draws: CITY_DRAWS, spread: STILL_DRAWS, bars: bars.clone() }
+                limit: s(120.0)
+            },
+        ]
+    }
 }
+
+pub const TO_CITY: values.Walk = to_city(CITY_BARS)
+pub const TO_CITY_ON_WINDOWS: values.Walk = to_city(CITY_BARS_ON_WINDOWS)
 
 pub const TO_HUD: values.Walk = values.Walk { name: "hud", steps: [.TapUntil { button: .A, until: HUD_IS_VISIBLE, limit: s(120.0) }] }
 

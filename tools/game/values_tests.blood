@@ -7,7 +7,7 @@ const TABLE_BESIDE_A_SCRIPT: str = "tools/game/criteria_windows.blood"
 const SCRIPTS: Vec<(str, str)> = [("linux", "tools/check_linux.sh"), ("macos", "tools/check_macos.sh"), ("windows", "tools/check_windows.sh")]
 const LIMIT_START: str = "pub const "
 const LIMIT_TYPE: str = ": values.Limit ="
-const NOT_IN_THE_SCRIPT: Vec<str> = [".ShowsPanel { picture: \"20-city\", one_colour: ", ".NoBars { picture: \"city\", bars: values.Bars { lit: "]
+const NOT_IN_THE_SCRIPT: Vec<str> = [".ShowsPanel { picture: \"20-city\", one_colour: "]
 const SCRIPT_COUNTS_WALKS: str = "[ \"$$walks\" -gt "
 const READ_BY_NOTHING: Vec<str> = []
 

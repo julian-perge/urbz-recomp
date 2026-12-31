@@ -34,7 +34,7 @@ const STEPS: (str, str) = ("URBZ_STEP", "step.txt")
 const BRIDGE: (str, str) = ("XBE_BRIDGE", "1")
 const SWITCHES_OF_THE_DISPLAY: Vec<(str, str)> = [BRIDGE, STEPS, ("URBZ_PANEL", "panel.txt"), ("XBE_CAPTURE_PRESENT", "1")]
 
-const TO_THE_CITY: Vec<values.Act> = [.Walk(TO_ROOM), .Walk(PAGES_ON_WINDOWS), .Walk(NAMES), .Walk(TO_CITY), .NewestCapture("city")]
+const TO_THE_CITY: Vec<values.Act> = [.Walk(TO_ROOM), .Walk(PAGES_ON_WINDOWS), .Walk(NAMES), .Walk(TO_CITY_ON_WINDOWS),.NewestCapture("city")]
 const TO_THE_ROOM: Vec<values.Act> = [.Walk(TO_ROOM), .Frame("scene"), .WaitForDraws { picture: "room", limits: [ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY] }]
 
 priv fn then(first: Vec<values.Act>, more: Vec<values.Act>) -> Vec<values.Act> {
