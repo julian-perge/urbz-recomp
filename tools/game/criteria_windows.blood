@@ -1,0 +1,151 @@
+namespace game
+
+pub const CHECKS_ON_WINDOWS: Vec<values.Check> = [
+    values.Check {
+        mode: .Build
+        rows: [
+            row("build.xbe_sha1", .Xbe),
+            row("build.program_holds_sha1", .Program(.HoldsSha1)),
+            row("build.dll_beside", .Program(.LibraryBeside)),
+        ]
+    },
+    values.Check {
+        mode: .City
+        rows: [
+            row("city.muted", .Later("the log says XBE_MUTE within 60 s")),
+            row("city.room_states", .Later("each state of TO_ROOM within its seconds")),
+            row("city.pages", .Later("Gender and Hair page left within 90 s each, the name keyboard, \"Yes\"")),
+            row("city.still", .Later("within 120 s the last 5 captures show the city and hold still (CITY_DRAWS, STILL_DRAWS)")),
+            row("city.no_cutscene", .Later("the newest of these captures has no black bars")),
+            row("city.picture", .Later("lit part, mean luma and colours of the picture (LIT_PART, MEAN_LUMA_ON_WINDOWS, COLOURS)")),
+            row("city.renderer", .Later("the line of the renderer, no \"Renderer:\" line")),
+            row("city.no_trap", .Later("the game is alive and the log has no crash line")),
+            row("city.named_d3d11", .Later("still, picture and renderer in d3d11")),
+        ]
+    },
+    values.Check {
+        mode: .Scene
+        rows: [
+            row("scene.muted", .Later("the log says XBE_MUTE within 60 s")),
+            row("scene.room_states", .Later("each state of TO_ROOM within its seconds")),
+            row("scene.draws_vulkan", .Later("the draws of the room (ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY)")),
+            row("scene.draws_d3d12", .Later("the draws of the room (ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY)")),
+            row("scene.picture", .Later("the picture rule")),
+            row("scene.renderer", .Later("the line of the renderer, no \"Renderer:\" line")),
+            row("scene.no_trap", .Later("no crash line during the walk")),
+            row("scene.named_d3d11", .Later("the same in d3d11")),
+        ]
+    },
+    values.Check {
+        mode: .Display
+        rows: [
+            row("display.muted", .Later("the log says XBE_MUTE within 60 s")),
+            row("display.room_states", .Later("each state of TO_ROOM within its seconds")),
+            row("display.pages", .Later("Gender, Hair and names, as in city.pages")),
+            row("display.city_still_vulkan", .Later("as city.still and city.no_cutscene")),
+            row("display.city_still_d3d12", .Later("as city.still and city.no_cutscene")),
+            row("display.city_picture", .Later("the picture rule")),
+            row("display.renderer", .Later("the line of the renderer, no \"Renderer:\" line")),
+            row("display.settings_loaded", .Later("the log shows the 5 start values")),
+            row("display.hdr_no_effect_vulkan", .Later("the log says \"vulkan: hdr = on has no effect\"")),
+            row("display.start_box", .Later("the city fills 1280x960 (BOX_OFFSET_PX, BOX_SMALLER_PX)")),
+            row("display.panel_rows", .Later("the 5 display rows are drawn, and the log says the Ultrawide and HDR rows")),
+            row("display.hdr_row_vulkan", .Later("the HDR row says \"HDR is off: the hdr setting needs the Direct3D 12 renderer.\"")),
+            row("display.panel_picture_vulkan", .Later("a capture of the window with the panel exists")),
+            row("display.changes", .Later("17 changes, each with the window size and the box (BOX_OFFSET_PX, BOX_SMALLER_PX)")),
+            row("display.saved_toml", .Later("7 values after Save in Vulkan, 3 in Direct3D 12, with their types")),
+            row("display.no_trap", .Later("the game is alive and the log has no crash line at the end of the rows")),
+            values.Row { id: "display.hdr_move", judge: .Later("the window can be moved to the HDR display"), may_skip: .Some(.NoHdrDisplay) },
+            row("display.before_panel", .Later("the window picture before the panel opens does not look like the panel")),
+            values.Row { id: "display.hdr_log_lines", judge: .Later("6 steps on an HDR display, each with its swap chain line and white level"), may_skip: .Some(.NoHdrDisplay) },
+            values.Row { id: "display.hdr_row_says", judge: .Later("the HDR row says the state after each of the 4 steps with a picture"), may_skip: .Some(.NoHdrDisplay) },
+            values.Row { id: "display.hdr_pictures", judge: .Later("4 window pictures show the panel"), may_skip: .Some(.NoHdrDisplay) },
+            values.Row { id: "display.hdr_on_sdr_display", judge: .Later("without an HDR display: 3 steps, white at 80 nits, \"forced on\""), may_skip: .Some(.HasHdrDisplay) },
+            row("display.cursor", .Later("the cursor shows only while the panel is open, in time after each command (CURSOR_S)")),
+            row("display.icon_line", .Later("the log says \"icon: title image 128x128\"")),
+            row("display.window_icons", .Later("the window has a small and a big icon")),
+            row("display.quit_log", .Later("the log has \"Exit (0)\" after the panel command quit")),
+            row("display.quit_code_and_time", .Later("exit code 0, in time (QUIT_S)")),
+        ]
+    },
+    values.Check {
+        mode: .Launcher
+        rows: [
+            row("launcher.skin_files", .Later("launcher/skin.rcss exists, and launcher/ holds only .rcss, .ttf, .otf, .txt")),
+            row("launcher.muted", .Later("the log says XBE_MUTE in the time of the script (LAUNCHER_SCRIPT_S)")),
+            row("launcher.opens", .Later("a start without settings.toml logs \"launcher: open,\"")),
+            row("launcher.script", .Later("all 81 expect lines pass, and \"finished with 0 failures\"")),
+            row("launcher.script_time", .Later("the script ends in time (LAUNCHER_SCRIPT_S)")),
+            row("launcher.skin_log", .Later("the colours line and 3 picture lines with their sizes")),
+            row("launcher.rmlui_quiet", .Later("no \"launcher: rmlui:\" line")),
+            row("launcher.pictures_exist", .Later("8 pictures")),
+            row("launcher.pictures_colours", .Later("the colours in the picture of each page (LAUNCHER_COLOURS)")),
+            row("launcher.disc_look", .Later("the part of the home page that changes without the disc, same size (DISC_LOOK_PART)")),
+            row("launcher.play_line", .Later("a log line ends with \"launcher: PLAY\"")),
+            row("launcher.saved_toml", .Later("12 values in settings.toml after PLAY")),
+            row("launcher.saved_disc", .Later("disc in settings.toml is the assets folder of the stage")),
+            row("launcher.room_states", .Later("each state of TO_ROOM within its seconds")),
+            row("launcher.room_draws", .Later("the draws of the room (ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY)")),
+            row("launcher.room_picture", .Later("the picture rule")),
+            row("launcher.no_trap", .Later("no crash line during the walk")),
+        ]
+    },
+    values.Check {
+        mode: .Speed
+        rows: [
+            row("speed.muted", .Later("the log says XBE_MUTE within 60 s")),
+            row("speed.room_states", .Later("each state of TO_ROOM within its seconds")),
+            row("speed.pages", .Later("Gender, Hair and names, as in city.pages")),
+            row("speed.city_still", .Later("as city.still and city.no_cutscene")),
+            row("speed.hud_appears", .Later("the city HUD shows within 120 s")),
+            row("speed.limits_applied", .Later("the log shows the panel commands of each limit within 5 s")),
+            row("speed.hud_rate", .Later("at 7 limits near the rate at 60 fps (HUD_RATE)")),
+            row("speed.game_speed", .Later("at 7 limits each interval, the first one left out (GAME_SPEED)")),
+            row("speed.sound_rate", .Later("at 7 limits near the mean of min(fps, 60) (SOUND_RATE)")),
+            row("speed.camera_zoom", .Later("at 144 and 240 near the value at 60, and over 0 (CAMERA_FRAMES)")),
+            row("speed.camera_turn", .Later("at 144 and 240 near the value at 60, and over 0 (CAMERA_FRAMES)")),
+            row("speed.menu_moves", .Later("at 144 and 240 near the value at 60, and over 0 (MENU_MOVES)")),
+        ]
+    },
+    values.Check {
+        mode: .Perf
+        rows: [
+            row("perf.usage", .Later("no renderer or no label: usage on stderr, exit 2")),
+            row("perf.room_states", .Later("each state of TO_ROOM within its seconds")),
+            row("perf.pages", .Later("Gender, Hair and names, as in city.pages")),
+            row("perf.city_still", .Later("as city.still and city.no_cutscene")),
+            row("perf.renderer", .Later("the line of the renderer, no \"Renderer:\" line")),
+            values.Row { id: "perf.uncapped_line", judge: .Later("--uncapped: the log says that the frame cap and vsync are off within 10 s"), may_skip: .Some(.OptionNotGiven("--uncapped")) },
+            row("perf.min_draws", .Later("the draws in each of the 30 seconds (CITY_DRAWS)")),
+            row("perf.draws_steady", .Later("the draws of the seconds hold still (STILL_DRAWS)")),
+            values.Row { id: "perf.draws_option", judge: .Later("--draws N: the median near N (DRAWS_FROM_REFERENCE)"), may_skip: .Some(.OptionNotGiven("--draws")) },
+            row("perf.no_shader_built", .Later("0 shaders and pipelines in the measured seconds")),
+            row("perf.walk_done_first", .Later("the last button press is before the first measured second")),
+            row("perf.no_capture", .Later("no capture from 1.5 s before the first measured second to the last")),
+            row("perf.end_frame", .Later("the frame after the measurement is a picture of the city (CITY_DRAWS)")),
+        ]
+    },
+    values.Check {
+        mode: .Ab
+        rows: [
+            row("ab.usage", .Later("no renderer or no label: usage on stderr, exit 2")),
+            row("ab.room_states", .Later("each state of TO_ROOM within its seconds")),
+            row("ab.pages", .Later("Gender, Hair and names, as in city.pages")),
+            row("ab.city_still", .Later("as city.still and city.no_cutscene")),
+            row("ab.city_picture", .Later("the picture rule on the rooftop")),
+            row("ab.renderer", .Later("the line of the renderer, no \"Renderer:\" line")),
+            values.Row { id: "ab.pause_menu", judge: .Later("--still: within 20 tries two captures in a row are the same picture and list, of the city, no bars (CITY_DRAWS, CUTSCENE_BARS)"), may_skip: .Some(.OptionNotGiven("--still")) },
+            row("ab.scene_held", .Later("the city, and all seconds hold still (CITY_DRAWS, STILL_DRAWS)")),
+            row("ab.no_shader_built", .Later("0 shaders and pipelines in the measured seconds")),
+            row("ab.no_capture", .Later("no capture in a measured second (1.5 s before each window)")),
+            row("ab.switch_logged", .Later("the log shows each change of the switches within 10 s")),
+            values.Row { id: "ab.draws_near", judge: .Later("--draws N: the first capture and the median near N (DRAWS_FROM_REFERENCE_WINDOWS_AB)"), may_skip: .Some(.OptionNotGiven("--draws")) },
+            values.Row { id: "ab.scaled_medians", judge: .Later("medians of state and draw scaled to N draws"), may_skip: .Some(.OptionNotGiven("--draws")) },
+            row("ab.last_frame", .Later("the last frame is a picture of the city, by its draw and clear lines (CITY_DRAWS)")),
+            values.Row { id: "ab.still_pixels", judge: .Later("--still: the part of the pixels that changes (STILL_PIXELS)"), may_skip: .Some(.OptionNotGiven("--still")) },
+            values.Row { id: "ab.still_draw_lines", judge: .Later("--still: 0 changed draw lines"), may_skip: .Some(.OptionNotGiven("--still")) },
+            values.Row { id: "ab.then_uncapped", judge: .Later("--then-uncapped: the uncapped line within 10 s, then the same rules against the first frame"), may_skip: .Some(.OptionNotGiven("--then-uncapped")) },
+            values.Row { id: "ab.label_rule", judge: .Later("--then-uncapped with --uncapped or with the same label: FAIL"), may_skip: .Some(.OptionNotGiven("--then-uncapped")) },
+        ]
+    },
+]
