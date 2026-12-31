@@ -126,12 +126,12 @@ pub const CHECKS_ON_MACOS: Vec<values.Check> = [
             row("pad.opened", .Logged(PAD_PLUGGED)),
             row("pad.title", .All([.Draws { picture: "title", limits: [TITLE_DRAWS] }, .DrawsOutside { picture: "title", limit: MOVIE_DRAWS }])),
             row("pad.title_in_time", .PictureInTime { picture: "title", within: TITLE_S }),
-            row("pad.menu_absent_1s", .DrawsOutside { picture: "title after 1 s", limit: MENU_DRAWS }),
+            row("pad.menu_absent_1s", .All([.Draws { picture: "title after 1 s", limits: [NO_MENU_DRAWS] }, .Pad(.LookedAfter { picture: "title after 1 s", from: "title", time: FIRST_LOOK_S })])),
             row("pad.no_other_pad", .Pad(.NoOtherPad)),
-            row("pad.menu_absent_9s", .DrawsOutside { picture: "title after 9 s", limit: MENU_DRAWS }),
+            row("pad.menu_absent_9s", .All([.Draws { picture: "title after 9 s", limits: [NO_MENU_DRAWS] }, .Pad(.LookedAfter { picture: "title after 9 s", from: "title after 1 s", time: SECOND_LOOK_S })])),
             row("pad.start_opens_menu", .Draws { picture: "menu", limits: [MENU_DRAWS] }),
             row("pad.menu_in_time", .PictureInTime { picture: "menu", within: MENU_S }),
-            row("pad.start_logged", .Logged(PAD_START)),
+            row("pad.start_logged", .Pad(.PressedAfter { button: "start", pictures: ["title after 1 s", "title after 9 s"], within: PAD_ANSWERS_S })),
             row("pad.no_crash", .NoCrash),
         ]
         visit: .Some(PAD)
@@ -235,7 +235,8 @@ pub const CHECKS_ON_MACOS: Vec<values.Check> = [
             row("update.prerequisites", .StageWithoutLibrary),
             row("update.first_build", .All([.Logged(COMPILING), .Logged(BUILT)])),
             in_start("host", row("update.host_one_file", .All([.Logged(COMPILING), .Compiles(.Exactly(1)), .Logged(BUILT)]))),
-            in_start("header", row("update.header_all_files", .All([.Logged(COMPILING), .Compiles(.AsManyAs("first"))]))),
+            in_start("header", row("update.header_all_files", .All([.Logged(COMPILING), .Compiles(.AsManyAs("first")), .Logged(BUILT)]))),
+            values.Row { starts: ["first", "host", "header"], ..row("update.no_crash", .NoCrash) },
         ]
         visit: .Some(UPDATE)
         later: [UPDATE_HOST, UPDATE_HEADER]
