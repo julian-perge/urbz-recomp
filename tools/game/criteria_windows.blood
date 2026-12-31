@@ -13,7 +13,7 @@ priv fn on_hdr(one: values.Row) -> values.Row { values.Row { judge: .OnHdrDispla
 priv fn on_sdr(one: values.Row) -> values.Row { values.Row { judge: .OnSdrDisplay([one.judge.clone()]), may_skip: .Some(.HasHdrDisplay), ..in_direct3d(one) } }
 
 const PAGES_AND_NAMES: values.Judge = .All([.Walk("pages"), .Walk("names")])
-const NO_CUTSCENE: values.Judge = .NoBars { picture: "city", bars: CITY_BARS }
+const NO_CUTSCENE: values.Judge = .NoBars { picture: "city", bars: values.Bars { lit: NO_CUTSCENE_BARS, ..CITY_BARS } }
 const CITY_STILL: values.Judge = .All([.Walk("city"), NO_CUTSCENE])
 const CITY_PICTURE: values.Judge = .Picture { picture: "city", rule: PICTURE_ON_WINDOWS, part: .Whole }
 const SCENE_PICTURE: values.Judge = .Picture { picture: "scene", rule: PICTURE_ON_WINDOWS, part: .Whole }
@@ -127,7 +127,7 @@ pub const CHECKS_ON_WINDOWS: Vec<values.Check> = [
             ]))),
             in_both(row("display.no_trap", .NoCrash)),
             on_hdr(row("display.hdr_move", .WindowOnHdrDisplay)),
-            in_direct3d(row("display.before_panel", .ShowsPanel { picture: "20-city", one_colour: PANEL_ONE_COLOUR, is_open: false })),
+            in_direct3d(row("display.before_panel", .ShowsPanel { picture: "20-city", one_colour: CLOSED_PANEL_ONE_COLOUR, is_open: false })),
             on_hdr(row("display.hdr_log_lines", .HdrLogged(HDR_LINE_S))),
             on_hdr(row("display.hdr_row_says", .HdrRowSays)),
             on_hdr(row("display.hdr_pictures", .HdrPictures(PANEL_ONE_COLOUR))),

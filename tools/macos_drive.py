@@ -1543,7 +1543,7 @@ class Panel:
         with self.path.open("a", encoding="utf-8") as f:
             f.writelines(c + "\n" for c in commands)
         self.sent += len(commands)
-        end = time.monotonic() + 10
+        end = time.monotonic() + 5
         while time.monotonic() < end:
             if len(re.findall(r"overlay: panel command ", self.game.text())) >= self.sent:
                 return True
@@ -1551,7 +1551,7 @@ class Panel:
         return False
 
 
-def fresh_present(game: Game, timeout: float = 15) -> Path | None:
+def fresh_present(game: Game, timeout: float = 10) -> Path | None:
     seen = set(game.captures())
     end = time.monotonic() + timeout
     while time.monotonic() < end and game.proc.poll() is None:
