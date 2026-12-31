@@ -118,7 +118,7 @@ pub const RUN: values.Run = values.Run {
         windows: "guest trap|unhandled exception|failed to start|could not reserve"
     }
     taken_out: values.PerSystem { macos: .Names(SWITCHES), linux: .Names(SWITCHES), windows: .EveryXbeAnd(["URBZ_AUTOSTART", "URBZ_STEP"]) }
-    shader_cache: values.PerSystem { macos: .Cold, linux: .Cold, windows: .OfTheBuild }
+    shader_cache: values.PerSystem { macos: .OfTheBuild, linux: .OfTheBuild, windows: .OfTheBuild }
     kept_captures: values.PerSystem { macos: .All, linux: .All, windows: .Last(12) }
     log: values.PerSystem { macos: .Output("run.log"), linux: .Output("run.log"), windows: .Written("logs/urbz.log") }
     icon_lines: values.PerSystem { macos: [ICON], linux: [ICON, NO_ICON_PROTOCOL], windows: [ICON] }
