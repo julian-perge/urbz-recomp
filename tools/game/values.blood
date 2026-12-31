@@ -9,6 +9,7 @@ const RETAIL: str = "5712b6a3e2eaaacfcae228cf6154ade499a0033c"
 const ENV_PREFIX: str = "URBZ_"
 
 const WALK: str = "tools/scene_walk.py"
+const CAMERA: str = "tools/camera_check.py"
 const MACOS: str = "tools/macos_drive.py"
 const WINDOWS: str = "tools/windows_drive.py"
 
@@ -80,6 +81,10 @@ pub const GAME: values.Game = values.Game {
         number(WALK, ("and all(", " <= s <= "), 1.0 - GAME_SPEED.value),
         number(WALK, (" <= s <= ", " for s in steps)"), 1.0 + GAME_SPEED.value),
         number(WALK, ("abs(sound - console_fps) <= ", " * console_fps"), SOUND_RATE.value),
+        number(CAMERA, ("\nCAMERA_FRAMES = ", "\n"), CAMERA_FRAMES.value),
+        text(CAMERA, ("(\"zoom\", now.zoom, base.zoom, ", " * base.zoom / ZOOM_S * frame)"), "CAMERA_FRAMES"),
+        text(CAMERA, ("(\"turn\", now.turn, base.turn, ", " * base.turn / TURN_S * frame)"), "CAMERA_FRAMES"),
+        text(CAMERA, ("(\"menu moves\", now.menu_moves, base.menu_moves, ", "),"), "CAMERA_FRAMES"),
         number(MACOS, ("\nVERIFY_STAY_SECONDS = ", "\n"), VERIFY_S.value),
         number(WINDOWS, ("\nMIN_MEAN_LUMA = ", "\n"), MEAN_LUMA_ON_WINDOWS.value),
         number(MACOS, ("\nMIN_LIT_FRACTION = ", "  #"), LIT_PART.value),
