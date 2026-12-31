@@ -1,5 +1,6 @@
 @echo off
 setlocal
+set "ERRORLEVEL="
 set "GAME_EXE=Urbz"
 set "GAME_TITLE=The Urbz: Sims in the City"
 

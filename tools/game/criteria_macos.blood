@@ -1,0 +1,185 @@
+namespace game
+
+pub const CHECKS_ON_MACOS: Vec<values.Check> = [
+    values.Check {
+        mode: .Build
+        rows: [
+            row("build.host", .Host),
+            row("build.xbe_sha1", .Xbe),
+            row("build.exit", .BuildExit),
+            row("build.macho", .Program(.MachO)),
+            row("build.executable", .Program(.ExecutableBit)),
+            row("build.program_sha1", .Program(.HoldsSha1)),
+            row("build.no_sub_symbols", .Program(.NoGameSymbols)),
+            row("build.size", .Program(.Size(EXECUTABLE_BYTES))),
+            row("build.no_homebrew", .Program(.NoHomebrew)),
+            row("build.minos", .Program(.MacosFloor(MACOS_FLOOR))),
+        ]
+    },
+    values.Check {
+        mode: .Scene
+        rows: [
+            row("scene.walk", .Later("each state of TO_ROOM within its deadline (title 120 s, main_menu 32, new_game 32, confirm_new_game 32, select_urb 15, style_list 32, no_loading_screen 10, cas_room 52)")),
+            row("scene.draws", .Later("the draws of the room, within 10 s (ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY)")),
+            row("scene.picture", .Later("lit part and colours of the picture, on a 160x120 copy (LIT_PART, COLOURS)")),
+            row("scene.panel_picture", .Later("the F1 panel opens and a capture of the window exists")),
+            row("scene.cursor", .Later("hidden, shown, hidden with the panel closed, open, closed, each in time (CURSOR_S)")),
+            row("scene.icon", .Later("the log has \"icon: title image 128x128\"")),
+            row("scene.quit", .Later("ends in time with code 0 and \"Exit (0)\" in the log (QUIT_S)")),
+        ]
+    },
+    values.Check {
+        mode: .Speed
+        rows: [
+            row("speed.room_walk", .Later("the walk of scene to the room")),
+            row("speed.city_walk", .Later("Gender, Hair and name pages, then the question")),
+            row("speed.city_holds", .Later("the last 5 captures show the city, hold still and have no cutscene bars, within 120 s (CITY_DRAWS, STILL_DRAWS, CUTSCENE_BARS)")),
+            row("speed.hud_appears", .Later("the city HUD shows within 120 s")),
+            row("speed.limits_set", .Later("the log answers the panel commands of each limit within 5 s, with no unknown command")),
+            row("speed.hud_rate", .Later("7 limits: near the rate at 60, over 40 s (HUD_RATE)")),
+            row("speed.game_speed", .Later("each complete interval, at least one per limit (GAME_SPEED)")),
+            row("speed.sound_rate", .Later("near the mean of min(fps, 60) (SOUND_RATE)")),
+            row("speed.camera_zoom", .Later("at 144 and 240 near the value at 60, over 0 (CAMERA_FRAMES)")),
+            row("speed.camera_turn", .Later("as speed.camera_zoom")),
+            row("speed.menu_moves", .Later("at 144 and 240 near the value at 60, over 0 (MENU_MOVES)")),
+            row("speed.camera_holds", .Later("the interrupted holds of a run (CAMERA_INTERRUPTIONS)")),
+        ]
+    },
+    values.Check {
+        mode: .Pad
+        rows: [
+            row("pad.attached", .Later("SDL attaches the virtual pad within 20 s")),
+            row("pad.opened", .Later("\"plugged in: XBE virtual pad\" is in the log")),
+            row("pad.title", .Later("the title within 90 s, then alive after 7 s (over MOVIE_DRAWS, at most TITLE_DRAWS)")),
+            row("pad.menu_absent_1s", .Later("no main menu 1 s after the title (below MENU_DRAWS)")),
+            row("pad.no_other_pad", .Later("no other controller is plugged in")),
+            row("pad.menu_absent_9s", .Later("no main menu after 8 s more (below MENU_DRAWS)")),
+            row("pad.start_opens_menu", .Later("the main menu within 30 s of the presses (MENU_DRAWS)")),
+            row("pad.start_logged", .Later("the log has the sequence number of a START")),
+        ]
+    },
+    values.Check {
+        mode: .Display
+        rows: [
+            row("display.walk", .Later("the walk of scene")),
+            row("display.draws", .Later("the draws of the room, within 10 s (ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY)")),
+            row("display.picture", .Later("lit part and colours of the picture, on a 160x120 copy (LIT_PART, COLOURS)")),
+            row("display.settings_loaded", .Later("the log shows the 5 lines of OLD_KEYS")),
+            row("display.hdr_no_effect", .Later("the log says that hdr = on has no effect")),
+            row("display.boxes", .Later("start box and 14 changes: window size exact, the box within its limits (BOX_OFFSET_PX, BOX_SMALLER_PX)")),
+            row("display.panel_rows", .Later("rows Aspect ratio and Ultrawide are there, no HDR row")),
+            row("display.panel_cap_label", .Later("the label of fps_cap = 1 equals that of recomplauncher-macos.json")),
+            row("display.panel_picture", .Later("a capture of the window with the panel exists")),
+            row("display.panel_commands", .Later("the log answers each panel command within 10 s")),
+            row("display.settings_saved", .Later("settings.toml has the 8 values after Save, with type")),
+            row("display.no_crash", .Later("the game runs and its log has no trap line")),
+        ]
+    },
+    values.Check {
+        mode: .FirstStart
+        rows: [
+            row("firststart.compile_starts", .Later("\"compiling N files\" within 300 s")),
+            row("firststart.window", .Later("macOS lists a window of the game while it compiles")),
+            row("firststart.ready", .Later("ready within 3600 s, and the ready line has a time")),
+            row("firststart.pictures", .Later("a picture at half of the compile and one when it is ready")),
+            row("firststart.progress_bar", .Later("full and empty over 0.005 each, over 200 text pixels")),
+            row("firststart.library", .Later("the library and its stamp exist")),
+            row("firststart.waits_for_a", .Later("no \"Vulkan device\" line before A")),
+            row("firststart.a_taken", .Later("the window takes A within 10 s")),
+            row("firststart.renderer_first", .Later("\"Vulkan device\" within 60 s after A")),
+            row("firststart.walk", .Later("the walk of scene")),
+            row("firststart.draws", .Later("the draws of the room, within 10 s (ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY)")),
+            row("firststart.picture", .Later("lit part and colours of the picture, on a 160x120 copy (LIT_PART, COLOURS)")),
+            row("firststart.renderer_second", .Later("\"Vulkan device\" within 60 s of the second start")),
+            row("firststart.second_builds_nothing", .Later("no \"Game code: building\" line")),
+        ]
+    },
+    values.Check {
+        mode: .Interrupt
+        rows: [
+            row("interrupt.compile_starts", .Later("\"compiling\" within 300 s and \"compiled\" within 900 s")),
+            row("interrupt.quit_ends", .Later("the process ends within 20 s of SIGTERM")),
+            row("interrupt.quit_logged", .Later("the log says \"stopped before it was done\"")),
+            row("interrupt.quit_keeps_objects", .Later("at least 1 object file and no library")),
+            row("interrupt.quit_no_compiler", .Later("pgrep finds no compiler after the quit")),
+            row("interrupt.carries_on", .Later("the second start has fewer files to compile")),
+            row("interrupt.kill_no_compiler", .Later("no compiler 10 s after a kill")),
+            row("interrupt.finishes", .Later("the third start has fewer files than the first and gets ready within 3600 s")),
+            row("interrupt.no_tmp", .Later("the library exists and no *.tmp is left")),
+            row("interrupt.other_xbe_named", .Later("the log says \"another release\" within 30 s")),
+            row("interrupt.other_xbe_asks", .Later("after 5 s the game runs and has a window")),
+            row("interrupt.other_xbe_builds_nothing", .Later("no \"Game code:\" line, no library, no work folder")),
+        ]
+    },
+    values.Check {
+        mode: .Update
+        rows: [
+            row("update.first_build", .Later("the first start compiles and gets ready")),
+            row("update.host_one_file", .Later("exactly 1 file after a changed _host.cpp, then ready")),
+            row("update.header_all_files", .Later("as many files as the first build after a changed x86_ops.h")),
+        ]
+    },
+    values.Check {
+        mode: .Tools
+        rows: [
+            row("tools.release", .Later("./release.sh macos exits 0 and the zip unpacks")),
+            row("tools.program", .Later("the program rules of build, on the program in the app")),
+            row("tools.hidden", .Later("the app cannot list any of the 4 folders that exists, and at least 1 exists")),
+            row("tools.builds", .Later("\"compiling\" within 300 s, ready within 3600 s")),
+            row("tools.renderer", .Later("\"Vulkan device\" within 60 s")),
+        ]
+    },
+    values.Check {
+        mode: .Package
+        rows: [
+            row("package.release", .Later("./release.sh macos exits 0 and the zip unpacks")),
+            row("package.release_check", .Later("release.py check accepts the zip")),
+            row("package.program", .Later("the program rules of build, on the program in the app")),
+            row("package.launcher_opens", .Later("\"launcher: open\" within 60 s")),
+            row("package.play_builds", .Later("PLAY starts the build within 60 s, \"launcher: PLAY\" within 3600 s")),
+            row("package.launcher_script", .Later("every expect passes and the script finished with 0 failures")),
+            row("package.launcher_pictures", .Later("each shot of the script exists (8)")),
+            row("package.library", .Later("the library and its stamp exist")),
+            row("package.renderer", .Later("\"Vulkan device\" within 60 s after the build")),
+            row("package.walk", .Later("the walk of scene")),
+            row("package.draws", .Later("the draws of the room, within 10 s (ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY)")),
+            row("package.picture", .Later("lit part and colours of the picture, on a 160x120 copy (LIT_PART, COLOURS)")),
+            row("package.second_play", .Later("PLAY within 120 s, the renderer within 60 s, no build")),
+            row("package.signature", .Later("codesign --verify --deep --strict exits 0 after the play")),
+        ]
+    },
+    values.Check {
+        mode: .Ab
+        rows: [
+            row("ab.room_walk", .Later("the walk of scene to the room")),
+            row("ab.city_walk", .Later("Gender, Hair and name pages, then the question")),
+            row("ab.city_holds", .Later("the last 5 captures show the city, hold still and have no cutscene bars, within 120 s (CITY_DRAWS, STILL_DRAWS, CUTSCENE_BARS)")),
+            values.Row { id: "ab.pause_menu", judge: .Later("with --still: the pause menu opens over the rooftop and two frames are the same"), may_skip: .Some(.OptionNotGiven("--still")) },
+            row("ab.switches", .Later("the log names both switches within 10 s of each turn")),
+            row("ab.seconds", .Later("each turn has all of its perf seconds")),
+            row("ab.rate_logged", .Later("the log has fps_cap = 60 and vsync = true")),
+            values.Row { id: "ab.uncapped_logged", judge: .Later("with --uncapped the log has fps_cap = 0 and vsync = false"), may_skip: .Some(.OptionNotGiven("--uncapped")) },
+            row("ab.device", .Later("the log names the Vulkan device")),
+            row("ab.draws_hold", .Later("the city, and all samples hold still (CITY_DRAWS, STILL_DRAWS)")),
+            values.Row { id: "ab.draws_wanted", judge: .Later("with --draws N: the first frame and the median near N (DRAWS_FROM_REFERENCE)"), may_skip: .Some(.OptionNotGiven("--draws")) },
+            row("ab.no_shader_built", .Later("0 shaders and pipelines in the measured seconds")),
+            row("ab.no_capture", .Later("no frame capture in a measured second")),
+            row("ab.steady", .Later("the state and draw medians of one code, the wider of the two limits (STEADY_MS, STEADY_PART)")),
+            row("ab.last_frame", .Later("lit part and colours of the picture, on a 160x120 copy (LIT_PART, COLOURS)")),
+            row("ab.last_frame_draws", .Later("the lines in the last draw list (CITY_DRAWS)")),
+            values.Row { id: "ab.still_pixels", judge: .Later("with --still: the part of the pixels that changes (STILL_PIXELS)"), may_skip: .Some(.OptionNotGiven("--still")) },
+            values.Row { id: "ab.still_draw_lines", judge: .Later("with --still: 0 draw lines change"), may_skip: .Some(.OptionNotGiven("--still")) },
+        ]
+    },
+    values.Check {
+        mode: .Verify
+        rows: [
+            row("verify.room_walk", .Later("the walk of scene to the room")),
+            row("verify.city_walk", .Later("Gender, Hair and name pages, then the question")),
+            row("verify.city_holds", .Later("the last 5 captures show the city, hold still and have no cutscene bars, within 120 s (CITY_DRAWS, STILL_DRAWS, CUTSCENE_BARS)")),
+            row("verify.no_crash", .Later("after its time in the city the game runs and its log has no trap line (VERIFY_S)")),
+            row("verify.switched_on", .Later("the log shows XBE_STATE_VERIFY")),
+            row("verify.state_marks", .Later("0 lines with \"changed with no mark\"")),
+        ]
+    },
+]

@@ -74,13 +74,14 @@ type PerfSample = dict[str, float]
 # the style list 528, the Create-an-Urb room 585.
 MOVIE_MAX_DRAWS = 6
 TITLE_MAX_DRAWS = 30
-MENU_MIN_DRAWS = 40
-SCENE_MIN_DRAWS = 550
+MENU_MIN_DRAWS = 50
+SCENE_MIN_DRAWS = 570
+SCENE_BELOW_DRAWS = 600
 HAIR_MAX_DRAWS = 450
 CITY_MIN_DRAWS = 700
 
-MIN_LIT_FRACTION = 0.50  # share of pixels with luma above 24
-MIN_COLOURS = 1000
+MIN_LIT_FRACTION = 0.60  # share of pixels with luma above 24
+MIN_COLOURS = 4000
 
 DRAW_RE = re.compile(r"^\d+ draw ", re.MULTILINE)
 TRAP_RE = re.compile(r"guest trap|signal \d+ on guest thread|failed to start|could not reserve")
@@ -365,10 +366,10 @@ def walk_to_scene(game: Game, png: Path, log: Path) -> bool:
     """True when the walk reached the Create-an-Urb room and its frame, saved as png, is lit."""
     if not scene_walk.walk_to_room(game.proc.pid, log, lambda: walk_stopped(game), png):
         return False
-    if not game.wait_draws(lambda d: SCENE_MIN_DRAWS <= d < CITY_MIN_DRAWS, 10):
+    if not game.wait_draws(lambda d: SCENE_MIN_DRAWS <= d < SCENE_BELOW_DRAWS, 10):
         say(
             f"FAIL: the last captured frame has {game.draws()} draws, the Create-an-Urb room has "
-            f"{SCENE_MIN_DRAWS} to {CITY_MIN_DRAWS - 1}"
+            f"{SCENE_MIN_DRAWS} to {SCENE_BELOW_DRAWS - 1}"
         )
         return False
     say(f"PASS: the game draws the room, {game.draws()} draws in the frame")
@@ -657,7 +658,7 @@ SWITCH_RE = re.compile(
 )
 DEVICE_RE = re.compile(r"Vulkan device: (.*)")
 DRAW_LINE_RE = re.compile(r"\d+ (draw|clear) ")
-STILL_MAX_CHANGE = 0.02
+STILL_MAX_CHANGE = 0.005
 STEADY_MS = 0.2
 STEADY_PART = 0.15
 PERF_COLUMNS = (
@@ -1578,8 +1579,8 @@ def measure(game: Game, setting: str, width: int, height: int, png: Path) -> boo
         got = lit_box(bmp)
         if (
             got
-            and all(0 <= g - w <= 2 for g, w in zip(got[:2], want[:2], strict=True))
-            and all(0 <= w - g <= 4 for g, w in zip(got[2:], want[2:], strict=True))
+            and all(0 <= g - w <= 1 for g, w in zip(got[:2], want[:2], strict=True))
+            and all(0 <= w - g <= 1 for g, w in zip(got[2:], want[2:], strict=True))
         ):
             say(
                 f"PASS: {width}x{height} window, aspect_ratio {setting}:"
@@ -1806,7 +1807,7 @@ def main() -> None:
         action="store_true",
         help=(
             "ab: go through the talk with the guitar player and open the pause menu, which stops "
-            "the rooftop. Fail when a frame after a turn differs from the first in more than 2 "
+            "the rooftop. Fail when a frame after a turn differs from the first in more than 0.5 "
             "percent of its pixels or in one line of its draw list"
         ),
     )

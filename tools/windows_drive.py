@@ -49,7 +49,7 @@ second. --draws N is the reference draw count, see below.
 With --still the walk goes on: A starts the talk with the guitar player, and after that talk START
 opens the pause menu, which stops everything on the rooftop (741 to 744 draws per frame). Then
 both codes draw the same frames, and --still fails the run when one of the later captures differs
-from the first in more than 2 percent of its pixels or in one line of its draw list. The pause
+from the first in more than 0.5 percent of its pixels or in one line of its draw list. The pause
 lands on another frame in each run, most often one with 741 to 744 draws (728 to 865 were seen).
 --draws 743 keeps such a run and also gives the medians of state and draw scaled to 743 draws.
 A run more than 20 percent away from N fails: it is another scene. ab prints the PASS lines of
@@ -109,12 +109,14 @@ STEP_SWITCH = "URBZ_STEP"
 SCRUBBED = ("URBZ_AUTOSTART", "URBZ_STEP")
 
 # A frame counts as a picture, not a black or flat screen, when all three hold.
-MIN_LIT_FRACTION = 0.50  # share of pixels with luma above 24
-MIN_MEAN_LUMA = 20.0
-MIN_COLOURS = 1000
+MIN_LIT_FRACTION = 0.60  # share of pixels with luma above 24
+MIN_MEAN_LUMA = 30.0
+MIN_COLOURS = 4000
+MIN_LAUNCHER_COLOURS = 1500
 # Draw calls per frame, measured on this build: the style list before Create-an-Urb 528, its Gender
 # page 585 to 618, its Hair page 353 to 376 and the rooftop in the city 801.
-ROOM_MIN_DRAWS = 550
+ROOM_MIN_DRAWS = 570
+ROOM_BELOW_DRAWS = 600
 HAIR_MAX_DRAWS = 450
 CITY_MIN_DRAWS = 700
 
@@ -709,10 +711,10 @@ def city(args: argparse.Namespace) -> int:
 def room_frame(game: Game, shot: Path) -> bool:
     if not walk_to_room(game, shot):
         return False
-    if not game.wait_draws(lambda d: ROOM_MIN_DRAWS <= d < CITY_MIN_DRAWS, 10):
+    if not game.wait_draws(lambda d: ROOM_MIN_DRAWS <= d < ROOM_BELOW_DRAWS, 10):
         say(
             f"FAIL: the last captured frame has {game.draws()} draws, the Create-an-Urb room has "
-            f"{ROOM_MIN_DRAWS} to {CITY_MIN_DRAWS - 1}"
+            f"{ROOM_MIN_DRAWS} to {ROOM_BELOW_DRAWS - 1}"
         )
         return False
     say(f"PASS: the game draws the Create-an-Urb room, {game.draws()[-1]} draws in the frame")
@@ -761,7 +763,7 @@ def scene(args: argparse.Namespace) -> int:
             shutil.copy2(game.log, evidence / f"scene-{args.renderer}.log")
 
 
-LAUNCHER_SCRIPT_SECONDS = 240
+LAUNCHER_SCRIPT_SECONDS = 120
 NO_DISC_WHY = "Choose the game disc first: its disc image, or the folder with its files."
 LAUNCHER_PRESETS: dict[str, dict[str, str]] = {
     "Recommended": {
@@ -826,7 +828,7 @@ SAVED_BY_PLAY: dict[str, object] = {
     "mouse_camera": 125,
 }
 SKIN_FILE_KINDS = (".rcss", ".ttf", ".otf", ".txt")
-MIN_DISC_LOOK_SHARE = 0.25
+MIN_DISC_LOOK_SHARE = 0.50
 LAUNCHER_LINE_RE = re.compile(r"launcher-script: (PASS|FAIL) (.*)")
 
 
@@ -988,13 +990,16 @@ def shots_are_pictures(evidence: Path) -> bool:
     ok = True
     for name in LAUNCHER_SHOTS:
         colours = frame_stats(load(evidence / name))["colours"]
-        if colours < MIN_COLOURS:
-            say(f"FAIL: {name} is flat: {colours} colours, a page has at least {MIN_COLOURS}")
+        if colours < MIN_LAUNCHER_COLOURS:
+            say(
+                f"FAIL: {name} is flat: {colours} colours,"
+                f" a page has at least {MIN_LAUNCHER_COLOURS}"
+            )
             ok = False
     if ok:
         say(
             f"PASS: each of the {len(LAUNCHER_SHOTS)} pictures shows a page: none has fewer than"
-            f" {MIN_COLOURS} colours"
+            f" {MIN_LAUNCHER_COLOURS} colours"
         )
     return ok
 
@@ -1277,7 +1282,7 @@ def draws_near(draws: float, reference: int) -> bool:
     return abs(draws - reference) <= DRAWS_MAX_OFF * reference
 
 
-STILL_MAX_CHANGE = 0.02
+STILL_MAX_CHANGE = 0.005
 
 
 def draw_list(folder: Path) -> list[str]:
@@ -1623,8 +1628,8 @@ def lit_box(bmp: Path) -> Box | None:
 def box_matches(got: Box | None, want: Box) -> bool:
     return (
         got is not None
-        and all(0 <= g - w <= 2 for g, w in zip(got[:2], want[:2], strict=False))
-        and all(0 <= w - g <= 4 for g, w in zip(got[2:], want[2:], strict=False))
+        and all(0 <= g - w <= 1 for g, w in zip(got[:2], want[:2], strict=False))
+        and all(0 <= w - g <= 1 for g, w in zip(got[2:], want[2:], strict=False))
     )
 
 

@@ -115,6 +115,8 @@ def client() -> Path:
         except FileNotFoundError:
             raise WalkError("blood is not on PATH") from None
         if done.returncode != 0:
+            if os.name == "nt" and "errno 13" in done.stderr:
+                raise WalkError(f"{out} cannot be built, because another check runs it")
             raise WalkError(f"{' '.join(command)} failed: {done.stderr.strip()}")
     return out
 
@@ -359,7 +361,7 @@ def speed(pid: int, panel: Path, evidence: Path) -> int:
             sound = (last_ticks - ticks) / (ended - began)
             console_fps = statistics.fmean(min(float(f), 60) for _, f in rows)
             good = (
-                abs(rate - baseline) <= 0.05 * baseline
+                abs(rate - baseline) <= 0.01 * baseline
                 and all(0.99 <= s <= 1.01 for s in steps)
                 # https://github.com/julian-perge/urbz-recomp/issues/119
                 and abs(sound - console_fps) <= 0.05 * console_fps

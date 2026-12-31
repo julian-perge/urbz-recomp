@@ -67,6 +67,9 @@ the `compiler` folder and an empty `assets/` folder into `Urbz.zip`.
 The release zip is built on Linux with the `windows-cross` preset (clang and xwin).
 [toolchain.md](toolchain.md#windows-target-cross-compiled-from-linux) has the commands.
 
+After the build, `build.bat` asks "Play now?" when its input is a console and `CI` is not set. No answer in
+10 minutes counts as no.
+
 ### Windows with MinGW
 
 The same game, built with nothing from Visual Studio. In the MSYS2 UCRT64 shell:
@@ -126,26 +129,87 @@ checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evid
 
 Run `speed` separately on macOS, Windows or Linux. It walks a new game to the city once and sets the
 seven frame rate limits in the F1 panel. At each limit it checks three clocks. The rate of the HUD
-clock must stay within 5% of its rate at 60 fps, and the log must show 0.99 to 1.01 game seconds
+clock must stay within 1% of its rate at 60 fps, and the log must show 0.99 to 1.01 game seconds
 per real second. The sound scripts must step within 5% of the measured frame rate, or of 60 a second
 above 60 fps. Julian accepted this limit on 2026-12-30
 ([#119](https://github.com/julian-perge/urbz-recomp/issues/119)). At 60, 144 and 240 fps it also
 measures the camera's zoom and turn and the repeats of the pause menu.
 
-### tools/check_linux.sh
+### recomp check
 
-`tools/check_linux.sh [build|scene|speed|all]` checks the native x64 build on Linux.
+`recomp check` of the SDK runs every mode on Linux, and `build` on all three systems. The other modes
+of macOS and Windows are still in the two scripts below, and `recomp check` refuses them with exit
+code 2. Commit first, and start a mode in the root of this repository with Blood 0.0.28:
 
-- `build` checks the SHA-1 of `assets/default.xbe`, runs `./build.sh` and checks that the x86-64
-  ELF executable was built for that XBE and holds none of the translated game code.
-- `scene` needs the built game, `uv` and a desktop session. It starts with an empty Xbox hard
-  disk and walks through the bridge to the Create-an-Urb room. The game must draw a lit 3D scene.
-  The check saves `scene.png`, `scene.log` and `scene-walk.log` in `out/evidence` or the folder
-  named by `URBZ_EVIDENCE_DIR`. It ends with the F1 panel, the mouse cursor, the icon and the exit,
-  as `scene` of `tools/check_macos.sh` does. The icon also passes when the log says that the
-  desktop does not support `xdg_toplevel_icon_v1`, as GNOME on Wayland does not
+```
+blood run recomp.main -- check build
+blood run recomp.main -- check scene
+blood run recomp.main -- check speed
+blood run recomp.main -- check all
+```
+
+- `build`: `./build.sh` or `build.bat` exits 0, and the program was built from the XBE in `assets/`. On
+  Linux it is an x86-64 ELF executable that holds no `sub_` symbol, and its link takes no object file
+  of the translated code. On macOS and Windows the rules are those of `build` in the two scripts.
+- `scene`, on Linux with a desktop session: the game starts with an empty Xbox hard disk and walks
+  through the bridge to the Create-an-Urb room. The room must have 570 to 599 draws within 10
+  seconds, and its frame is a lit 3D scene (`scene.png`). The F1 panel must open within 10 seconds, and
+  its picture must follow within 15. The mouse cursor, the icon and the exit are checked as in `scene`
+  of `tools/check_macos.sh`. The icon also passes when the log says that the desktop does
+  not support `xdg_toplevel_icon_v1`, as GNOME on Wayland does not
   ([bustinout-recomp#191](https://github.com/julian-perge/bustinout-recomp/issues/191)).
-- `all` (the default) runs `build` and then `scene`.
+- `speed`, on Linux with a desktop session: the measurements at the top of this section. The game must
+  also keep each of the frame limits 30, 60, 120, 144 and 240 within 1%. `--package FOLDER` takes the
+  program of an unpacked release package.
+- `camera --pid N`, on Linux: measures the zoom, the turn and the pause menu of `speed` in a game that
+  already runs, with `XBE_BRIDGE=1` and `XBE_VIRTUAL_PAD=<file>`, and stands in the city. `--out FILE`
+  writes the numbers. `--base FILE` compares them with the numbers of a run at 60 fps. It is no part of
+  `all`, and it writes no record and no line in the ledger.
+- `all`: `build` and `scene` on Linux. It walks into the room at most 1 time.
+
+`check --list` prints every mode in the table of this system. On macOS and Windows that includes modes that
+still run only in the two scripts: `recomp check` refuses them with exit code 2. On Linux it lacks `camera`,
+which uses the rows of `speed`.
+
+Each criterion prints a line with the measured value and its limit, such as
+`PASS Urbz scene.quit_time: 0.40 s (at most 8 s)`. The last line starts with `VERDICT`. The exit code tells
+what happened:
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | every criterion passed, now or earlier in the ledger |
+| 1 | a criterion failed, or the check stopped at the problem that it prints |
+| 2 | wrong command line, or a mode that is not in `recomp check` yet |
+| 3 | could not be judged: a value is missing, or a compiler or another game ran during a measurement |
+| 4 | nothing ran |
+
+After a 3, remove the cause that the line names and start the mode again.
+
+A wrong program does not start: its row fails, and the rows about the game are `could not judge`. After
+a black picture the visit goes on, so one run names every wrong row.
+
+Each run writes a new folder `out/evidence/<mode>-<date>` with the pictures, the game log `run.log` and
+the measured values `record.json`. `--evidence FOLDER` or `URBZ_EVIDENCE_DIR` names another folder.
+`check scene --replay FOLDER` judges such a folder again and starts no game. `URBZ_SETTINGS` adds
+lines to `settings.toml`, and `URBZ_STATES` names another file of states. `check build` refuses
+`URBZ_BIN`, because it judges the program that it builds.
+
+#### The ledger of passes
+
+A mode runs once per commit and computer. A pass goes into the ledger `passes.jsonl`, and the next start
+of the mode on that commit prints the old verdict with `(from the ledger, <date>)`, ends with 0 and
+starts no game. `--again "<reason>"` runs the mode anyway, and the reason goes into the ledger.
+
+- Only a pass of a clean checkout counts, with a program that `build.sh` or `build.bat` built from that
+  commit. Run `check build` before the other modes. When a pass does not count, the check says why.
+- A failure and a verdict that could not be judged are not kept, so the mode runs again. After an
+  earlier pass they withdraw it.
+- A commit that changes only documents keeps the passes of the commit before it.
+
+The ledger lies in one folder for each user of a computer: `~/Library/Application Support/recomp` on macOS,
+`%LOCALAPPDATA%\recomp` on Windows, and `~/.local/state/recomp` on Linux (`$XDG_STATE_HOME/recomp` when that
+is set). The lock `turn` beside it lets one check run at a time, for both games. A second check waits, and says once a minute which check has the turn.
+The two scripts below do not know the lock.
 
 ### tools/check_macos.sh
 
@@ -199,7 +263,7 @@ Two modes measure and are not part of `all`. Each takes the options of
   from before the measurement and one from after each turn (`ab-<label>-frame-<n>.png`) and the
   game log (`ab-<label>.log`). With `--still` the walk goes through the talk with the guitar
   player and opens the pause menu, which stops the rooftop, so both codes draw the same frames.
-  The run then fails when the draw list of a later frame differs from the first, or more than 2
+  The run then fails when the draw list of a later frame differs from the first, or more than 0.5
   percent of its pixels do. `--draws N` fails a run whose scene is more than 1 percent from N
   draws per frame. The Urb stops at one of two places after the talk, and the pause menu then
   has about 725 or about 743 draws: start a run that fails on `--draws` again. A run also fails
@@ -310,7 +374,7 @@ each pull request, also in one that changes only documents.
 
 A pull request merges into `master` only when `recomp-build/windows` and `recomp-build/linux` are green on its head. [build.yml](../.github/workflows/build.yml) builds both on GitHub, and it builds `master` again after each merge. A pull request that changes only documents skips the builds.
 
-GitHub has no file of the game. The build steps come from the `sdk` submodule, and `recomp xbe stand-in` of the SDK writes a stand-in for `default.xbe` from `config` and `src`. So a green build does not show that a hook sits at the start of a function, or that `xbe_recomp` translates the real game. When you change `src/game`, `config` or the `sdk` submodule, also run the check script of your system on a computer that has the game.
+GitHub has no file of the game. The build steps come from the `sdk` submodule, and `recomp xbe stand-in` of the SDK writes a stand-in for `default.xbe` from `config` and `src`. So a green build does not show that a hook sits at the start of a function, or that `xbe_recomp` translates the real game. When you change `src/game`, `config` or the `sdk` submodule, also run the checks of your system on a computer that has the game.
 
 `gh pr merge --auto --merge <number>` merges the pull request when both are green. Wait for it with `gh pr checks <number> --watch --fail-fast`.
 

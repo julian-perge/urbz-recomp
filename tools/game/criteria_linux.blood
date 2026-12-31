@@ -1,0 +1,97 @@
+namespace game
+
+const PICTURE: values.PictureRule = .SmallCopy { lit: LIT_PART, colours: COLOURS }
+
+pub const CHECKS_ON_LINUX: Vec<values.Check> = [
+    values.Check {
+        mode: .Build
+        rows: [
+            row("build.host", .Host),
+            row("build.xbe_sha1", .Xbe),
+            row("build.exit", .BuildExit),
+            row("build.program_elf", .Program(.Elf)),
+            row("build.program_from_xbe", .Program(.HoldsSha1)),
+            row("build.program_no_sub_symbols", .Program(.NoGameSymbols)),
+            row("build.program_no_game_objects", .Program(.NoGameObjects)),
+        ]
+    },
+    values.Check {
+        mode: .Scene
+        rows: [
+            row("scene.host", .Host),
+            row("scene.xbe_sha1", .Xbe),
+            row("scene.program_elf", .Program(.Elf)),
+            row("scene.program_from_xbe", .Program(.HoldsSha1)),
+            row("scene.program_no_sub_symbols", .Program(.NoGameSymbols)),
+            row("scene.program_no_game_objects", .Program(.NoGameObjects)),
+            row("scene.prerequisites", .StageReady),
+            row("scene.bridge", .BridgeAnswers(BRIDGE_S)),
+            row("scene.walk", .Walk("room")),
+            row("scene.no_crash", .NoCrash),
+            row("scene.draws", .Draws { picture: "room", limits: [ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY] }),
+            row("scene.draws_in_time", .PictureInTime { picture: "room", within: ROOM_DRAWS_S }),
+            row("scene.picture_lit", .Picture { picture: "scene", rule: PICTURE, part: .Lit }),
+            row("scene.picture_colours", .Picture { picture: "scene", rule: PICTURE, part: .Colours }),
+            row("scene.panel_opens", .PanelTook(PANEL_S)),
+            row("scene.panel_picture", .PictureExists("panel")),
+            row("scene.panel_picture_in_time", .PictureInTime { picture: "panel", within: PANEL_PICTURE_S }),
+            row("scene.cursor", .Cursor(CURSOR_S)),
+            row("scene.icon", .Icon),
+            row("scene.quit_time", .Quit(.Time(QUIT_S))),
+            row("scene.quit_code", .Quit(.Code)),
+            row("scene.quit_log", .Quit(.Log)),
+        ]
+        visit: .Some(values.Visit {
+            settings: "display_mode = \"windowed\"\nwidth = 1280\nheight = 960\nfps_cap = 60\nvsync = true\n"
+            switches: [("XBE_BRIDGE", "1"), ("URBZ_PANEL", "panel.txt"), ("XBE_CAPTURE_PRESENT", "1")]
+            acts: [
+                .Walk(TO_ROOM),
+                .Frame("scene"),
+                .WaitForDraws { picture: "room", limits: [ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY] },
+                .PanelPicture("panel"),
+                .Cursor,
+                .Quit,
+            ]
+        })
+    },
+    values.Check {
+        mode: .Speed
+        rows: [
+            row("speed.host", .Host),
+            row("speed.xbe_sha1", .Xbe),
+            row("speed.program_elf", .Program(.Elf)),
+            row("speed.program_from_xbe", .Program(.HoldsSha1)),
+            row("speed.program_no_sub_symbols", .Program(.NoGameSymbols)),
+            values.Row { id: "speed.program_no_game_objects", judge: .Program(.NoGameObjects), may_skip: .Some(.NoBuildFilesInAPackage) },
+            row("speed.prerequisites", .StageReady),
+            row("speed.bridge", .BridgeAnswers(BRIDGE_S)),
+            row("speed.walk_room", .Walk("room")),
+            row("speed.walk_pages", .Walk("pages")),
+            row("speed.walk_names", .Walk("names")),
+            row("speed.city_stands", .Walk("city")),
+            row("speed.no_crash", .NoCrash),
+            row("speed.hud_appears", .Walk("hud")),
+            row("speed.panel_applies", .Speed(.CapSet)),
+            row("speed.hud_clock_runs", .Speed(.HudClockRuns)),
+            row("speed.interval_logged", .Speed(.IntervalLogged)),
+            row("speed.cap_rate", .Speed(.CapRate(CAP_RATE))),
+            row("speed.hud_rate", .Speed(.HudRate(HUD_RATE))),
+            row("speed.game_speed", .Speed(.GameSpeed(GAME_SPEED))),
+            row("speed.sound_rate", .Speed(.SoundRate(SOUND_RATE))),
+            row("speed.camera_steps", .Speed(.CameraSteps)),
+            row("speed.camera_interruptions", .Speed(.CameraInterruptions(CAMERA_INTERRUPTIONS))),
+            row("speed.menu_hold_time", .Speed(.MenuHoldTime(MENU_HOLD_S))),
+            row("speed.camera_motion", .Speed(.CameraMotion)),
+            row("speed.camera_zoom", .Speed(.CameraZoom(CAMERA_FRAMES))),
+            row("speed.camera_turn", .Speed(.CameraTurn(CAMERA_FRAMES))),
+            row("speed.camera_menu", .Speed(.CameraMenu(MENU_MOVES))),
+        ]
+        visit: .Some(values.Visit {
+            settings: "display_mode = \"windowed\"\nwidth = 1280\nheight = 960\nfps_cap = 60\nvsync = true\n"
+            switches: [("URBZ_PANEL", "panel.txt"), ("URBZ_STEP", "step.txt"), ("XBE_BRIDGE", "1"), ("XBE_PERF", "1"), ("XBE_VIRTUAL_PAD", "pad.txt")]
+            acts: [.Walk(TO_ROOM), .Walk(PAGES), .Walk(NAMES), .Walk(TO_CITY), .PauseCaptures(true), .Walk(TO_HUD), .Measure(SPEED)]
+        })
+    },
+]
+
+priv fn row(id: str, judge: values.Judge) -> values.Row { values.Row { id: id.clone(), judge: judge.clone() } }

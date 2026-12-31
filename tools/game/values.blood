@@ -21,22 +21,25 @@ pub const GAME: values.Game = values.Game {
     xbe: values.Xbe { sha1: RETAIL, also_accepted: [] }
     env_prefix: ENV_PREFIX
     modes: values.PerSystem {
-        macos: ["build", "scene", "speed", "pad", "display", "firststart", "interrupt", "update", "tools", "package", "ab", "verify"]
-        windows: ["build", "city", "scene", "speed", "display", "launcher", "perf", "ab"]
-        linux: ["build", "scene", "speed"]
+        macos: ["build", "scene", "pad", "display", "firststart", "interrupt", "update", "tools", "package"]
+        windows: ["build", "display", "launcher"]
+        linux: ["build", "scene"]
     }
-    walks_per_round: values.PerSystem { macos: .None, windows: .None, linux: .None }
+    walks_per_round: values.PerSystem { macos: .Some(WALKS_ON_MACOS), windows: .Some(WALKS_ON_WINDOWS), linux: .Some(WALKS_ON_LINUX) }
+    run: .Some(RUN)
+    checks: values.PerSystem { macos: CHECKS_ON_MACOS, windows: CHECKS_ON_WINDOWS, linux: CHECKS_ON_LINUX }
     limits: [
+        BOX_OFFSET_PX, BOX_SMALLER_PX, LAUNCHER_COLOURS,
+        ROOM_DRAWS_BELOW_THE_CITY, CUTSCENE_BARS, CAMERA_INTERRUPTIONS, MENU_HOLD_S, MENU_MOVES, CAP_RATE, WALKS_ON_LINUX, WALKS_ON_MACOS, WALKS_ON_WINDOWS,
         ROOM_DRAWS, HAIR_DRAWS, CITY_DRAWS, MOVIE_DRAWS, TITLE_DRAWS, MENU_DRAWS, LIT_PART, MEAN_LUMA_ON_WINDOWS, COLOURS,
         PANEL_ONE_COLOUR, STILL_PIXELS, STILL_DRAWS, DRAWS_FROM_REFERENCE, DRAWS_FROM_REFERENCE_WINDOWS_AB, STEADY_MS, STEADY_PART,
         DISC_LOOK_PART, LAUNCHER_SCRIPT_S, VERIFY_S, CURSOR_S, QUIT_S, HUD_RATE, GAME_SPEED, SOUND_RATE, CAMERA_FRAMES,
-        EXECUTABLE_BYTES, MACOS_FLOOR,
+        EXECUTABLE_BYTES, MACOS_FLOOR, BRIDGE_S, PANEL_S, PANEL_PICTURE_S, ROOM_DRAWS_S,
     ]
     places: [
         text(".recomp.json", ("\"sha1\": \"", "\""), RETAIL),
-        text("tools/check_linux.sh", ("WANT_SHA1=\"$${URBZ_XBE_SHA1:-", "}\""), RETAIL),
-        text("tools/check_macos.sh", ("WANT_SHA1=\"$${URBZ_XBE_SHA1:-", "}\""), RETAIL),
-        text("tools/check_windows.sh", ("WANT_SHA1=\"$${URBZ_XBE_SHA1:-", "}\""), RETAIL),
+        text("tools/check_macos.sh", ("\nWANT_SHA1=\"", "\""), RETAIL),
+        text("tools/check_windows.sh", ("\nWANT_SHA1=\"", "\""), RETAIL),
         text("docs/building.md", ("3,035,136 bytes, SHA-1 `", "`"), RETAIL),
         values.Place { times: 2, ..text("docs/iso-extract.md", ("magic `XBEH`, SHA-1 `", "`"), RETAIL) },
         text("docs/status.md", ("retail, XDK 5849, SHA-1 `", "`"), RETAIL),
@@ -58,12 +61,10 @@ pub const GAME: values.Game = values.Game {
         text("tools/release/recomplauncher-linux.json", ("\"repo\": \"", "\""), REPO),
         text("tools/release/recomplauncher-macos.json", ("\"repo\": \"", "\""), REPO),
         text("tools/release/recomplauncher-windows.json", ("\"repo\": \"", "\""), REPO),
-        text("tools/check_linux.sh", ("\nBIN=\"out/build/linux-release/", "\""), PROGRAM),
         text("tools/check_macos.sh", ("\nBIN=\"$${URBZ_BIN:-out/build/$${PRESET}/", "}\""), PROGRAM),
         text("tools/check_windows.sh", ("\nBIN=\"out/build/release/", ".exe\""), PROGRAM),
-        text("tools/check_linux.sh", ("WANT_SHA1=\"$${", "XBE_SHA1:-"), ENV_PREFIX),
-        text("tools/check_macos.sh", ("WANT_SHA1=\"$${", "XBE_SHA1:-"), ENV_PREFIX),
-        text("tools/check_windows.sh", ("WANT_SHA1=\"$${", "XBE_SHA1:-"), ENV_PREFIX),
+        text("tools/check_macos.sh", ("\nEVIDENCE=\"$${", "EVIDENCE_DIR:-"), ENV_PREFIX),
+        text("tools/check_windows.sh", ("\nEVIDENCE=\"$${", "EVIDENCE_DIR:-"), ENV_PREFIX),
         number(MACOS, ("\nMOVIE_MAX_DRAWS = ", "\n"), MOVIE_DRAWS.value),
         number(MACOS, ("\nTITLE_MAX_DRAWS = ", "\n"), TITLE_DRAWS.value),
         number(MACOS, ("\nMENU_MIN_DRAWS = ", "\n"), MENU_DRAWS.value),
@@ -77,6 +78,10 @@ pub const GAME: values.Game = values.Game {
         number(WINDOWS, ("max(recent) - min(recent) <= ", " * min(recent)"), STILL_DRAWS.value),
         number(WALK, ("\nCURSOR_SECONDS = ", "\n"), CURSOR_S.value),
         number(WALK, ("\nQUIT_SECONDS = ", "\n"), QUIT_S.value),
+        number(WALK, ("\nBRIDGE_SECONDS = ", "\n"), BRIDGE_S.value),
+        number(MACOS, ("self.sent += len(commands)\n        end = time.monotonic() + ", "\n"), PANEL_S.value),
+        number(MACOS, ("def fresh_present(game: Game, timeout: float = ", ") -> Path"), PANEL_PICTURE_S.value),
+        number(MACOS, ("SCENE_MIN_DRAWS <= d < SCENE_BELOW_DRAWS, ", "):"), ROOM_DRAWS_S.value),
         number(WALK, ("abs(rate - baseline) <= ", " * baseline"), HUD_RATE.value),
         number(WALK, ("and all(", " <= s <= "), 1.0 - GAME_SPEED.value),
         number(WALK, (" <= s <= ", " for s in steps)"), 1.0 + GAME_SPEED.value),
@@ -91,6 +96,19 @@ pub const GAME: values.Game = values.Game {
         number(WINDOWS, ("\nMIN_LIT_FRACTION = ", "  #"), LIT_PART.value),
         number(MACOS, ("\nMIN_COLOURS = ", "\n"), COLOURS.value),
         number(WINDOWS, ("\nMIN_COLOURS = ", "\n"), COLOURS.value),
+        number(WINDOWS, ("\nMIN_LAUNCHER_COLOURS = ", "\n"), LAUNCHER_COLOURS.value),
+        number(MACOS, ("and all(0 <= g - w <= ", " for g, w in"), BOX_OFFSET_PX.value),
+        number(WINDOWS, ("and all(0 <= g - w <= ", " for g, w in"), BOX_OFFSET_PX.value),
+        number(MACOS, ("and all(0 <= w - g <= ", " for g, w in"), BOX_SMALLER_PX.value),
+        number(WINDOWS, ("and all(0 <= w - g <= ", " for g, w in"), BOX_SMALLER_PX.value),
+        number(MACOS, ("\nSCENE_BELOW_DRAWS = ", "\n"), ROOM_DRAWS_BELOW_THE_CITY.value),
+        number(WINDOWS, ("\nROOM_BELOW_DRAWS = ", "\n"), ROOM_DRAWS_BELOW_THE_CITY.value),
+        number(MACOS, ("(band.sum(axis=2) > 72).mean()) < ", "\n"), CUTSCENE_BARS.value),
+        number(WINDOWS, ("(band.sum(axis=2) > 72).mean()) < ", "\n"), CUTSCENE_BARS.value),
+        number(CAMERA, ("\nMAX_REPEATS = ", "\n"), CAMERA_INTERRUPTIONS.value),
+        number(CAMERA, ("\nCAMERA_FRAMES = ", "\n"), MENU_MOVES.value),
+        number(CAMERA, ("\nMENU_HOLD_MAX_S = ", "\n"), MENU_HOLD_S.value),
+        text(CAMERA, ("if held > ", ":"), "MENU_HOLD_MAX_S"),
         number(WINDOWS, ("return dark and even >= ", ", text"), PANEL_ONE_COLOUR.value),
         number(MACOS, ("\nSTILL_MAX_CHANGE = ", "\n"), STILL_PIXELS.value),
         number(WINDOWS, ("\nSTILL_MAX_CHANGE = ", "\n"), STILL_PIXELS.value),
