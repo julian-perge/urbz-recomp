@@ -67,6 +67,9 @@ the `compiler` folder and an empty `assets/` folder into `Urbz.zip`.
 The release zip is built on Linux with the `windows-cross` preset (clang and xwin).
 [toolchain.md](toolchain.md#windows-target-cross-compiled-from-linux) has the commands.
 
+After the build it asks "Play now?". It asks only when its input is a console and `CI` is not set, and no
+answer in 10 minutes counts as no.
+
 ### Windows with MinGW
 
 The same game, built with nothing from Visual Studio. In the MSYS2 UCRT64 shell:
@@ -164,8 +167,9 @@ blood run recomp.main -- check all
   `all`, and it writes no record and no line in the ledger.
 - `all`: `build` and `scene` on Linux. It walks into the room at most 1 time.
 
-`check --list` prints the modes of this computer. Each criterion prints a line, and the last line starts
-with `VERDICT`. The exit code tells what happened:
+`check --list` prints the modes of this computer. Each criterion prints a line with the measured value and
+its limit, such as `PASS Urbz scene.quit_time: 0.40 s (at most 8 s)`. The last line starts with `VERDICT`.
+The exit code tells what happened:
 
 | Exit code | Meaning |
 | --- | --- |
