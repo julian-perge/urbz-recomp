@@ -66,16 +66,16 @@ SDL3, so Wayland (`WAYLAND_DISPLAY=wayland-1`) and Xwayland (`DISPLAY=:0`,
 ## Linux target
 
 ```
-./build.sh                    # linux-release, into out/build/linux-release/Urbz
+./build.sh                                      # linux-release, into out/build/linux-release/Urbz
 ./build.sh linux-relwithdebinfo
-./release.sh                  # Urbz-linux-x64.tar.zst
+blood run recomp.main -- release pack linux     # Urbz-linux-x64.tar.zst
 ```
 
 `build.sh` calls `sdk/build.sh`: configure, build `xbe_symbols` and write `config/game.toml` when it
 is not there, then recompile the XBE and build the game. A full build of all 530 targets took 118 s
 here.
 
-`release.sh` relinks with `CMAKE_BUILD_RPATH='$ORIGIN/lib'` and `-Wl,--disable-new-dtags`, then
+`release pack linux` relinks with `CMAKE_BUILD_RPATH='$ORIGIN/lib'` and `-Wl,--disable-new-dtags`, then
 packages the binary with glslang and SPIRV-Tools in `lib/` beside it. The old-style `DT_RPATH` is
 deliberate: the default `DT_RUNPATH` applies only to the binary's own direct dependencies, and
 `libglslang` pulls in `libSPIRV-Tools`, so a `RUNPATH` package silently falls through to the
@@ -90,20 +90,21 @@ $ cargo install xwin --locked
 $ xwin --accept-license --arch x86_64 --cache-dir ~/.cache/xwin \
       splat --use-winsysroot-style --preserve-ms-arch-notation --output ~/.cache/xwin/sysroot
 $ cmake --preset windows-cross && cmake --build --preset windows-cross
-$ ./release.sh windows
+$ blood run recomp.main -- release pack windows
 ```
 
-The build needs clang, lld, the LLVM tools, cmake, ninja, git, zstd and the C++ library of the host (`g++`). `./release.sh windows` needs `7z`. The toolchain file takes LLVM from the folder that holds `lld-link`: the first on `PATH`, else the newest `/usr/lib/llvm-<version>/bin`. `sdk/tools/windows-cross/Containerfile` is an image with all the tools and the sysroot:
+The build needs clang, lld, the LLVM tools, cmake, ninja, git, zstd and the C++ library of the host (`g++`). The toolchain file takes LLVM from the folder that holds `lld-link`: the first on `PATH`, else the newest `/usr/lib/llvm-<version>/bin`. `sdk/tools/windows-cross/Containerfile` is an image with all the tools and the sysroot:
 
 ```
 $ podman build -t xbe-windows-cross sdk/tools/windows-cross
 $ podman run --rm -v "$PWD":/work xbe-windows-cross \
-      sh -c "cmake --preset windows-cross && cmake --build --preset windows-cross && ./release.sh windows"
+      sh -c "cmake --preset windows-cross && cmake --build --preset windows-cross"
+$ blood run recomp.main -- release pack windows
 ```
 
 The SDK (`sdk/cmake/XbeWindowsCross.cmake`) does the parts that a Windows PC does with its own toolchain. It builds `xbe_recomp` for Linux and runs that one on the XBE, and it still builds `xbe_recomp.exe` for the compiler folder. It makes `code.lib` with `llvm-lib`. It downloads `clang.exe` and `lld-link.exe` from LLVM's Windows release (23.1.7) and the three Visual C++ runtime DLLs from a package of the Visual Studio installer, each with a pinned SHA-256. `XWIN_DIR` (environment or cache) points the toolchain at another xwin output. It must be the `/winsysroot` layout above, and it holds only the release CRT, so a Debug build of the cross preset does not link.
 
-`./release.sh windows` writes `Urbz.zip` with the same files as the zip that `release.bat` makes (`tools/release/windows-files.txt`). `uv run tools/release/release.py check Urbz.zip` checks it.
+`release pack windows` writes `Urbz.zip` with the files of `tools/release/windows-files.txt`, on Linux and on a Windows PC. `blood run recomp.main -- release check Urbz.zip` checks it.
 
 ## One Release preset, two meanings - fixed
 

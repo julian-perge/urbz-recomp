@@ -48,7 +48,7 @@ loaded an Urb. After an update it loaded the same save, and the settings were un
 
 On 2026-12-05, the scene and controller checks passed on an M2 Pro. A new game reached
 the Create-an-Urb room, and Start on a virtual controller opened the main menu.
-[building.md](building.md#toolscheck_macossh) describes the checks.
+[building.md](building.md#the-modes-on-macos) describes the checks.
 
 Nobody has checked a physical controller, audible sound or a long play session with the new
 package. See [performance.md](performance.md) for frame rates.
