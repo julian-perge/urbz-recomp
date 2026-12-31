@@ -13,7 +13,7 @@ priv fn on_hdr(one: values.Row) -> values.Row { values.Row { judge: .OnHdrDispla
 priv fn on_sdr(one: values.Row) -> values.Row { values.Row { judge: .OnSdrDisplay([one.judge.clone()]), may_skip: .Some(.HasHdrDisplay), ..in_direct3d(one) } }
 
 const PAGES_AND_NAMES: values.Judge = .All([.Walk("pages"), .Walk("names")])
-const NO_CUTSCENE: values.Judge = .NoBars { picture: "city", bars: values.Bars { lit: NO_CUTSCENE_BARS, ..CITY_BARS } }
+const NO_CUTSCENE: values.Judge = .NoBars { picture: "city", bars: CITY_BARS_ON_WINDOWS }
 const CITY_STILL: values.Judge = .All([.Walk("city"), NO_CUTSCENE])
 const CITY_PICTURE: values.Judge = .Picture { picture: "city", rule: PICTURE_ON_WINDOWS, part: .Whole }
 const SCENE_PICTURE: values.Judge = .Picture { picture: "scene", rule: PICTURE_ON_WINDOWS, part: .Whole }
