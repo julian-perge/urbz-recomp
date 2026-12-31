@@ -10,14 +10,14 @@
 
 ## Tool
 
-`D:/Urbz/tools/xiso_extract.py` - a stdlib-only XDVDFS reader with subcommands `info`, `list`, and `extract`.
+`blood run recomp.main -- disc`, an XDVDFS reader with subcommands `info`, `list`, and `extract`.
 
 ## Reproduce
 
 ```
-uv run tools/xiso_extract.py info "Urbz, The - Sims in the City (USA).iso"
-uv run tools/xiso_extract.py list "Urbz, The - Sims in the City (USA).iso"
-uv run tools/xiso_extract.py extract "Urbz, The - Sims in the City (USA).iso" assets
+blood run recomp.main -- disc info "Urbz, The - Sims in the City (USA).iso"
+blood run recomp.main -- disc list "Urbz, The - Sims in the City (USA).iso"
+blood run recomp.main -- disc extract "Urbz, The - Sims in the City (USA).iso" assets
 ```
 
 ## Volume geometry
