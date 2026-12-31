@@ -93,7 +93,7 @@ pub const SPEED: values.Speed = values.Speed {
 }
 
 pub const RUN: values.Run = values.Run {
-    stop: values.PerSystem { macos: .Interrupt(s(10.0)), linux: .Interrupt(s(10.0)), windows: .CloseWindow(s(8.0)) }
+    stop: values.PerSystem { macos: .Terminate(s(10.0)), linux: .Terminate(s(10.0)), windows: .CloseWindow(s(8.0)) }
     crash_words: values.PerSystem {
         macos: r"guest trap|signal \d+ on guest thread|failed to start|could not reserve"
         linux: r"guest trap|signal \d+ on guest thread|failed to start|could not reserve"
