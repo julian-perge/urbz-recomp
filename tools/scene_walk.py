@@ -119,6 +119,13 @@ def client() -> Path:
     return out
 
 
+def build_client_before_the_game() -> None:
+    try:
+        client()
+    except WalkError as failure:
+        raise SystemExit(f"FAIL: {failure}") from None
+
+
 class Bridge:
     def __init__(self, pid: int, log: TextIO, stopped: Callable[[], str | None]) -> None:
         self.pid = pid

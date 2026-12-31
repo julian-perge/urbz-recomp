@@ -195,6 +195,8 @@ class Game:
             full["XBE_LAUNCHER_SHOTS"] = str(self.stage)
             command += ["--launcher-script", str(script)]
         full.update(env)
+        if "XBE_BRIDGE" in full:
+            scene_walk.build_client_before_the_game()
         self.out = self.log.open("w", encoding="utf-8")
         self.proc: subprocess.Popen[bytes] = subprocess.Popen(
             command, cwd=self.stage, env=full, stdout=self.out, stderr=subprocess.STDOUT
