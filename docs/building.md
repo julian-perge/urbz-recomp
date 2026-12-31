@@ -67,8 +67,8 @@ the `compiler` folder and an empty `assets/` folder into `Urbz.zip`.
 The release zip is built on Linux with the `windows-cross` preset (clang and xwin).
 [toolchain.md](toolchain.md#windows-target-cross-compiled-from-linux) has the commands.
 
-After the build it asks "Play now?". It asks only when its input is a console and `CI` is not set, and no
-answer in 10 minutes counts as no.
+After the build, `build.bat` asks "Play now?" when its input is a console and `CI` is not set. No answer in
+10 minutes counts as no.
 
 ### Windows with MinGW
 
