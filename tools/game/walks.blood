@@ -83,6 +83,7 @@ pub const SPEED: values.Speed = values.Speed {
         yaw: values.GuestNumber { kind: .F32, base: CAMERA_OBJECT, offsets: [0x454] }
         free: [values.MemoryTest { number: values.GuestNumber { kind: .U32, base: 0x35A9C8, offsets: [0x160] }, is: .Equal(0) }]
         target: .Some(values.GuestNumber { kind: .F32, base: CAMERA_OBJECT, offsets: [0x444] })
+        menu_is_open: [values.MemoryTest { number: values.GuestNumber { kind: .U8, base: HUD, offsets: [0xE5] }, is: .Equal(0) }]
         menu: .Falls { number: values.GuestNumber { kind: .U32, base: 0x3584DC }, button: .Down }
         zoom: s(0.12)
         turn: s(0.5)
