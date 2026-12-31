@@ -36,7 +36,7 @@ The build itself needs `assets/default.xbe`, to hash and recompile it.
    ```
 3. Check that the XBE has the SHA-1 of the table above:
    ```
-   uv run tools/xbe_info.py assets/default.xbe
+   blood run recomp.main -- xbe info assets/default.xbe
    ```
 4. Build for your platform.
 

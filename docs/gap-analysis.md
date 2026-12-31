@@ -6,7 +6,7 @@
 > [sdk.md](sdk.md) has the differences.
 
 What the SDK runtime already answers for *The Urbz* specifically, and what it does not. Ordinal and
-symbol numbers come from `tools/kernel_coverage.py`, `config/game.toml` and `sdk/xdk/5849/`.
+symbol numbers come from `recomp xbe kernel`, `config/game.toml` and `sdk/xdk/5849/`.
 
 ## Kernel (xboxkrnl)
 
@@ -18,7 +18,7 @@ Imports are bound by ordinal: the runtime registers exports into a 400-slot tabl
 Nothing is silently stubbed.
 
 ```
-uv run tools/kernel_coverage.py assets/default.xbe --markdown docs/kernel-coverage.md
+blood run recomp.main -- xbe kernel assets/default.xbe --markdown docs/kernel-coverage.md
 default.xbe: 124 kernel imports
   implemented by the SDK runtime: 124
   not implemented (traps if called): 0
