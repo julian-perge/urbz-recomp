@@ -1,0 +1,79 @@
+namespace game
+
+const VULKAN: str = "vulkan"
+const DIRECT3D_12: str = "d3d12"
+
+const PROGRAM_ON_WINDOWS: values.Judge = .All([.Program(.HoldsSha1), .Program(.LibraryBeside)])
+const MUTED: values.Judge = .Logged(values.LogLine { pattern: "XBE_MUTE", within: .Some(MUTED_S) })
+const BOX: values.BoxRule = values.BoxRule { offset: BOX_OFFSET_PX, smaller: BOX_SMALLER_PX }
+const PICTURE_ON_WINDOWS: values.PictureRule = .EveryPixel { lit: LIT_PART, luma: MEAN_LUMA_ON_WINDOWS, colours: COLOURS }
+
+const DISPLAY_KEYS: str = "aspect_ratio = \"auto\"\nultrawide = false\nhdr = \"on\"\nhdr_paper_white = 250\nhdr_peak = 600\n"
+const LOADED_KEYS: Vec<str> = ["aspect_ratio = 'auto'", "ultrawide = false", "hdr = 'on'", "hdr_paper_white = 250", "hdr_peak = 600"]
+const SAVED_KEYS: str = "aspect_ratio = 'auto'\nultrawide = false\nwidth = 1280\nheight = 960\nhdr = 'on'\nhdr_paper_white = 250\nhdr_peak = 600\n"
+const SAVED_HDR_KEYS: str = "hdr = 'on'\nhdr_paper_white = 300\nhdr_peak = 800\n"
+
+const ROWS_OF_THE_DISPLAY: Vec<str> = ["Aspect ratio", "Ultrawide", "HDR", "Paper white", "Peak brightness"]
+
+const DISPLAY_ON_WINDOWS: values.Display = values.Display {
+    at_start: [setting("aspect_ratio", "auto"), setting("ultrawide", "0"), setting("width", "1280"), setting("height", "960")]
+    opens_with: ["open"]
+    panel_picture: "panel"
+    changes: [
+        setting("aspect_ratio", "4:3"), setting("aspect_ratio", "16:10"), setting("aspect_ratio", "16:9"), setting("aspect_ratio", "32:9"), setting("ultrawide", "1"),
+        setting("aspect_ratio", "auto"), setting("resolution", "1680x720"), setting("ultrawide", "0"), setting("aspect_ratio", "4:3"), setting("aspect_ratio", "21:9"),
+        setting("resolution", "1280x960"), setting("aspect_ratio", "auto"), setting("aspect_ratio", "16:9"), setting("aspect_ratio", "4:3"), setting("aspect_ratio", "auto"),
+        setting("display_mode", "Borderless"), setting("display_mode", "Windowed"),
+    ]
+    saved_as: "display"
+}
+
+const HDR_ON_WINDOWS: values.Hdr = values.Hdr { before: "20-city", on_hdr_display: values.HDR_ON_AN_HDR_DISPLAY, on_sdr_display: values.HDR_ON_AN_SDR_DISPLAY, saved_as: "hdr" }
+
+const STEPS: (str, str) = ("URBZ_STEP", "step.txt")
+const BRIDGE: (str, str) = ("XBE_BRIDGE", "1")
+const SWITCHES_OF_THE_DISPLAY: Vec<(str, str)> = [BRIDGE, STEPS, ("URBZ_PANEL", "panel.txt"), ("XBE_CAPTURE_PRESENT", "1")]
+
+const TO_THE_CITY: Vec<values.Act> = [.Walk(TO_ROOM), .Walk(PAGES_ON_WINDOWS), .Walk(NAMES), .Walk(TO_CITY), .NewestCapture("city")]
+const TO_THE_ROOM: Vec<values.Act> = [.Walk(TO_ROOM), .Frame("scene"), .WaitForDraws { picture: "room", limits: [ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY] }]
+
+priv fn then(first: Vec<values.Act>, more: Vec<values.Act>) -> Vec<values.Act> {
+    let out = first.clone()
+    out.append_cloned(more)
+    out
+}
+
+const DISPLAY_IN_VULKAN: values.Visit = values.Visit {
+    start: VULKAN
+    renderer: .Always(.Vulkan)
+    settings: "$DEFAULT_WINDOW$DISPLAY_KEYS$AT_60"
+    switches: SWITCHES_OF_THE_DISPLAY
+    acts: then(then([.MustHold(["display.settings_loaded"])], TO_THE_CITY), [.DisplayRows(DISPLAY_ON_WINDOWS)])
+}
+
+const DISPLAY_IN_DIRECT3D_12: values.Visit = values.Visit {
+    start: DIRECT3D_12
+    renderer: .Always(.Direct3D12)
+    settings: "$DEFAULT_WINDOW$DISPLAY_KEYS$AT_60"
+    switches: SWITCHES_OF_THE_DISPLAY
+    acts: then(then([.MoveToHdrDisplay, .MustHold(["display.settings_loaded", "display.hdr_move"])], TO_THE_CITY), [.HdrRows(HDR_ON_WINDOWS), .Cursor, .LookAtIcons, .Quit])
+}
+
+const DEFAULT_WINDOW: str = "display_mode = \"windowed\"\nwidth = 1280\nheight = 960\n"
+const AT_60: str = "fps_cap = 60\nvsync = true\n"
+
+priv fn visit(start: str, renderer: values.RendererOf, switches: Vec<(str, str)>, acts: Vec<values.Act>) -> values.Visit {
+    values.Visit { start: start.clone(), renderer, settings: DEFAULT_SETTINGS, switches: switches.clone(), acts: acts.clone() }
+}
+
+const CITY_IN_VULKAN: values.Visit = visit(VULKAN, .Always(.Vulkan), [BRIDGE, STEPS], TO_THE_CITY)
+const CITY_IN_DIRECT3D_12: values.Visit = values.Visit { after_a_failure: .GoesOn, ..visit(DIRECT3D_12, .Always(.Direct3D12), [BRIDGE, STEPS], TO_THE_CITY) }
+const CITY_IN_A_NAMED_RENDERER: values.Visit = visit(values.FIRST_START, .OfTheOption, [BRIDGE, STEPS], TO_THE_CITY)
+
+const SCENE_IN_VULKAN: values.Visit = visit(VULKAN, .Always(.Vulkan), [BRIDGE, STEPS], TO_THE_ROOM)
+const SCENE_IN_DIRECT3D_12: values.Visit = values.Visit { after_a_failure: .GoesOn, ..visit(DIRECT3D_12, .Always(.Direct3D12), [BRIDGE, STEPS], TO_THE_ROOM) }
+const SCENE_IN_A_NAMED_RENDERER: values.Visit = visit(values.FIRST_START, .OfTheOption, [BRIDGE, STEPS], TO_THE_ROOM)
+
+const SWITCHES_OF_THE_SPEED: Vec<(str, str)> = [BRIDGE, STEPS, ("URBZ_PANEL", "panel.txt"), ("XBE_PERF", "1"), ("XBE_VIRTUAL_PAD", "pad.txt")]
+const TO_THE_SPEED: Vec<values.Act> = then(TO_THE_CITY, [.PauseCaptures(true), .Walk(TO_HUD), .Measure(SPEED)])
+const SPEED_ON_WINDOWS: values.Visit = visit(values.FIRST_START, .OfTheOptionOr(.Vulkan), SWITCHES_OF_THE_SPEED, TO_THE_SPEED)

@@ -32,6 +32,14 @@ pub const PAGES: values.Walk = values.Walk {
     ]
 }
 
+pub const PAGES_ON_WINDOWS: values.Walk = values.Walk {
+    name: "pages"
+    steps: [
+        .LeavePage(values.Page { name: "Gender", leave_by: next_menu(3), button: .A, left_when: .Draws { limit: HAIR_DRAWS, within: s(5.0) }, tries: .For(s(90.0)) }),
+        .LeavePage(values.Page { name: "Hair", leave_by: next_menu(6), button: .A, left_when: .Chosen { control: FIRST_NAME, captures: 6 }, tries: .For(s(90.0)) }),
+    ]
+}
+
 pub const NAMES: values.Walk = values.Walk {
     name: "names"
     steps: [
