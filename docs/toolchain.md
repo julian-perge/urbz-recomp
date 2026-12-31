@@ -25,34 +25,9 @@ is shared.
 The SDK's generated C++ and its CMake presets require clang/clang++ with Ninja; MSVC alone will
 not build it.
 
-Run `tools\env.bat` before `build.bat`:
-
-```bat
-cd /d D:\Urbz
-tools\env.bat
-build.bat
-```
-
-The script prepends `C:\Program Files\LLVM\bin` to `PATH` and imports the MSVC x64 environment
-(via `vcvars64.bat`) into the current shell. An already-open shell does not see the LLVM install
-until PATH is refreshed. Transcript of `cmd /c tools\env.bat` (2026-10-14):
-
-```text
-**********************************************************************
-** Visual Studio 2022 Developer Command Prompt v17.14.40
-** Copyright (c) 2025 Microsoft Corporation
-**********************************************************************
-[vcvarsall.bat] Environment initialized for: 'x64'
-
-=== Toolchain versions ===
-clang version 23.1.3 (https://github.com/llvm/llvm-project 0d261d1ca552c95a8f007e061c787ac7132fbcbc)
-Target: x86_64-pc-windows-msvc
-Thread model: posix
-InstalledDir: C:\Program Files\LLVM\bin
-Build config: +alloc:rpmalloc
-1.13.2
-cmake version 4.4.3
-```
+The table is history: `build.bat` has set up its own environment since then, and it takes the clang of
+Visual Studio before any other `clang++` on `PATH`. [building.md](building.md#windows) names what
+Visual Studio needs.
 
 ## Linux host
 
@@ -96,8 +71,8 @@ SDL3, so Wayland (`WAYLAND_DISPLAY=wayland-1`) and Xwayland (`DISPLAY=:0`,
 ./release.sh                  # Urbz-linux-x64.tar.zst
 ```
 
-`build.sh` mirrors `build.bat`: configure, build `xbe_symbols` and write `config/game.toml` on
-first run, then recompile the XBE and build the game. A full build of all 530 targets took 118 s
+`build.sh` calls `sdk/build.sh`: configure, build `xbe_symbols` and write `config/game.toml` when it
+is not there, then recompile the XBE and build the game. A full build of all 530 targets took 118 s
 here.
 
 `release.sh` relinks with `CMAKE_BUILD_RPATH='$ORIGIN/lib'` and `-Wl,--disable-new-dtags`, then
