@@ -37,15 +37,14 @@ branch.
 - The game draws no view wider than 16:9, so the ultrawide row changes nothing yet
   ([#20](https://github.com/julian-perge/urbz-recomp/issues/20)).
 - Frame captures use `XBE_CAPTURE_EVERY=<n>` and write one folder for each frame (`final.bmp`,
-  `frame.txt`). `XBE_CAPTURE_PROBE` does not exist. [building.md](building.md#test-switches)
-  lists the switches of the current SDK.
+  `frame.txt`). [building.md](building.md#test-switches) lists the switches of the current SDK.
 - No package holds the game's translated code. The first start builds it from the player's disc
   with the compiler in the package. On Windows and Linux it is in `compiler/` beside the program.
   On macOS it is inside the app in `Contents/Resources/compiler/`.
 - The launcher opens before the game. A game turns it on with `GameInfo::launcher`. The SDK's
   README (`sdk/README.md`, section Launcher) says how a game adds settings, presets and a skin.
 - Point sprites are not drawn on macOS. Texture packs and texture dumps are off outside Windows.
-- The SDK has no `sdk/harness` now.
+- The folder `harness` of the old SDK is gone.
 - `recomp xbe kernel` counts all 124 kernel imports of the game as covered by the current
   SDK, and 270 exports in all. [kernel-coverage.md](kernel-coverage.md) is the count on the old
   base (124 of 124, 269 exports).
