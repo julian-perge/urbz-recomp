@@ -30,9 +30,22 @@ test "a round on Linux walks as often as its limit allows, and speed would be on
     assert speed == 1 && !WALKS_ON_LINUX.allows((round + speed).to_f64())
 }
 
+priv fn check_on_macos(mode: values.Mode) -> values.Check {
+    for check in CHECKS_ON_MACOS { if check.mode == mode { return check.clone() } }
+    values.Check { mode, rows: [] }
+}
+
+test "a round on macOS leaves scene out, because display judges each of its rows in the same walk" {
+    let (scene, display) = (check_on_macos(.Scene), check_on_macos(.Display))
+    assert scene.rows.len() == 16 && scene.without_a_partner(display) == []
+    assert GAME.modes.macos.contains("display") && !GAME.modes.macos.contains("scene")
+    let round = walks_of_a_round(GAME.modes.macos, CHECKS_ON_MACOS)
+    assert round == 3 && WALKS_ON_MACOS.allows(round.to_f64())
+}
+
 test "the tables have every row of the old checks, and on Linux speed.cap_rate and the times of two pictures" {
     assert ids(CHECKS_ON_LINUX).len() == 57
     for id in ["speed.cap_rate", "scene.draws_in_time", "scene.panel_picture_in_time"] { assert ids(CHECKS_ON_LINUX).contains(id) }
-    assert ids(CHECKS_ON_MACOS).len() == 191
+    assert ids(CHECKS_ON_MACOS).len() == 194
     assert ids(CHECKS_ON_WINDOWS).len() == 107
 }

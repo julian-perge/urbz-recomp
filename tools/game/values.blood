@@ -22,7 +22,7 @@ pub const GAME: values.Game = values.Game {
     xbe: values.Xbe { sha1: RETAIL, also_accepted: [] }
     env_prefix: ENV_PREFIX
     modes: values.PerSystem {
-        macos: ["build", "scene", "pad", "display", "firststart", "interrupt", "update", "tools", "package"]
+        macos: ["build", "pad", "display", "firststart", "interrupt", "update", "tools", "package"]
         windows: ["build", "display", "launcher"]
         linux: ["build", "scene"]
     }

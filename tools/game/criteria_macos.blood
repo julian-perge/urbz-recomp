@@ -157,6 +157,9 @@ pub const CHECKS_ON_MACOS: Vec<values.Check> = [
             row("display.panel_commands", .PanelTook(PANEL_S)),
             row("display.settings_saved", .SettingsSaved { when: "display", lines: SAVED_SETTINGS }),
             row("display.no_crash", .NoCrash),
+            row("display.cursor", .Cursor(CURSOR_S)),
+            row("display.icon", .Icon),
+            row("display.quit", .All([.Quit(.Time(QUIT_S)), .Quit(.Code), .Quit(.Log)])),
         ]
         visit: .Some(values.Visit {
             settings: "display_mode = \"windowed\"\nwidth = 1280\nheight = 720\nfps_cap = 60\nvsync = true\naspect_ratio = \"21:9\"\nultrawide = false\nhdr = \"on\"\nhdr_paper_white = 250\nhdr_peak = 600\n"
@@ -166,6 +169,8 @@ pub const CHECKS_ON_MACOS: Vec<values.Check> = [
                 .Frame("scene"),
                 .WaitForDraws { picture: "room", limits: [ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY] },
                 .DisplayRows(DISPLAY),
+                .Cursor,
+                .Quit,
             ]
         })
     },
