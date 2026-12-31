@@ -33,6 +33,6 @@ test "a round on Linux walks as often as its limit allows, and speed would be on
 test "the tables have every row of the old checks, and on Linux speed.cap_rate and the times of two pictures" {
     assert ids(CHECKS_ON_LINUX).len() == 57
     for id in ["speed.cap_rate", "scene.draws_in_time", "scene.panel_picture_in_time"] { assert ids(CHECKS_ON_LINUX).contains(id) }
-    assert ids(CHECKS_ON_MACOS).len() == 121
+    assert ids(CHECKS_ON_MACOS).len() == 191
     assert ids(CHECKS_ON_WINDOWS).len() == 107
 }

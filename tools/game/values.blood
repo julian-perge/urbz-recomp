@@ -7,6 +7,7 @@ const REPO: str = "julian-perge/urbz-recomp"
 const APP: values.App = values.App { name: "The Urbz", identifier: "io.github.julian-perge.urbz-recomp" }
 const RETAIL: str = "5712b6a3e2eaaacfcae228cf6154ade499a0033c"
 const ENV_PREFIX: str = "URBZ_"
+const CAP_OF_THE_DISPLAY: str = "Your display's rate"
 
 const WALK: str = "tools/scene_walk.py"
 const CAMERA: str = "tools/camera_check.py"
@@ -34,7 +35,9 @@ pub const GAME: values.Game = values.Game {
         ROOM_DRAWS, HAIR_DRAWS, CITY_DRAWS, MOVIE_DRAWS, TITLE_DRAWS, MENU_DRAWS, LIT_PART, MEAN_LUMA_ON_WINDOWS, COLOURS,
         PANEL_ONE_COLOUR, STILL_PIXELS, STILL_DRAWS, DRAWS_FROM_REFERENCE, DRAWS_FROM_REFERENCE_WINDOWS_AB, STEADY_MS, STEADY_PART,
         DISC_LOOK_PART, LAUNCHER_SCRIPT_S, VERIFY_S, CURSOR_S, QUIT_S, HUD_RATE, GAME_SPEED, SOUND_RATE, CAMERA_FRAMES,
-        EXECUTABLE_BYTES, MACOS_FLOOR, BRIDGE_S, PANEL_S, PANEL_PICTURE_S, ROOM_DRAWS_S,
+        EXECUTABLE_BYTES, MACOS_FLOOR, BRIDGE_S, PANEL_S, PANEL_PICTURE_S, PANEL_ROWS_S, ROOM_DRAWS_S,
+        COMPILE_STARTS_S, COMPILED_S, BUILD_S, RENDERER_S, SIGNAL_S, COMPILERS_S, OTHER_XBE_S, BAR_FULL_PART, BAR_EMPTY_PART, BAR_TEXT_PIXELS, BAR_COLOUR_OFF,
+        LAUNCHER_OPENS_S, LAUNCHER_BUILDS_S, SECOND_PLAY_S, SWITCHED_S, PAD_ATTACHED_S, PAD_TAKEN_S, TITLE_S, MENU_S,
     ]
     places: [
         text(".recomp.json", ("\"sha1\": \"", "\""), RETAIL),
@@ -60,6 +63,7 @@ pub const GAME: values.Game = values.Game {
         text("tools/release/release.py", ("\nEXE = \"", "\""), PROGRAM),
         text("tools/release/recomplauncher-linux.json", ("\"repo\": \"", "\""), REPO),
         text("tools/release/recomplauncher-macos.json", ("\"repo\": \"", "\""), REPO),
+        text("tools/release/recomplauncher-macos.json", ("\"fps_cap\": \"120\"}},\n        {\"label\": \"", "\", \"set\": {\"fps_cap\": \"1\"}}"), CAP_OF_THE_DISPLAY),
         text("tools/release/recomplauncher-windows.json", ("\"repo\": \"", "\""), REPO),
         text("tools/check_macos.sh", ("\nBIN=\"$${URBZ_BIN:-out/build/$${PRESET}/", "}\""), PROGRAM),
         text("tools/check_windows.sh", ("\nBIN=\"out/build/release/", ".exe\""), PROGRAM),
@@ -81,6 +85,29 @@ pub const GAME: values.Game = values.Game {
         number(WALK, ("\nBRIDGE_SECONDS = ", "\n"), BRIDGE_S.value),
         number(MACOS, ("self.sent += len(commands)\n        end = time.monotonic() + ", "\n"), PANEL_S.value),
         number(MACOS, ("def fresh_present(game: Game, timeout: float = ", ") -> Path"), PANEL_PICTURE_S.value),
+        number(MACOS, ("rows = None\n        end = time.monotonic() + ", "\n"), PANEL_ROWS_S.value),
+        values.Place { times: 7, ..number(MACOS, ("r\"Game code: compiling (\\d+) files\", ", ")"), COMPILE_STARTS_S.value) },
+        number(MACOS, ("r\"Game code: compiling \\d+ files\", ", ")"), COMPILE_STARTS_S.value),
+        values.Place { times: 2, ..number(MACOS, ("r\"Game code: compiled \\d+ of\", ", ")"), COMPILED_S.value) },
+        number(MACOS, ("def wait_ready(game: Game, timeout: float = ", ") -> bool"), BUILD_S.value),
+        number(MACOS, ("played = game.wait_log(LAUNCHER_TIME_RE.format(\"PLAY\"), ", ")"), BUILD_S.value),
+        values.Place { times: 4, ..number(MACOS, ("game.wait_log(r\"Vulkan device\", ", ")"), RENDERER_S.value) },
+        number(MACOS, ("            r\"Vulkan device\", ", "\n"), RENDERER_S.value),
+        number(MACOS, ("game.proc.wait(timeout=", ")"), SIGNAL_S.value),
+        number(MACOS, ("        end = time.monotonic() + ", "\n        left = [\"?\"]"), COMPILERS_S.value),
+        number(MACOS, ("another release\", ", ")"), OTHER_XBE_S.value),
+        number(MACOS, ("return full > len(px) * ", " and empty"), BAR_FULL_PART.value),
+        number(MACOS, (" and empty > len(px) * ", " and text"), BAR_EMPTY_PART.value),
+        number(MACOS, (" and text > ", "\n"), BAR_TEXT_PIXELS.value),
+        number(MACOS, ("for i in range(3)) <= ", ")"), BAR_COLOUR_OFF.value),
+        number(MACOS, ("r\"launcher: open, (.*)\", ", ")"), LAUNCHER_OPENS_S.value),
+        number(MACOS, ("LAUNCHER_TIME_RE.format(\"the game code is built first\"), ", ")"), LAUNCHER_BUILDS_S.value),
+        number(MACOS, ("if not game.wait_log(LAUNCHER_TIME_RE.format(\"PLAY\"), ", ")"), SECOND_PLAY_S.value),
+        number(MACOS, ("        end = time.time() + ", "\n        while (switched"), SWITCHED_S.value),
+        number(MACOS, ("        end = time.monotonic() + ", "\n        while time.monotonic() < end and \"input: virtual pad attached\""), PAD_ATTACHED_S.value),
+        number(MACOS, ("r\"input: virtual pad seq=1 \", ", ")"), PAD_TAKEN_S.value),
+        number(MACOS, ("lambda d: MOVIE_MAX_DRAWS < d <= TITLE_MAX_DRAWS, ", ", press_start"), TITLE_S.value),
+        number(MACOS, ("lambda d: d >= MENU_MIN_DRAWS, ", ", start"), MENU_S.value),
         number(MACOS, ("SCENE_MIN_DRAWS <= d < SCENE_BELOW_DRAWS, ", "):"), ROOM_DRAWS_S.value),
         number(WALK, ("abs(rate - baseline) <= ", " * baseline"), HUD_RATE.value),
         number(WALK, ("and all(", " <= s <= "), 1.0 - GAME_SPEED.value),

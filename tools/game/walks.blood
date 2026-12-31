@@ -41,12 +41,14 @@ pub const NAMES: values.Walk = values.Walk {
     ]
 }
 
+const CITY_BARS: values.Bars = values.Bars { from_line: 30, to_line: 95, lit: CUTSCENE_BARS }
+
 pub const TO_CITY: values.Walk = values.Walk {
     name: "city"
     steps: [
         .StandStill {
             button: .A
-            still: values.Still { captures: 5, draws: CITY_DRAWS, spread: STILL_DRAWS, bars: values.Bars { from_line: 30, to_line: 95, lit: CUTSCENE_BARS } }
+            still: values.Still { captures: 5, draws: CITY_DRAWS, spread: STILL_DRAWS, bars: CITY_BARS }
             limit: s(120.0)
         },
     ]
