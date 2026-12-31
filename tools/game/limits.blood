@@ -45,21 +45,21 @@ pub const MENU_DRAWS: values.Limit = values.Limit {
 pub const NO_MENU_DRAWS: values.Limit = values.Limit {
     value: 40.0
     direction: .Below
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/134", text: "keep all" }
     limits: "draws in a frame that does not show the main menu, on macOS"
 }
 
 pub const FIRST_LOOK_S: values.Limit = values.Limit {
     value: 8.0
     direction: .AtLeast
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/134", text: "keep all" }
     limits: "seconds from the title to the first look that the menu is shut, in pad on macOS"
 }
 
 pub const SECOND_LOOK_S: values.Limit = values.Limit {
     value: 8.0
     direction: .AtLeast
-    accepted: .NotAccepted
+    accepted: .Quote { who: "Julian", date: "2026-12-31", place: "https://github.com/julian-perge/urbz-recomp/pull/134", text: "keep all" }
     limits: "measured seconds from the first look to the second one that the menu is shut, in pad on macOS"
 }
 
