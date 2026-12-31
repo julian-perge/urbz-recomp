@@ -59,7 +59,7 @@ pub const CHECKS_ON_WINDOWS: Vec<values.Check> = [
             row("display.before_panel", .Later("the window picture before the panel opens does not look like the panel")),
             values.Row { id: "display.hdr_log_lines", judge: .Later("6 steps on an HDR display, each with its swap chain line and white level"), may_skip: .Some(.NoHdrDisplay) },
             values.Row { id: "display.hdr_row_says", judge: .Later("the HDR row says the state after each of the 4 steps with a picture"), may_skip: .Some(.NoHdrDisplay) },
-            values.Row { id: "display.hdr_pictures", judge: .Later("4 window pictures show the panel"), may_skip: .Some(.NoHdrDisplay) },
+            values.Row { id: "display.hdr_pictures", judge: .Later("4 window pictures show the panel (PANEL_ONE_COLOUR)"), may_skip: .Some(.NoHdrDisplay) },
             values.Row { id: "display.hdr_on_sdr_display", judge: .Later("without an HDR display: 3 steps, white at 80 nits, \"forced on\""), may_skip: .Some(.HasHdrDisplay) },
             row("display.cursor", .Later("the cursor shows only while the panel is open, in time after each command (CURSOR_S)")),
             row("display.icon_line", .Later("the log says \"icon: title image 128x128\"")),

@@ -149,14 +149,19 @@ blood run recomp.main -- check all
   Linux it is an x86-64 ELF executable that holds no `sub_` symbol, and its link takes no object file
   of the translated code. On macOS and Windows the rules are those of `build` in the two scripts.
 - `scene`, on Linux with a desktop session: the game starts with an empty Xbox hard disk and walks
-  through the bridge to the Create-an-Urb room. The room must have 570 to 599 draws, and its frame is
-  a lit 3D scene (`scene.png`). It ends with the F1 panel, the mouse cursor, the icon and the exit, as
-  `scene` of `tools/check_macos.sh` does. The icon also passes when the log says that the desktop does
+  through the bridge to the Create-an-Urb room. The room must have 570 to 599 draws within 10
+  seconds, and its frame is a lit 3D scene (`scene.png`). The F1 panel must open within 10 seconds, and
+  its picture must follow within 15. The mouse cursor, the icon and the exit are checked as in `scene`
+  of `tools/check_macos.sh`. The icon also passes when the log says that the desktop does
   not support `xdg_toplevel_icon_v1`, as GNOME on Wayland does not
   ([bustinout-recomp#191](https://github.com/julian-perge/bustinout-recomp/issues/191)).
 - `speed`, on Linux with a desktop session: the measurements at the top of this section. The game must
   also keep each of the frame limits 30, 60, 120, 144 and 240 within 1%. `--package FOLDER` takes the
   program of an unpacked release package.
+- `camera --pid N`, on Linux: measures the zoom, the turn and the pause menu of `speed` in a game that
+  already runs, with `XBE_BRIDGE=1` and `XBE_VIRTUAL_PAD=<file>`, and stands in the city. `--out FILE`
+  writes the numbers. `--base FILE` compares them with the numbers of a run at 60 fps. It is no part of
+  `all`, and it writes no record and no line in the ledger.
 - `all`: `build` and `scene` on Linux. It walks into the room at most 1 time.
 
 `check --list` prints the modes of this computer. Each criterion prints a line, and the last line starts
@@ -195,7 +200,7 @@ starts no game. `--again "<reason>"` runs the mode anyway, and the reason goes i
 
 The ledger lies in one folder for each user of a computer: `~/Library/Application Support/recomp` on macOS,
 `%LOCALAPPDATA%\recomp` on Windows, and `~/.local/state/recomp` on Linux (`$XDG_STATE_HOME/recomp` when that
-is set). The lock `turn` beside it lets one check run at a time, for both games. A second check waits.
+is set). The lock `turn` beside it lets one check run at a time, for both games. A second check waits, and says once a minute which check has the turn.
 The two scripts below do not know the lock.
 
 ### tools/check_macos.sh

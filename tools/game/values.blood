@@ -34,7 +34,7 @@ pub const GAME: values.Game = values.Game {
         ROOM_DRAWS, HAIR_DRAWS, CITY_DRAWS, MOVIE_DRAWS, TITLE_DRAWS, MENU_DRAWS, LIT_PART, MEAN_LUMA_ON_WINDOWS, COLOURS,
         PANEL_ONE_COLOUR, STILL_PIXELS, STILL_DRAWS, DRAWS_FROM_REFERENCE, DRAWS_FROM_REFERENCE_WINDOWS_AB, STEADY_MS, STEADY_PART,
         DISC_LOOK_PART, LAUNCHER_SCRIPT_S, VERIFY_S, CURSOR_S, QUIT_S, HUD_RATE, GAME_SPEED, SOUND_RATE, CAMERA_FRAMES,
-        EXECUTABLE_BYTES, MACOS_FLOOR,
+        EXECUTABLE_BYTES, MACOS_FLOOR, BRIDGE_S, PANEL_S, PANEL_PICTURE_S, ROOM_DRAWS_S,
     ]
     places: [
         text(".recomp.json", ("\"sha1\": \"", "\""), RETAIL),
@@ -78,6 +78,10 @@ pub const GAME: values.Game = values.Game {
         number(WINDOWS, ("max(recent) - min(recent) <= ", " * min(recent)"), STILL_DRAWS.value),
         number(WALK, ("\nCURSOR_SECONDS = ", "\n"), CURSOR_S.value),
         number(WALK, ("\nQUIT_SECONDS = ", "\n"), QUIT_S.value),
+        number(WALK, ("\nBRIDGE_SECONDS = ", "\n"), BRIDGE_S.value),
+        number(MACOS, ("self.sent += len(commands)\n        end = time.monotonic() + ", "\n"), PANEL_S.value),
+        number(MACOS, ("def fresh_present(game: Game, timeout: float = ", ") -> Path"), PANEL_PICTURE_S.value),
+        number(MACOS, ("SCENE_MIN_DRAWS <= d < SCENE_BELOW_DRAWS, ", "):"), ROOM_DRAWS_S.value),
         number(WALK, ("abs(rate - baseline) <= ", " * baseline"), HUD_RATE.value),
         number(WALK, ("and all(", " <= s <= "), 1.0 - GAME_SPEED.value),
         number(WALK, (" <= s <= ", " for s in steps)"), 1.0 + GAME_SPEED.value),

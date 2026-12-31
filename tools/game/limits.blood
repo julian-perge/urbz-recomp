@@ -63,6 +63,34 @@ pub const COLOURS: values.Limit = values.Limit {
     limits: "colours in a picture"
 }
 
+pub const BRIDGE_S: values.Limit = values.Limit {
+    value: 120.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds from the start of the game to the first answer of its bridge"
+}
+
+pub const PANEL_S: values.Limit = values.Limit {
+    value: 10.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds until the game takes a command of the settings panel"
+}
+
+pub const PANEL_PICTURE_S: values.Limit = values.Limit {
+    value: 15.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds from the open settings panel to its picture"
+}
+
+pub const ROOM_DRAWS_S: values.Limit = values.Limit {
+    value: 10.0
+    direction: .AtMost
+    accepted: .NotAccepted
+    limits: "seconds from the end of the walk to a frame with the draws of the Create-an-Urb room"
+}
+
 pub const PANEL_ONE_COLOUR: values.Limit = values.Limit {
     value: 0.6
     direction: .AtLeast
