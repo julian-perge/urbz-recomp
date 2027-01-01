@@ -231,7 +231,8 @@ of each walk.
 - `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in
   `assets/`. It holds no `sub_` symbol of the translated code, loads no library from Homebrew and
   is built for macOS 12.
-- `scene`: the game boots, is walked through its bridge from the boot movies into the
+- `scene`: the game boots and plays its boot movies until one picture fills the window, with the same
+  rules as `scene` on Linux ([recomp check](#recomp-check)). Then it is walked through its bridge into the
   Create-an-Urb room, and the frame there is a lit 3D scene. The check saves it as `scene.png`.
   Then the F1 panel opens, and `panel.png` shows it with its Quit game button. The `cursor` field of
   `recomp bridge status` is false while the panel is closed, true while it is open and false after it
@@ -240,7 +241,8 @@ of each walk.
   ([bustinout-recomp#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). It does what
   the Quit button does after its question. The check does not click the button.
 - `pad`: START from a virtual SDL gamepad takes the game from the title to the main menu.
-- `display`: in the Create-an-Urb room the aspect ratio, ultrawide and resolution rows of the F1
+- `display`: the boot movies are judged as in `scene`, here in a window of 1280x720 with the aspect ratio
+  21:9. Then in the Create-an-Urb room the aspect ratio, ultrawide and resolution rows of the F1
   panel are changed, and after each change the picture in the window has the place and size that
   the settings give it. The panel has no HDR row and names `fps_cap = 1` as RecompLauncher does,
   and Save writes the rows to `settings.toml`.
