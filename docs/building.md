@@ -127,7 +127,8 @@ first run builds that compiler, which takes about 10 minutes. [macos.md](macos.m
 Each check prints PASS or FAIL lines and exits 0 only when every criterion passed. The game
 checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evidence`.
 
-Run `speed` separately on macOS, Windows or Linux. It walks a new game to the city once and sets the
+Run `speed` separately on macOS, Windows or Linux. A release needs its pass on each system
+([tools/release/README.md](../tools/release/README.md#one-release)). It walks a new game to the city once and sets the
 seven frame rate limits in the F1 panel. At each limit it checks three clocks. The rate of the HUD
 clock must stay within 1% of its rate at 60 fps, and the log must show 0.99 to 1.01 game seconds
 per real second. The sound scripts must step within 5% of the measured frame rate, or of 60 a second
