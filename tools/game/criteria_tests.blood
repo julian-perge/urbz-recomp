@@ -43,12 +43,12 @@ test "a round on macOS leaves scene out, because display judges each of its rows
     assert round == 3 && WALKS_ON_MACOS.allows(round.to_f64())
 }
 
-test "the tables have every row of the old checks, speed.cap_rate on Linux and macOS, and on Linux the times of two pictures" {
+test "the tables have every row of the old checks, speed.cap_rate on each system, and on Linux the times of two pictures" {
     assert ids(CHECKS_ON_LINUX).len() == 57
     for id in ["speed.cap_rate", "scene.draws_in_time", "scene.panel_picture_in_time"] { assert ids(CHECKS_ON_LINUX).contains(id) }
     assert ids(CHECKS_ON_MACOS).len() == 200
     for id in ["speed.cap_rate", "tools.compiler", "tools.moltenvk", "package.compiler", "package.moltenvk"] { assert ids(CHECKS_ON_MACOS).contains(id) }
-    assert ids(CHECKS_ON_WINDOWS).len() == 178
+    assert ids(CHECKS_ON_WINDOWS).len() == 179 && ids(CHECKS_ON_WINDOWS).contains("speed.cap_rate")
 }
 
 priv fn visits(checks: Vec<values.Check>) -> Vec<(str, values.Visit)> {
