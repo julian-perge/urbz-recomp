@@ -48,7 +48,7 @@ test "the tables have every row of the old checks, speed.cap_rate on each system
     for id in ["speed.cap_rate", "scene.draws_in_time", "scene.panel_picture_in_time"] { assert ids(CHECKS_ON_LINUX).contains(id) }
     assert ids(CHECKS_ON_MACOS).len() == 208
     for id in ["speed.cap_rate", "tools.compiler", "tools.moltenvk", "package.compiler", "package.moltenvk"] { assert ids(CHECKS_ON_MACOS).contains(id) }
-    assert ids(CHECKS_ON_WINDOWS).len() == 179 && ids(CHECKS_ON_WINDOWS).contains("speed.cap_rate")
+    assert ids(CHECKS_ON_WINDOWS).len() == 183 && ids(CHECKS_ON_WINDOWS).contains("speed.cap_rate")
 }
 
 priv fn looks_at_the_intro(visit: values.Visit) -> Vec<u64> { [i for i in 0..visit.acts.len() if visit.acts[i] is .WaitForBox { picture, .. } && picture == INTRO] }
@@ -79,6 +79,7 @@ priv fn main_scenes_look(round: Vec<str>, checks: Vec<values.Check>, scenes: Vec
 test "a round looks at the boot movies once, in the first start of its main scene and before its walk" {
     assert main_scenes_look(GAME.modes.linux, CHECKS_ON_LINUX, ["scene"])
     assert main_scenes_look(GAME.modes.macos, CHECKS_ON_MACOS, ["scene", "display"])
+    assert main_scenes_look(GAME.modes.windows, CHECKS_ON_WINDOWS, ["display"])
 }
 
 priv fn visits(checks: Vec<values.Check>) -> Vec<(str, values.Visit)> {

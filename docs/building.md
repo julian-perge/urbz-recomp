@@ -303,8 +303,9 @@ shaders and the result of the second start, and the first start decides the exit
   there must be a picture. It is not part of `all`,
   because `display` and `launcher` walk the same path.
 - `display`: the walk and the frame test of `city`, in Vulkan and then in Direct3D 12, each
-  followed by the display rows. The game starts in a 1280x960 window. In Vulkan the city must fill the window, and
-  the Aspect ratio, Ultrawide, Resolution and Display mode rows of the F1 panel are changed. After
+  followed by the display rows. The game starts in a 1280x960 window. In Vulkan the boot movies are judged
+  before the walk, with the same rules as in `scene` on Linux ([recomp check](#recomp-check)). Then the city
+  must fill the window, and the Aspect ratio, Ultrawide, Resolution and Display mode rows of the F1 panel are changed. After
   each change the presented picture must have the place and size that the settings give it. What
   the Ultrawide row says decides what a shape wider than 16:9 must show. Then in Direct3D 12, on a
   display that Windows runs in HDR when there is one, the HDR rows are changed: the log and the HDR
