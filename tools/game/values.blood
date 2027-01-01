@@ -45,9 +45,8 @@ pub const GAME: values.Game = values.Game {
     places: [
         text(".recomp.json", ("\"sha1\": \"", "\""), RETAIL),
         text("docs/building.md", ("3,035,136 bytes, SHA-1 `", "`"), RETAIL),
-        values.Place { times: 2, ..text("docs/iso-extract.md", ("magic `XBEH`, SHA-1 `", "`"), RETAIL) },
-        text("docs/status.md", ("retail, XDK 5849, SHA-1 `", "`"), RETAIL),
-        text("docs/xbe-analysis.md", ("| SHA-1 | `", "`"), RETAIL),
+        limit("README.md", ("or Debian 12 | macOS ", " or newer |"), MACOS_FLOOR),
+        limit("docs/macos.md", ("The app declares macOS ", " as its minimum"), MACOS_FLOOR),
         text("src/common/game_info.cpp", ("    .title = L\"", "\""), TITLE),
         text("src/common/game_info.cpp", ("    .name = L\"", "\""), PROGRAM),
         text("src/common/game_info.cpp", (".images = {{\"default.xbe\", \"", "\"}}"), PROGRAM),
@@ -62,6 +61,10 @@ pub const GAME: values.Game = values.Game {
         text("tools/release/recomplauncher-macos.json", ("\"fps_cap\": \"120\"}},\n        {\"label\": \"", "\", \"set\": {\"fps_cap\": \"1\"}}"), CAP_OF_THE_DISPLAY),
         text("tools/release/recomplauncher-windows.json", ("\"repo\": \"", "\""), REPO),
     ]
+}
+
+priv fn limit(file: str, around: (str, str), value: values.Limit) -> values.Place {
+    values.Place { file: file.clone(), before: around.0.clone(), fact: .Number(value.value), after: around.1.clone() }
 }
 
 priv fn text(file: str, around: (str, str), value: str) -> values.Place {

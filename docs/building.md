@@ -13,6 +13,7 @@ How to build the port from source, check it and change it. The player steps are 
 | Linked | 2004-10-07 |
 | XDK | 5849 (XAPILIB, XBOXKRNL, LIBCMT, D3D8, XGRAPHC, DSOUND, XMV) |
 | Kernel imports | 124 |
+| Files | 44, with 1,594,049,853 bytes |
 
 `config/game.toml` is written for this XBE, and the check scripts expect its SHA-1. Another
 region or revision needs its own analysis. The build hashes the XBE that it finds in `assets/`.
@@ -26,7 +27,9 @@ You supply the game: the USA Xbox release, in one of two shapes:
 - the whole disc image (`.iso`) on its own in `assets/`, or
 - the extracted files in `assets/`: `default.xbe` with its `DATA` and `movies` folders.
 
-The build itself needs `assets/default.xbe`, to hash and recompile it.
+The build itself needs `assets/default.xbe`, to hash and recompile it. Extract all files with it: a start
+without a chosen disc takes `default.xbe` in `assets/` before a disc image there, and then the game finds no
+data (`FindGame` in `sdk/runtime/app/game_files.cpp`).
 
 1. Clone with the SDK: `git clone --recurse-submodules https://github.com/julian-perge/urbz-recomp`.
 2. Extract your disc image:
@@ -127,12 +130,16 @@ first run builds that compiler, which takes about 10 minutes. [macos.md](macos.m
 Each check prints PASS or FAIL lines and exits 0 only when every criterion passed. The game
 checks start the game muted (`XBE_MUTE=1`) and write their evidence to `out/evidence`.
 
+A limit stands only in [tools/game/limits.blood](../tools/game/limits.blood), with who accepted it. This
+page gives the name of a limit in capitals, such as `QUIT_S`, and not its number. A check prints the number
+beside each value that it measured.
+
 Run `speed` separately on macOS, Windows or Linux. A release needs its pass on each system
 ([tools/release/README.md](../tools/release/README.md#one-release)). It walks a new game to the city once and sets the
 seven frame rate limits in the F1 panel. At each limit it checks three clocks. The rate of the HUD
-clock must stay within 1% of its rate at 60 fps, and the log must show 0.99 to 1.01 game seconds
-per real second. The sound scripts must step within 5% of the measured frame rate, or of 60 a second
-above 60 fps. Julian accepted this limit on 2026-12-30
+clock must stay near its rate at 60 fps (`HUD_RATE`), and the log must show one game second per real
+second (`GAME_SPEED`). The sound scripts must step at the measured frame rate, or at 60 a second
+above 60 fps (`SOUND_RATE`). Julian accepted this limit on 2026-12-30
 ([#119](https://github.com/julian-perge/urbz-recomp/issues/119)). At 60, 144 and 240 fps it also
 measures the camera's zoom and turn and the repeats of the pause menu.
 
@@ -155,21 +162,22 @@ blood run recomp.main -- check all
 - `scene`, on Linux with a desktop session: the game starts with an empty Xbox hard disk, plays its boot
   movies until one picture fills the window (`display/00-intro.png`), and then walks through the bridge to
   the Create-an-Urb room. EA GAMES and MAXIS do not fill the window, so that picture is one of the intro
-  movie behind them. It must come within 30 seconds, pass the picture rule and have at most 6 draws.
-  When it does not, the check ends before the walk. The room must have 570 to 599 draws within 10
-  seconds, and its frame is a lit 3D scene (`scene.png`). The F1 panel must open within 10 seconds, and
-  its picture must follow within 15. The mouse cursor, the icon and the exit are checked as in `scene`
+  movie behind them. It must come within `INTRO_S` seconds, pass the picture rule and keep to `MOVIE_DRAWS`.
+  When it does not, the check ends before the walk. Within `ROOM_DRAWS_S` seconds the room must have the draws
+  of `ROOM_DRAWS` and `ROOM_DRAWS_BELOW_THE_CITY`, and its frame is a lit 3D scene (`scene.png`). The F1
+  panel must open within `PANEL_S` seconds, and its picture must follow within `PANEL_PICTURE_S`. The mouse
+  cursor, the icon and the exit are checked as in `scene`
   on macOS. The icon also passes when the log says that the desktop does
   not support `xdg_toplevel_icon_v1`, as GNOME on Wayland does not
   ([bustinout-recomp#191](https://github.com/julian-perge/bustinout-recomp/issues/191)).
 - `speed`, on Linux with a desktop session: the measurements at the top of this section. The game must
-  also keep each of the frame limits 30, 60, 120, 144 and 240 within 1%. `--package FOLDER` takes the
+  also keep each of the frame limits 30, 60, 120, 144 and 240 (`CAP_RATE`). `--package FOLDER` takes the
   program of an unpacked release package.
 - `camera --pid N`, on Linux: measures the zoom, the turn and the pause menu of `speed` in a game that
   already runs, with `XBE_BRIDGE=1` and `XBE_VIRTUAL_PAD=<file>`, and stands in the city. `--out FILE`
   writes the numbers. `--base FILE` compares them with the numbers of a run at 60 fps. It is no part of
   `all`, and it writes no record and no line in the ledger.
-- `all`: `build` and `scene` on Linux. It walks into the room at most 1 time.
+- `all`: `build` and `scene` on Linux. It walks into the room at most `WALKS_ON_LINUX` times.
 
 `check --list` prints every mode in the table of this system. On Linux it lacks `camera`,
 which uses the rows of `speed`.
@@ -230,14 +238,14 @@ of each walk.
 
 - `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in
   `assets/`. It holds no `sub_` symbol of the translated code, loads no library from Homebrew and
-  is built for macOS 12.
+  is built for the oldest macOS of `MACOS_FLOOR`.
 - `scene`: the game boots and plays its boot movies until one picture fills the window, with the same
   rules as `scene` on Linux ([recomp check](#recomp-check)). Then it is walked through its bridge into the
   Create-an-Urb room, and the frame there is a lit 3D scene. The check saves it as `scene.png`.
   Then the F1 panel opens, and `panel.png` shows it with its Quit game button. The `cursor` field of
   `recomp bridge status` is false while the panel is closed, true while it is open and false after it
   closes. The log has the line `icon: title image 128x128`. Last, the panel
-  command `quit` ends the game within 8 seconds, with exit code 0 and the log line `Exit (0)`
+  command `quit` ends the game within `QUIT_S` seconds, with exit code 0 and the log line `Exit (0)`
   ([bustinout-recomp#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). It does what
   the Quit button does after its question. The check does not click the button.
 - `pad`: START from a virtual SDL gamepad takes the game from the title to the main menu.
@@ -263,7 +271,7 @@ of each walk.
   reaches the Create-an-Urb room. The second PLAY builds nothing, and the signature of the app is still
   valid.
 - `all`: `build`, `pad`, `display`, `firststart`, `interrupt`, `update`, `tools` and `package`. `display`
-  also judges each row of `scene`, so the round walks into the room at most 3 times.
+  also judges each row of `scene`, so the round walks into the room at most `WALKS_ON_MACOS` times.
 
 Two more modes measure and are not part of `all`. `check ab --help` and `check verify --help` list their
 options, and `--evidence FOLDER` names their folder.
@@ -274,12 +282,12 @@ options, and `--evidence FOLDER` names their folder.
   them run in turns in that one game. The evidence has a frame from before the measurement, one from
   after each turn and the game log. With `--still` the walk goes through the talk with the guitar
   player and opens the pause menu, which stops the rooftop, so both codes draw the same frames.
-  The run then fails when the draw list of a later frame differs from the first, or more than 0.5
-  percent of its pixels do. `--draws N` fails a run whose scene is more than 1 percent from N
-  draws per frame. The Urb stops at one of two places after the talk, and the pause menu then
+  The run then fails when the draw list of a later frame differs from the first, or more of its
+  pixels do than `STILL_PIXELS` allows. `--draws N` fails a run whose scene is too far from N
+  draws per frame (`DRAWS_FROM_REFERENCE`). The Urb stops at one of two places after the talk, and the pause menu then
   has about 725 or about 743 draws: start a run that fails on `--draws` again. A run also fails
   when the windows of one code do not agree (their medians of `state` or `draw` differ by more
-  than 0.2 ms and 15 percent): other work on the machine was in the numbers.
+  than `STEADY_MS` and `STEADY_PART`): other work on the machine was in the numbers.
 - `verify`: the same walk with `XBE_STATE_VERIFY=1`. It fails when the log names a change of draw
   state that no mark covered.
 
@@ -332,7 +340,7 @@ shaders and the result of the second start, and the first start decides the exit
   draw code then run in turns in that one game. With `--still` the walk opens the pause menu, so
   both draw the same frames. The pause lands on a frame with 728 to 865 draws, most often 741 to
   744. `--draws 743` keeps a run on another frame and also gives its medians of `state` and
-  `draw` scaled to 743 draws, and it fails a run more than 20 percent away from 743.
+  `draw` scaled to 743 draws, and it fails a run too far from 743 (`DRAWS_FROM_REFERENCE_WINDOWS_AB`).
   `--then-uncapped LABEL` then turns the frame cap and vsync off in the same game and measures
   again for LABEL, so one walk gives the numbers with and without them.
 - `firststart`: the game builds its code at the first start, starts the next time without a build, and
@@ -385,7 +393,7 @@ release of this fork. No package carries translated game code: each executable b
 the player's disc at the first start. The tool checks each package against the lists in
 `tools/release/` (the file list, the XBE SHA-1 in the executable, the libraries it loads, no game
 files), and checks that the macOS and Linux executables hold no `sub_` symbol and are below
-16 MB. [tools/release/README.md](../tools/release/README.md) has the steps, the Linux glibc
+`EXECUTABLE_BYTES`. [tools/release/README.md](../tools/release/README.md) has the steps, the Linux glibc
 floor and the MinGW zip.
 
 ## Work on the port
@@ -409,7 +417,7 @@ Environment variables for test runs. Unset is the normal path.
 | `XBE_SKIP_LAUNCHER=1` | starts the game without the launcher, and at once when the first-start build is done |
 | `XBE_PERF=1` | `perf:` lines in the log once a second: the frame times of the render thread and the title thread, and the counts (draws, shaders and pipelines built, stand-in draws and waits for a pipeline). Also a `perf: late frame` line for each frame whose guest work and present take more than 1.5 frames of the frame cap (25 ms with no cap) |
 | `XBE_BRIDGE=1` | the game listens for `recomp bridge` of the SDK, which reads its memory and holds its pad |
-| `XBE_CAPTURE_DIR=<folder>` | F3 saves one frame capture into a new subfolder of the folder, named by the time of day: `final.bmp` and `frame.txt`, the list of the frame's draws. A relative path is taken from the executable's folder |
+| `XBE_CAPTURE_DIR=<folder>` | F3 saves one frame capture into a new subfolder of the folder, named by the date and the time, such as `20261217-061102`: `final.bmp` and `frame.txt`, the list of the frame's draws. A relative path is taken from the executable's folder |
 | `XBE_CAPTURE_EVERY=<n>` | captures every nth frame without a key press, until the capture folder holds a file named `pause` |
 | `XBE_CAPTURE_PRESENT=1` | each capture of the Vulkan renderer also holds `present.bmp`, the picture as the window gets it, with the bars and the F1 panel |
 | `XBE_VIRTUAL_PAD=<file>` | SDL attaches a virtual gamepad. The first line of the file sets its state, and the game applies it again each time its `seq=` number changes |
@@ -432,5 +440,5 @@ Environment variables for test runs. Unset is the normal path.
 | `URBZ_NO_HUDHIDE=1`, `URBZ_NO_HUDREFRESH=1` | the modern HUD: the first leaves the game's own HUD drawing, the second stops the host reading the motive values |
 | `URBZ_UNLOCK_DISTRICTS=1` | opens the nine districts on the subway |
 
-[status.md](status.md) has the research for each fix. The SDK's README (`sdk/README.md`) has
+The comment at each function in `src/game/hooks.cpp` says why it is there. The SDK's README (`sdk/README.md`) has
 the commands of the launcher's test mode.
