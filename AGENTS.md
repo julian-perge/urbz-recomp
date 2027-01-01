@@ -17,7 +17,7 @@ read it before you write or run a check. `recomp <command>` stands for `blood ru
 | Each function that `src/game` replaces has a row in `docs/deviations.md`. | `recomp docs` fails without it, also on GitHub. |
 | A name, the SHA-1 of the XBE and a limit are written once, in `tools/game`. | `recomp facts --check` fails on each place of the list `places` that says something else. |
 | A document names only commands, modes, switches and files that are there. A section with old text starts with `> **History.**`. | `recomp rules` fails on the line. |
-| Prove a change with 1 run of its mode for each system, and 2 runs when a walk or `tools/states.toml` changes. | Nothing. |
+| Prove a change with 1 run of its mode on each system that the change can affect, and with 2 runs when a walk or `tools/states.toml` changes. The pull request says why the other systems are not affected. | Nothing. |
 
 When the owner corrects a mistake, fix it and add its rule here. Enforce the rule in a tool when that is
 possible, and drop the rule once the mistake cannot happen.
