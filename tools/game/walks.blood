@@ -4,15 +4,15 @@ pub const TO_ROOM: values.Walk = values.Walk {
     name: "room"
     counts: true
     steps: [
-        .Press { button: .Start, until: "title", again: s(0.37), limit: s(120.0) },
-        .Press { button: .Start, until: "main_menu", again: s(1.5), limit: s(32.0) },
-        .Press { button: .A, until: "new_game", again: s(1.5), limit: s(32.0) },
-        .Press { button: .A, until: "confirm_new_game", again: s(1.5), limit: s(32.0) },
+        .Press { button: .Start, until: "title", again: s(0.37), limit: s(WALK_TITLE_S.value) },
+        .Press { button: .Start, until: "main_menu", again: s(1.5), limit: s(WALK_MAIN_MENU_S.value) },
+        .Press { button: .A, until: "new_game", again: s(1.5), limit: s(WALK_NEW_GAME_S.value) },
+        .Press { button: .A, until: "confirm_new_game", again: s(1.5), limit: s(WALK_CONFIRM_S.value) },
         .Tap { button: .Up, times: 5 },
-        .Press { button: .A, until: "select_urb", again: s(5.0), limit: s(15.0) },
-        .Press { button: .A, until: "style_list", again: s(1.5), limit: s(32.0) },
-        .Wait { until: "no_loading_screen", limit: s(10.0) },
-        .Press { button: .A, until: "cas_room", again: s(2.5), limit: s(52.0) },
+        .Press { button: .A, until: "select_urb", again: s(5.0), limit: s(WALK_SELECT_URB_S.value) },
+        .Press { button: .A, until: "style_list", again: s(1.5), limit: s(WALK_STYLE_LIST_S.value) },
+        .Wait { until: "no_loading_screen", limit: s(WALK_NO_LOADING_S.value) },
+        .Press { button: .A, until: "cas_room", again: s(2.5), limit: s(WALK_ROOM_S.value) },
         .Delay { time: s(1.0) },
     ]
 }
@@ -28,7 +28,15 @@ pub const PAGES: values.Walk = values.Walk {
     name: "pages"
     steps: [
         .LeavePage(values.Page { name: "Gender", leave_by: next_menu(3), button: .A, left_when: .Draws { limit: HAIR_DRAWS, within: s(8.0) }, tries: .Times(3) }),
-        .LeavePage(values.Page { name: "Hair", leave_by: next_menu(6), button: .A, left_when: .Chosen { control: FIRST_NAME, captures: 6 }, tries: .Times(3) }),
+        .LeavePage(values.Page { name: "Hair", leave_by: next_menu(6), button: .A, left_when: .Chosen { control: FIRST_NAME, captures: FIRST_NAME_PICTURES.value.to_u64() }, tries: .Times(3) }),
+    ]
+}
+
+pub const PAGES_ON_WINDOWS: values.Walk = values.Walk {
+    name: "pages"
+    steps: [
+        .LeavePage(values.Page { name: "Gender", leave_by: next_menu(3), button: .A, left_when: .Draws { limit: HAIR_DRAWS, within: s(HAIR_DRAWS_S.value) }, tries: .For(s(LEAVE_GENDER_S.value)) }),
+        .LeavePage(values.Page { name: "Hair", leave_by: next_menu(6), button: .A, left_when: .Chosen { control: FIRST_NAME, captures: FIRST_NAME_PICTURES.value.to_u64() }, tries: .For(s(LEAVE_HAIR_S.value)) }),
     ]
 }
 
@@ -37,24 +45,31 @@ pub const NAMES: values.Walk = values.Walk {
     steps: [
         .Choose(values.Choice { control: BACKSPACE, button: .Right, presses: 10 }),
         .Choose(values.Choice { control: ENTER, button: .Down, presses: 4 }),
-        .Answer { button: .A, until: YES, still_there: [LAST_NAME, FIRST_NAME], times: 6 },
+        .Answer { button: .A, until: YES, still_there: [LAST_NAME, FIRST_NAME], times: NAME_PRESSES.value.to_u64() },
     ]
 }
 
 const CITY_BARS: values.Bars = values.Bars { from_line: 30, to_line: 95, lit: CUTSCENE_BARS }
 
-pub const TO_CITY: values.Walk = values.Walk {
-    name: "city"
-    steps: [
-        .StandStill {
-            button: .A
-            still: values.Still { captures: 5, draws: CITY_DRAWS, spread: STILL_DRAWS, bars: CITY_BARS }
-            limit: s(120.0)
-        },
-    ]
+const CITY_BARS_ON_WINDOWS: values.Bars = values.Bars { lit: NO_CUTSCENE_BARS, ..CITY_BARS }
+
+priv fn to_city(bars: values.Bars) -> values.Walk {
+    values.Walk {
+        name: "city"
+        steps: [
+            .StandStill {
+                button: .A
+                still: values.Still { captures: 5, draws: CITY_DRAWS, spread: STILL_DRAWS, bars: bars.clone() }
+                limit: s(WALK_CITY_S.value)
+            },
+        ]
+    }
 }
 
-pub const TO_HUD: values.Walk = values.Walk { name: "hud", steps: [.TapUntil { button: .A, until: HUD_IS_VISIBLE, limit: s(120.0) }] }
+pub const TO_CITY: values.Walk = to_city(CITY_BARS)
+pub const TO_CITY_ON_WINDOWS: values.Walk = to_city(CITY_BARS_ON_WINDOWS)
+
+pub const TO_HUD: values.Walk = values.Walk { name: "hud", steps: [.TapUntil { button: .A, until: HUD_IS_VISIBLE, limit: s(WALK_HUD_S.value) }] }
 
 const HUD: u64 = 0x35A740
 const CAMERA_OBJECT: u64 = 0x35A95C
@@ -71,12 +86,12 @@ pub const SPEED: values.Speed = values.Speed {
     ]
     hud: .Read { at: values.GuestNumber { kind: .U16, base: 0x2EDF60, offsets: [0x14] }, each: s(0.1), visible: HUD_IS_VISIBLE }
     hud_runs: s(40.0)
-    hud_within: s(90.0)
+    hud_within: s(HUD_RUNS_WITHIN_S.value)
     hud_stands_still: s(HUD_STANDS_STILL_S.value)
     message: .OneOf { number: MESSAGE, values: [1, 2] }
     sound: values.GuestNumber { kind: .U32, base: 0x2EE088, offsets: [0x34] }
     averages: .Means
-    applied: .LogLine(s(5.0))
+    applied: .LogLine(s(FRAME_LIMIT_LOGGED_S.value))
     camera: .Some(values.Camera {
         caps: [60, 144, 240]
         ready: HUD_IS_VISIBLE
@@ -96,7 +111,7 @@ pub const SPEED: values.Speed = values.Speed {
 }
 
 pub const RUN: values.Run = values.Run {
-    stop: values.PerSystem { macos: .Terminate(s(10.0)), linux: .Terminate(s(10.0)), windows: .CloseWindow(s(8.0)) }
+    stop: values.PerSystem { macos: .Terminate(s(10.0)), linux: .Terminate(s(10.0)), windows: .CloseWindow(s(CLOSED_WINDOW_S.value)) }
     crash_words: values.PerSystem {
         macos: r"guest trap|signal \d+ on guest thread|failed to start|could not reserve"
         linux: r"guest trap|signal \d+ on guest thread|failed to start|could not reserve"

@@ -10,10 +10,6 @@ const ENV_PREFIX: str = "URBZ_"
 const CAP_OF_THE_DISPLAY: str = "Your display's rate"
 const ASSETS_NOTE: str = "Put your own legally acquired copy of The Urbz: Sims in the City (original Xbox,\nUSA) in this folder: either the extracted disc files (including default.xbe) or\nthe disc image itself as a .iso. The port ships no game data of its own.\n"
 
-const WALK: str = "tools/scene_walk.py"
-const CAMERA: str = "tools/camera_check.py"
-const WINDOWS: str = "tools/windows_drive.py"
-
 pub const GAME: values.Game = values.Game {
     program: PROGRAM
     title: TITLE
@@ -33,19 +29,21 @@ pub const GAME: values.Game = values.Game {
         BOX_OFFSET_PX, BOX_SMALLER_PX, LAUNCHER_COLOURS,
         ROOM_DRAWS_BELOW_THE_CITY, CUTSCENE_BARS, CAMERA_INTERRUPTIONS, MENU_HOLD_S, MENU_MOVES, CAP_RATE, WALKS_ON_LINUX, WALKS_ON_MACOS, WALKS_ON_WINDOWS,
         ROOM_DRAWS, HAIR_DRAWS, CITY_DRAWS, MOVIE_DRAWS, TITLE_DRAWS, MENU_DRAWS, LIT_PART, MEAN_LUMA_ON_WINDOWS, COLOURS,
-        PANEL_ONE_COLOUR, STILL_PIXELS, STILL_DRAWS, DRAWS_FROM_REFERENCE, DRAWS_FROM_REFERENCE_WINDOWS_AB, STEADY_MS, STEADY_PART,
+        PANEL_ONE_COLOUR, CLOSED_PANEL_ONE_COLOUR, NO_CUTSCENE_BARS, STILL_PIXELS, STILL_DRAWS, DRAWS_FROM_REFERENCE, DRAWS_FROM_REFERENCE_WINDOWS_AB, STEADY_MS, STEADY_PART,
         DISC_LOOK_PART, LAUNCHER_SCRIPT_S, VERIFY_S, CURSOR_S, QUIT_S, HUD_RATE, GAME_SPEED, SOUND_RATE, CAMERA_FRAMES,
-        EXECUTABLE_BYTES, MACOS_FLOOR, BRIDGE_S, PANEL_S, PANEL_PICTURE_S, PANEL_ROWS_S, ROOM_DRAWS_S,
+        EXECUTABLE_BYTES, MACOS_FLOOR, BRIDGE_S, PANEL_S, PANEL_PICTURE_S, PANEL_ROWS_S, ROOM_DRAWS_S, MUTED_S, HDR_LINE_S, FIRST_START_S, UNCAPPED_S,
         HUD_STANDS_STILL_S, OTHER_XBE_LOOK_S, NO_LATE_PRESS_S, MENU_STAYS_SHUT_S,
         COMPILE_STARTS_S, COMPILED_S, BUILD_S, RENDERER_S, SIGNAL_S, COMPILERS_S, OTHER_XBE_S, BAR_FULL_PART, BAR_EMPTY_PART, BAR_TEXT_PIXELS, BAR_COLOUR_OFF,
         LAUNCHER_OPENS_S, LAUNCHER_BUILDS_S, SECOND_PLAY_S, SWITCHED_S, PAD_ATTACHED_S, PAD_TAKEN_S, TITLE_S, MENU_S,
         NO_MENU_DRAWS, FIRST_LOOK_S, SECOND_LOOK_S, PAD_ANSWERS_S,
+        WALK_TITLE_S, WALK_MAIN_MENU_S, WALK_NEW_GAME_S, WALK_CONFIRM_S, WALK_SELECT_URB_S, WALK_STYLE_LIST_S, WALK_NO_LOADING_S, WALK_ROOM_S,
+        HAIR_DRAWS_S, LEAVE_GENDER_S, LEAVE_HAIR_S, FIRST_NAME_PICTURES, NAME_PRESSES, WALK_CITY_S, WALK_HUD_S, HUD_RUNS_WITHIN_S,
+        FRAME_LIMIT_LOGGED_S, CLOSED_WINDOW_S,
     ]
     release: .Some(values.Release { assets_note: ASSETS_NOTE, executable_bytes: EXECUTABLE_BYTES, oldest_macos: MACOS_FLOOR })
     own: ["hud_text"]
     places: [
         text(".recomp.json", ("\"sha1\": \"", "\""), RETAIL),
-        text("tools/check_windows.sh", ("\nWANT_SHA1=\"", "\""), RETAIL),
         text("docs/building.md", ("3,035,136 bytes, SHA-1 `", "`"), RETAIL),
         values.Place { times: 2, ..text("docs/iso-extract.md", ("magic `XBEH`, SHA-1 `", "`"), RETAIL) },
         text("docs/status.md", ("retail, XDK 5849, SHA-1 `", "`"), RETAIL),
@@ -63,50 +61,9 @@ pub const GAME: values.Game = values.Game {
         text("tools/release/recomplauncher-macos.json", ("\"repo\": \"", "\""), REPO),
         text("tools/release/recomplauncher-macos.json", ("\"fps_cap\": \"120\"}},\n        {\"label\": \"", "\", \"set\": {\"fps_cap\": \"1\"}}"), CAP_OF_THE_DISPLAY),
         text("tools/release/recomplauncher-windows.json", ("\"repo\": \"", "\""), REPO),
-        text("tools/check_windows.sh", ("\nBIN=\"out/build/release/", ".exe\""), PROGRAM),
-        text("tools/check_windows.sh", ("\nEVIDENCE=\"$${", "EVIDENCE_DIR:-"), ENV_PREFIX),
-        number(WINDOWS, ("\nROOM_MIN_DRAWS = ", "\n"), ROOM_DRAWS.value),
-        number(WINDOWS, ("\nHAIR_MAX_DRAWS = ", "\n"), HAIR_DRAWS.value),
-        number(WINDOWS, ("\nCITY_MIN_DRAWS = ", "\n"), CITY_DRAWS.value),
-        number(WINDOWS, ("max(recent) - min(recent) <= ", " * min(recent)"), STILL_DRAWS.value),
-        number(WALK, ("\nCURSOR_SECONDS = ", "\n"), CURSOR_S.value),
-        number(WALK, ("\nQUIT_SECONDS = ", "\n"), QUIT_S.value),
-        number(WALK, ("\nBRIDGE_SECONDS = ", "\n"), BRIDGE_S.value),
-        number(WALK, ("elif now - moved > ", ":"), HUD_STANDS_STILL_S.value),
-        number(WALK, ("abs(rate - baseline) <= ", " * baseline"), HUD_RATE.value),
-        number(WALK, ("and all(", " <= s <= "), 1.0 - GAME_SPEED.value),
-        number(WALK, (" <= s <= ", " for s in steps)"), 1.0 + GAME_SPEED.value),
-        number(WALK, ("abs(sound - console_fps) <= ", " * console_fps"), SOUND_RATE.value),
-        number(CAMERA, ("\nCAMERA_FRAMES = ", "\n"), CAMERA_FRAMES.value),
-        text(CAMERA, ("(\"zoom\", now.zoom, base.zoom, ", " * base.zoom / ZOOM_S * frame)"), "CAMERA_FRAMES"),
-        text(CAMERA, ("(\"turn\", now.turn, base.turn, ", " * base.turn / TURN_S * frame)"), "CAMERA_FRAMES"),
-        text(CAMERA, ("(\"menu moves\", now.menu_moves, base.menu_moves, ", "),"), "CAMERA_FRAMES"),
-        number(WINDOWS, ("\nMIN_MEAN_LUMA = ", "\n"), MEAN_LUMA_ON_WINDOWS.value),
-        number(WINDOWS, ("\nMIN_LIT_FRACTION = ", "  #"), LIT_PART.value),
-        number(WINDOWS, ("\nMIN_COLOURS = ", "\n"), COLOURS.value),
-        number(WINDOWS, ("\nMIN_LAUNCHER_COLOURS = ", "\n"), LAUNCHER_COLOURS.value),
-        number(WINDOWS, ("and all(0 <= g - w <= ", " for g, w in"), BOX_OFFSET_PX.value),
-        number(WINDOWS, ("and all(0 <= w - g <= ", " for g, w in"), BOX_SMALLER_PX.value),
-        number(WINDOWS, ("\nROOM_BELOW_DRAWS = ", "\n"), ROOM_DRAWS_BELOW_THE_CITY.value),
-        number(WINDOWS, ("(band.sum(axis=2) > 72).mean()) < ", "\n"), CUTSCENE_BARS.value),
-        number(CAMERA, ("\nMAX_REPEATS = ", "\n"), CAMERA_INTERRUPTIONS.value),
-        number(CAMERA, ("\nCAMERA_FRAMES = ", "\n"), MENU_MOVES.value),
-        number(CAMERA, ("\nMENU_HOLD_MAX_S = ", "\n"), MENU_HOLD_S.value),
-        text(CAMERA, ("if held > ", ":"), "MENU_HOLD_MAX_S"),
-        number(WINDOWS, ("return dark and even >= ", ", text"), PANEL_ONE_COLOUR.value),
-        number(WINDOWS, ("\nSTILL_MAX_CHANGE = ", "\n"), STILL_PIXELS.value),
-        values.Place { times: 2, ..number(WINDOWS, ("counts[-1] - counts[0] > ", " * counts[0]"), STILL_DRAWS.value) },
-        number(WINDOWS, ("abs(middle - args.draws) > ", " * args.draws"), DRAWS_FROM_REFERENCE.value),
-        number(WINDOWS, ("\nDRAWS_MAX_OFF = ", "\n"), DRAWS_FROM_REFERENCE_WINDOWS_AB.value),
-        number(WINDOWS, ("\nMIN_DISC_LOOK_SHARE = ", "\n"), DISC_LOOK_PART.value),
-        number(WINDOWS, ("\nLAUNCHER_SCRIPT_SECONDS = ", "\n"), LAUNCHER_SCRIPT_S.value),
     ]
 }
 
 priv fn text(file: str, around: (str, str), value: str) -> values.Place {
     values.Place { file: file.clone(), before: around.0.clone(), fact: .Text(value.clone()), after: around.1.clone() }
-}
-
-priv fn number(file: str, around: (str, str), value: f64) -> values.Place {
-    values.Place { file: file.clone(), before: around.0.clone(), fact: .Number(value), after: around.1.clone() }
 }

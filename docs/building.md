@@ -137,9 +137,8 @@ measures the camera's zoom and turn and the repeats of the pause menu.
 
 ### recomp check
 
-`recomp check` of the SDK runs every mode on Linux and macOS, and `build` on all three systems. The
-other modes of Windows are still in the script below, and `recomp check` refuses them with exit
-code 2. Commit first, and start a mode in the root of this repository with Blood 0.0.28:
+`recomp check` of the SDK runs every mode on Linux, macOS and Windows. Commit first, and start a mode in
+the root of this repository with Blood 0.0.28:
 
 ```
 blood run recomp.main -- check build
@@ -150,8 +149,8 @@ blood run recomp.main -- check all
 
 - `build`: `./build.sh` or `build.bat` exits 0, and the program was built from the XBE in `assets/`. On
   Linux it is an x86-64 ELF executable that holds no `sub_` symbol, and its link takes no object file
-  of the translated code. [The modes on macOS](#the-modes-on-macos) has the rules of macOS, and on Windows
-  they are those of `build` in the script.
+  of the translated code. [The modes on macOS](#the-modes-on-macos) and
+  [the modes on Windows](#the-modes-on-windows) have the rules of the other two.
 - `scene`, on Linux with a desktop session: the game starts with an empty Xbox hard disk and walks
   through the bridge to the Create-an-Urb room. The room must have 570 to 599 draws within 10
   seconds, and its frame is a lit 3D scene (`scene.png`). The F1 panel must open within 10 seconds, and
@@ -168,8 +167,7 @@ blood run recomp.main -- check all
   `all`, and it writes no record and no line in the ledger.
 - `all`: `build` and `scene` on Linux. It walks into the room at most 1 time.
 
-`check --list` prints every mode in the table of this system. On Windows that includes modes that
-still run only in the script: `recomp check` refuses them with exit code 2. On Linux it lacks `camera`,
+`check --list` prints every mode in the table of this system. On Linux it lacks `camera`,
 which uses the rows of `speed`.
 
 Each criterion prints a line with the measured value and its limit, such as
@@ -180,7 +178,7 @@ what happened:
 | --- | --- |
 | 0 | every criterion passed, now or earlier in the ledger |
 | 1 | a criterion failed, or the check stopped at the problem that it prints |
-| 2 | wrong command line, or a mode that is not in `recomp check` yet |
+| 2 | wrong command line |
 | 3 | could not be judged: a value is missing, or a compiler or another game ran during a measurement |
 | 4 | nothing ran |
 
@@ -210,7 +208,6 @@ starts no game. `--again "<reason>"` runs the mode anyway, and the reason goes i
 The ledger lies in one folder for each user of a computer: `~/Library/Application Support/recomp` on macOS,
 `%LOCALAPPDATA%\recomp` on Windows, and `~/.local/state/recomp` on Linux (`$XDG_STATE_HOME/recomp` when that
 is set). The lock `turn` beside it lets one check run at a time, for both games. A second check waits, and says once a minute which check has the turn.
-The Windows script below does not know the lock.
 
 ### The modes on macOS
 
@@ -279,28 +276,27 @@ options, and `--evidence FOLDER` names their folder.
 - `verify`: the same walk with `XBE_STATE_VERIFY=1`. It fails when the log names a change of draw
   state that no mark covered.
 
-### tools/check_windows.sh
+### The modes on Windows
 
-`tools/check_windows.sh [build|city|scene|speed|display|launcher|perf|ab|all]`, from MSYS2 or Git Bash
-after `build.bat`.
+`blood run recomp.main -- check [build|city|scene|display|launcher|speed|perf|ab|firststart|all]`, from
+any shell after `build.bat`. [recomp check](#recomp-check) has the exit codes, the evidence and the
+ledger. A check mutes the output device of Windows while its game runs, and puts the old state back.
+
+A failed start that compiled shaders starts once more by itself. The verdict then has the number of
+shaders and the result of the second start, and the first start decides the exit code.
 
 - `build`: `out/build/release/Urbz.exe` exists, was made from `assets/default.xbe` and has its
   game code DLL beside it.
-- `city [vulkan|d3d12|d3d11]`: the game boots in the named renderer, is walked from the boot
-  movies through Create-an-Urb into the city, and the frame it presents on the rooftop where the
-  game starts is not black. Up to the Create-an-Urb room the walk goes through the bridge, as on
-  macOS, with the same `URBZ_STATES` and `<name>-walk.log`. From the room to the city it uses
-  scripted pad pulses (`URBZ_STEP`). A walk that fails keeps its game log, and its last frame when
-  the game captured one, in the evidence folder as
-  `walk-fail-<time>-<name>.log` and `.png`, so the next run does not write over them. The name is
-  the stage folder, or `perf-<label>` and `ab-<label>`. This holds for each mode that walks.
-  Nothing deletes these files.
-- `scene [vulkan|d3d12|d3d11]`: the walk of `city` up to the Create-an-Urb room. The frame there
-  must be a picture, and the check saves it as `scene-<renderer>.png`. It is not part of `all`,
+- `city`: in Vulkan and then in Direct3D 12, the game boots, is walked
+  from the boot movies through Create-an-Urb into the city, and the frame it presents on the rooftop
+  where the game starts is not black. `--renderer NAME` makes one start, in `vulkan`, `d3d12` or `d3d11`.
+  Up to the Create-an-Urb room the walk goes through the bridge, as on macOS, with the same
+  `URBZ_STATES`. From the room to the city it uses scripted pad pulses (`URBZ_STEP`).
+- `scene`: the walk of `city` up to the Create-an-Urb room, with the same `--renderer NAME`. The frame
+  there must be a picture. It is not part of `all`,
   because `display` and `launcher` walk the same path.
 - `display`: the walk and the frame test of `city`, in Vulkan and then in Direct3D 12, each
-  followed by the display rows. The frames are `display/city-<renderer>.png` in the evidence
-  folder. The game starts in a 1280x960 window. In Vulkan the city must fill the window, and
+  followed by the display rows. The game starts in a 1280x960 window. In Vulkan the city must fill the window, and
   the Aspect ratio, Ultrawide, Resolution and Display mode rows of the F1 panel are changed. After
   each change the presented picture must have the place and size that the settings give it. What
   the Ultrawide row says decides what a shape wider than 16:9 must show. Then in Direct3D 12, on a
@@ -319,23 +315,27 @@ after `build.bat`.
   and the loading picture must come from the disc, the home page must change when the disc is
   taken away, and `launcher/` must hold style sheets, fonts and their licence texts only. After
   PLAY the `settings.toml` must hold what the launcher showed, and the game is walked into the
-  Create-an-Urb room. The pictures of the launcher go to the evidence folder as `launcher-*.png`.
-- `perf <renderer> <label>`: the walk of `city`. The Urb stands on the rooftop, and the check
-  reads the `perf:` lines of the log and writes their median, lowest and highest value to
-  `perf-<label>.json`.
-- `ab <renderer> <label>`: the walk of `city`. It prints the PASS lines of `city` for the rooftop
-  frame (`ab-<label>-city.png`), so a measurement round needs no `city` run. Two versions of the
+  Create-an-Urb room.
+- `speed`: the measurements at the top of this section.
+- `perf --renderer NAME --label NAME`: the walk of `city`. The Urb stands on the rooftop, and the check
+  reads the `perf:` lines of the log and prints their median, lowest and highest value.
+- `ab --renderer NAME --label NAME`: the walk of `city`. It judges the rows of `city` for the rooftop
+  frame, so a measurement round needs no `city` run. Two versions of the
   draw code then run in turns in that one game. With `--still` the walk opens the pause menu, so
   both draw the same frames. The pause lands on a frame with 728 to 865 draws, most often 741 to
   744. `--draws 743` keeps a run on another frame and also gives its medians of `state` and
   `draw` scaled to 743 draws, and it fails a run more than 20 percent away from 743.
   `--then-uncapped LABEL` then turns the frame cap and vsync off in the same game and measures
   again for LABEL, so one walk gives the numbers with and without them.
+- `firststart`: the game builds its code at the first start, starts the next time without a build, and
+  builds again after a changed program or a changed header, but not after a new time of the program.
+  Without its compiler folder it starts only when nothing has to be built. It builds the game code
+  three times.
 - `all`: `build`, then `display`, then `launcher`. `city` is not part of it, because `display`
   walks to the same rooftop in both renderers and judges the same frame.
 
-The head of the script lists the options of `perf` and `ab`. `tools/windows_drive.py` does the
-work.
+`check perf --help` and `check ab --help` list the other options. `recomp round` of the SDK runs the modes
+of both games in one round.
 
 ### tools/game
 
@@ -358,7 +358,7 @@ tools in the root of this repository with Blood 0.0.28:
 
 Checks the Python tools on macOS, Linux and in Git Bash on Windows: `ruff format --check`,
 `ruff check`, the `ty` type checker, `pylint` for shadowed names, and `uv run <script> --help`
-of each script. It also runs `tools/test_captures.py`, which starts no game. It needs only `uv`.
+of each script. It needs only `uv`.
 `ruff.toml` and `ty.toml` hold the rules. Each script has a PEP 723 header and runs with
 `uv run tools/<script>.py`.
 
