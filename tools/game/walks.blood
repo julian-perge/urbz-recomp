@@ -17,6 +17,16 @@ pub const TO_ROOM: values.Walk = values.Walk {
     ]
 }
 
+const INTRO: str = "00-intro"
+
+/// EA GAMES and MAXIS do not fill the window. The first picture that fills it is one of the intro movie behind them.
+const LOOK_AT_THE_INTRO: values.Act = .WaitForBox { picture: INTRO, limits: [MOVIE_DRAWS], rule: BOX }
+
+const INTRO_FILLS: values.Judge = .Box { picture: INTRO, rule: BOX }
+const INTRO_IN_TIME: values.Judge = .PictureInTime { picture: INTRO, within: INTRO_S }
+const INTRO_IS_MOVIE: values.Judge = .Draws { picture: INTRO, limits: [MOVIE_DRAWS] }
+priv fn intro_picture(rule: values.PictureRule) -> values.Judge { .Picture { picture: INTRO, rule: rule.clone(), part: .Whole } }
+
 const NEXT_MENU: values.Control = control("Next Menu", (150, 398, 200, 432))
 const BACKSPACE: values.Control = control("Backspace", (478, 274, 580, 294))
 const ENTER: values.Control = control("Enter", (478, 416, 535, 438))

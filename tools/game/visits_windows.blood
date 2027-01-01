@@ -48,7 +48,11 @@ const DISPLAY_IN_VULKAN: values.Visit = values.Visit {
     renderer: .Always(.Vulkan)
     settings: "$DEFAULT_WINDOW$DISPLAY_KEYS$AT_60"
     switches: SWITCHES_OF_THE_DISPLAY
-    acts: then(then([.MustHold(["display.settings_loaded"])], TO_THE_CITY), [.DisplayRows(DISPLAY_ON_WINDOWS)])
+    acts: then(then([
+        .MustHold(["display.settings_loaded"]),
+        LOOK_AT_THE_INTRO,
+        .MustHold(["display.intro_fills", "display.intro_picture", "display.intro_in_time", "display.intro_is_movie"]),
+    ], TO_THE_CITY), [.DisplayRows(DISPLAY_ON_WINDOWS)])
 }
 
 const DISPLAY_IN_DIRECT3D_12: values.Visit = values.Visit {

@@ -26,6 +26,10 @@ pub const CHECKS_ON_LINUX: Vec<values.Check> = [
             row("scene.program_no_game_objects", .Program(.NoGameObjects)),
             row("scene.prerequisites", .StageReady),
             row("scene.bridge", .BridgeAnswers(BRIDGE_S)),
+            row("scene.intro_fills", INTRO_FILLS),
+            row("scene.intro_picture", intro_picture(PICTURE)),
+            row("scene.intro_in_time", INTRO_IN_TIME),
+            row("scene.intro_is_movie", INTRO_IS_MOVIE),
             row("scene.walk", .Walk("room")),
             row("scene.no_crash", .NoCrash),
             row("scene.draws", .Draws { picture: "room", limits: [ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY] }),
@@ -45,6 +49,9 @@ pub const CHECKS_ON_LINUX: Vec<values.Check> = [
             settings: "display_mode = \"windowed\"\nwidth = 1280\nheight = 960\nfps_cap = 60\nvsync = true\n"
             switches: [("XBE_BRIDGE", "1"), ("URBZ_PANEL", "panel.txt"), ("XBE_CAPTURE_PRESENT", "1")]
             acts: [
+                .WaitForLine(RENDERER),
+                LOOK_AT_THE_INTRO,
+                .MustHold(["scene.intro_fills", "scene.intro_picture", "scene.intro_in_time", "scene.intro_is_movie"]),
                 .Walk(TO_ROOM),
                 .Frame("scene"),
                 .WaitForDraws { picture: "room", limits: [ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY] },
