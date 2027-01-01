@@ -45,10 +45,6 @@ pub const GAME: values.Game = values.Game {
     places: [
         text(".recomp.json", ("\"sha1\": \"", "\""), RETAIL),
         text("docs/building.md", ("3,035,136 bytes, SHA-1 `", "`"), RETAIL),
-        limit("AGENTS.md", ("walks into the Create-an-Urb room at most ", " times on macOS and Windows"), WALKS_ON_MACOS),
-        limit("AGENTS.md", ("times on macOS and Windows, and ", " time on Linux"), WALKS_ON_LINUX),
-        limit("AGENTS.md", ("counts the walks, and fails over ", " on macOS and Windows"), WALKS_ON_MACOS),
-        limit("AGENTS.md", ("on macOS and Windows and over ", " on Linux"), WALKS_ON_LINUX),
         limit("README.md", ("or Debian 12 | macOS ", " or newer |"), MACOS_FLOOR),
         limit("docs/macos.md", ("The app declares macOS ", " as its minimum"), MACOS_FLOOR),
         text("src/common/game_info.cpp", ("    .title = L\"", "\""), TITLE),
