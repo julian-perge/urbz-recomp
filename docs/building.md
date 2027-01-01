@@ -159,10 +159,14 @@ blood run recomp.main -- check all
   Linux it is an x86-64 ELF executable that holds no `sub_` symbol, and its link takes no object file
   of the translated code. [The modes on macOS](#the-modes-on-macos) and
   [the modes on Windows](#the-modes-on-windows) have the rules of the other two.
-- `scene`, on Linux with a desktop session: the game starts with an empty Xbox hard disk and walks
-  through the bridge to the Create-an-Urb room. Within `ROOM_DRAWS_S` seconds the room must have the draws
+- `scene`, on Linux with a desktop session: the game starts with an empty Xbox hard disk, plays its boot
+  movies until one picture fills the window (`display/00-intro.png`), and then walks through the bridge to
+  the Create-an-Urb room. EA GAMES and MAXIS do not fill the window, so that picture is one of the intro
+  movie behind them. It must come within `INTRO_S` seconds, pass the picture rule and keep to `MOVIE_DRAWS`.
+  When it does not, the check ends before the walk. Within `ROOM_DRAWS_S` seconds the room must have the draws
   of `ROOM_DRAWS` and `ROOM_DRAWS_BELOW_THE_CITY`, and its frame is a lit 3D scene (`scene.png`). The F1
-  panel must open within `PANEL_S` seconds, and its picture must follow within `PANEL_PICTURE_S`. The mouse cursor, the icon and the exit are checked as in `scene`
+  panel must open within `PANEL_S` seconds, and its picture must follow within `PANEL_PICTURE_S`. The mouse
+  cursor, the icon and the exit are checked as in `scene`
   on macOS. The icon also passes when the log says that the desktop does
   not support `xdg_toplevel_icon_v1`, as GNOME on Wayland does not
   ([bustinout-recomp#191](https://github.com/julian-perge/bustinout-recomp/issues/191)).
@@ -193,7 +197,8 @@ what happened:
 After a 3, remove the cause that the line names and start the mode again.
 
 A wrong program does not start: its row fails, and the rows about the game are `could not judge`. After
-a black picture the visit goes on, so one run names every wrong row.
+a black picture of the room the visit goes on, so one run names every wrong row. After a wrong picture of
+the boot movies it ends, because the walk would not show more about them.
 
 Each run writes a new folder `out/evidence/<mode>-<date>` with the pictures, the game log `run.log` and
 the measured values `record.json`. `--evidence FOLDER` or `URBZ_EVIDENCE_DIR` names another folder.
@@ -234,7 +239,8 @@ of each walk.
 - `build`: `./build.sh` exits 0 and the binary is a Mach-O executable built from the XBE in
   `assets/`. It holds no `sub_` symbol of the translated code, loads no library from Homebrew and
   is built for the oldest macOS of `MACOS_FLOOR`.
-- `scene`: the game boots, is walked through its bridge from the boot movies into the
+- `scene`: the game boots and plays its boot movies until one picture fills the window, with the same
+  rules as `scene` on Linux ([recomp check](#recomp-check)). Then it is walked through its bridge into the
   Create-an-Urb room, and the frame there is a lit 3D scene. The check saves it as `scene.png`.
   Then the F1 panel opens, and `panel.png` shows it with its Quit game button. The `cursor` field of
   `recomp bridge status` is false while the panel is closed, true while it is open and false after it
@@ -243,7 +249,8 @@ of each walk.
   ([bustinout-recomp#176](https://github.com/julian-perge/bustinout-recomp/issues/176)). It does what
   the Quit button does after its question. The check does not click the button.
 - `pad`: START from a virtual SDL gamepad takes the game from the title to the main menu.
-- `display`: in the Create-an-Urb room the aspect ratio, ultrawide and resolution rows of the F1
+- `display`: the boot movies are judged as in `scene`, here in a window of 1280x720 with the aspect ratio
+  21:9. Then in the Create-an-Urb room the aspect ratio, ultrawide and resolution rows of the F1
   panel are changed, and after each change the picture in the window has the place and size that
   the settings give it. The panel has no HDR row and names `fps_cap = 1` as RecompLauncher does,
   and Save writes the rows to `settings.toml`.
@@ -304,8 +311,9 @@ shaders and the result of the second start, and the first start decides the exit
   there must be a picture. It is not part of `all`,
   because `display` and `launcher` walk the same path.
 - `display`: the walk and the frame test of `city`, in Vulkan and then in Direct3D 12, each
-  followed by the display rows. The game starts in a 1280x960 window. In Vulkan the city must fill the window, and
-  the Aspect ratio, Ultrawide, Resolution and Display mode rows of the F1 panel are changed. After
+  followed by the display rows. The game starts in a 1280x960 window. In Vulkan the boot movies are judged
+  before the walk, with the same rules as in `scene` on Linux ([recomp check](#recomp-check)). Then the city
+  must fill the window, and the Aspect ratio, Ultrawide, Resolution and Display mode rows of the F1 panel are changed. After
   each change the presented picture must have the place and size that the settings give it. What
   the Ultrawide row says decides what a shape wider than 16:9 must show. Then in Direct3D 12, on a
   display that Windows runs in HDR when there is one, the HDR rows are changed: the log and the HDR
