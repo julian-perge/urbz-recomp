@@ -152,8 +152,11 @@ blood run recomp.main -- check all
   Linux it is an x86-64 ELF executable that holds no `sub_` symbol, and its link takes no object file
   of the translated code. [The modes on macOS](#the-modes-on-macos) and
   [the modes on Windows](#the-modes-on-windows) have the rules of the other two.
-- `scene`, on Linux with a desktop session: the game starts with an empty Xbox hard disk and walks
-  through the bridge to the Create-an-Urb room. The room must have 570 to 599 draws within 10
+- `scene`, on Linux with a desktop session: the game starts with an empty Xbox hard disk, plays its boot
+  movies until one picture fills the window (`display/00-intro.png`), and then walks through the bridge to
+  the Create-an-Urb room. EA GAMES and MAXIS do not fill the window, so that picture is one of the intro
+  movie behind them. It must come within 30 seconds, pass the picture rule and have at most 6 draws.
+  When it does not, the check ends before the walk. The room must have 570 to 599 draws within 10
   seconds, and its frame is a lit 3D scene (`scene.png`). The F1 panel must open within 10 seconds, and
   its picture must follow within 15. The mouse cursor, the icon and the exit are checked as in `scene`
   on macOS. The icon also passes when the log says that the desktop does
@@ -186,7 +189,8 @@ what happened:
 After a 3, remove the cause that the line names and start the mode again.
 
 A wrong program does not start: its row fails, and the rows about the game are `could not judge`. After
-a black picture the visit goes on, so one run names every wrong row.
+a black picture of the room the visit goes on, so one run names every wrong row. After a wrong picture of
+the boot movies it ends, because the walk would not show more about them.
 
 Each run writes a new folder `out/evidence/<mode>-<date>` with the pictures, the game log `run.log` and
 the measured values `record.json`. `--evidence FOLDER` or `URBZ_EVIDENCE_DIR` names another folder.
