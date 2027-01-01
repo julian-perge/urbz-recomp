@@ -55,8 +55,7 @@ the music are the exception: below 60 fps they stay as in the original.
 then measures the frame time for them.
 
 [frame-rate.md](frame-rate.md#code-that-counts-frames-2026-12-29) explains the last seven rows and
-has their measurements. [status.md](status.md#frame-rate-and-game-speed) has the research for the
-others.
+has their measurements. The comments in `src/game/hooks.cpp` explain the others.
 
 ## Other changes
 

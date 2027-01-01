@@ -54,6 +54,6 @@ window used native Wayland or Xwayland.
 Not tested: a real controller, the sound, an AMD or Intel card on the current SDK, a Steam Deck, and
 long play sessions.
 
-On the old SDK base the Linux build was walked from the title into Create-an-Urb on a PC with an
-AMD GPU, on Wayland and on Xwayland (2026-10-19).
-[status.md](status.md#the-linux-target) is that record.
+On 2026-10-19, with the SDK that the port used first, the Linux build was walked from the title into
+Create-an-Urb on a PC with an AMD GPU, on Wayland and on Xwayland. That is no evidence for the renderer
+of now.

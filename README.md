@@ -162,9 +162,9 @@ real controller, the sound, a long play session, an AMD card or a Steam Deck on 
 - macOS draws no point sprites.
 
 [docs/performance.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/performance.md)
-has the measured frame rates.
-[docs/status.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/status.md)
-is the record of the first bring-up.
+has the measured frame rates, and
+[docs/sdk.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/sdk.md#what-stands-in-for-the-console)
+says what differs from a real Xbox.
 
 ## Controls
 
@@ -284,7 +284,7 @@ The files below are in the repository:
 ```
 assets/        your disc image or the files extracted from it (never committed)
 config/        game.toml, the recompiler config: XDK function names, hooks, switches
-docs/          build, platform and SDK notes, and the research write-ups
+docs/          build, platform and SDK notes, and how the game works
 sdk/           the XboxXBERecomp SDK, a submodule
 src/common/    host code: game info, the F1 panel, the modern HUD, keyboard and mouse input
 src/game/      hooks and overrides for recompiled functions, the cheats, the HUD values
@@ -298,21 +298,16 @@ generated/     the recompiler's output (never committed)
 | Run the checks: `blood run recomp.main -- check`, `blood run recomp.main -- docs` | [docs/building.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/building.md#checks) |
 | Change the port: hooks, `config/game.toml`, test switches | [docs/building.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/building.md#work-on-the-port) |
 | Make a release with `blood run recomp.main -- release` | [tools/release/README.md](https://github.com/julian-perge/urbz-recomp/blob/master/tools/release/README.md) |
-| Know the SDK: the forks, the pinned commit, what changed with the move | [docs/sdk.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/sdk.md) |
+| Know the SDK: the forks, the pinned commit, what stands in for the console, the names of the functions | [docs/sdk.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/sdk.md) |
 | Know one platform: packages, limits, what was tested | [docs/windows.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/windows.md), [docs/linux.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/linux.md), [docs/macos.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/macos.md) |
 | See the measurements | [docs/performance.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/performance.md) |
-| See the toolchain versions and the Windows cross build | [docs/toolchain.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/toolchain.md) |
+| Build the Windows release on Linux | [docs/toolchain.md](https://github.com/julian-perge/urbz-recomp/blob/master/docs/toolchain.md) |
 
-Research write-ups. The ones marked "history" at their top were made on the old SDK base:
+How the game works, and what the port changes in it:
 
-- The disc and the XBE: [iso-extract](https://github.com/julian-perge/urbz-recomp/blob/master/docs/iso-extract.md),
-  [xbe-analysis](https://github.com/julian-perge/urbz-recomp/blob/master/docs/xbe-analysis.md),
-  [kernel-coverage](https://github.com/julian-perge/urbz-recomp/blob/master/docs/kernel-coverage.md),
-  [gap-analysis](https://github.com/julian-perge/urbz-recomp/blob/master/docs/gap-analysis.md)
-- The SDK as it was on 2026-10-11: [sdk-workflow](https://github.com/julian-perge/urbz-recomp/blob/master/docs/sdk-workflow.md)
 - What the port changes in the original game: [deviations](https://github.com/julian-perge/urbz-recomp/blob/master/docs/deviations.md)
-- Bring-up, frame rate, the modern HUD, the cheats and the Linux target: [status](https://github.com/julian-perge/urbz-recomp/blob/master/docs/status.md)
-- Input and the draw path of the game: [input-and-draw-path](https://github.com/julian-perge/urbz-recomp/blob/master/docs/input-and-draw-path.md)
+- The speed of the game at each frame rate: [frame-rate](https://github.com/julian-perge/urbz-recomp/blob/master/docs/frame-rate.md)
+- The controller, the camera, the cheat codes and the draw path of the game: [input-and-draw-path](https://github.com/julian-perge/urbz-recomp/blob/master/docs/input-and-draw-path.md)
 
 ## Legal
 
