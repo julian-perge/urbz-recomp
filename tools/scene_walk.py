@@ -35,7 +35,7 @@ import camera_check as camera
 
 REPO = Path(__file__).resolve().parent.parent
 STATES = Path(os.environ.get("URBZ_STATES") or REPO / "tools" / "states.toml").resolve()
-BRIDGE_SECONDS = 120
+BRIDGE_SECONDS = 60
 BRIDGE_POLL_SECONDS = 0.05
 STOPPED_POLL_SECONDS = 0.5
 PRESS_FRAMES = 8

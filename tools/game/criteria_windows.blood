@@ -1,5 +1,23 @@
 namespace game
 
+const BOTH_STARTS: Vec<str> = [VULKAN, DIRECT3D_12]
+
+priv fn in_both(one: values.Row) -> values.Row { values.Row { starts: BOTH_STARTS, ..one.clone() } }
+
+priv fn in_vulkan(one: values.Row) -> values.Row { in_start(VULKAN, one) }
+
+priv fn in_direct3d(one: values.Row) -> values.Row { in_start(DIRECT3D_12, one) }
+
+priv fn on_hdr(one: values.Row) -> values.Row { values.Row { judge: .OnHdrDisplay([one.judge.clone()]), may_skip: .Some(.NoHdrDisplay), ..in_direct3d(one) } }
+
+priv fn on_sdr(one: values.Row) -> values.Row { values.Row { judge: .OnSdrDisplay([one.judge.clone()]), may_skip: .Some(.HasHdrDisplay), ..in_direct3d(one) } }
+
+const PAGES_AND_NAMES: values.Judge = .All([.Walk("pages"), .Walk("names")])
+const NO_CUTSCENE: values.Judge = .NoBars { picture: "city", bars: CITY_BARS_ON_WINDOWS }
+const CITY_STILL: values.Judge = .All([.Walk("city"), NO_CUTSCENE])
+const CITY_PICTURE: values.Judge = .Picture { picture: "city", rule: PICTURE_ON_WINDOWS, part: .Whole }
+const SCENE_PICTURE: values.Judge = .Picture { picture: "scene", rule: PICTURE_ON_WINDOWS, part: .Whole }
+
 pub const CHECKS_ON_WINDOWS: Vec<values.Check> = [
     values.Check {
         mode: .Build
@@ -12,140 +30,266 @@ pub const CHECKS_ON_WINDOWS: Vec<values.Check> = [
     values.Check {
         mode: .City
         rows: [
-            row("city.muted", .Later("the log says XBE_MUTE within 60 s")),
-            row("city.room_states", .Later("each state of TO_ROOM within its seconds")),
-            row("city.pages", .Later("Gender and Hair page left within 90 s each, the name keyboard, \"Yes\"")),
-            row("city.still", .Later("within 120 s the last 5 captures show the city and hold still (CITY_DRAWS, STILL_DRAWS)")),
-            row("city.no_cutscene", .Later("the newest of these captures has no black bars")),
-            row("city.picture", .Later("lit part, mean luma and colours of the picture (LIT_PART, MEAN_LUMA_ON_WINDOWS, COLOURS)")),
-            row("city.renderer", .Later("the line of the renderer, no \"Renderer:\" line")),
-            row("city.no_trap", .Later("the game is alive and the log has no crash line")),
-            row("city.named_d3d11", .Later("still, picture and renderer in d3d11")),
+            in_both(row("city.host", .Host)),
+            in_both(row("city.xbe_sha1", .Xbe)),
+            in_both(row("city.program", PROGRAM_ON_WINDOWS)),
+            in_both(row("city.prerequisites", .StageReady)),
+            in_both(row("city.bridge", .BridgeAnswers(BRIDGE_S))),
+            in_both(row("city.muted", MUTED)),
+            in_both(row("city.room_states", .Walk("room"))),
+            in_both(row("city.pages", PAGES_AND_NAMES)),
+            in_both(row("city.still", .Walk("city"))),
+            in_both(row("city.no_cutscene", NO_CUTSCENE)),
+            in_both(row("city.picture", CITY_PICTURE)),
+            in_both(row("city.renderer", .DrawsWithItsRenderer)),
+            in_both(row("city.no_trap", .NoCrash)),
         ]
+        visit: .Some(CITY_IN_VULKAN)
+        later: [CITY_IN_DIRECT3D_12]
+        named: .Some(values.Named {
+            rows: [
+                row("city.host", .Host),
+                row("city.xbe_sha1", .Xbe),
+                row("city.program", PROGRAM_ON_WINDOWS),
+                row("city.prerequisites", .StageReady),
+                row("city.bridge", .BridgeAnswers(BRIDGE_S)),
+                row("city.muted", MUTED),
+                row("city.room_states", .Walk("room")),
+                row("city.pages", PAGES_AND_NAMES),
+                row("city.named_d3d11", .All([CITY_STILL, CITY_PICTURE, .DrawsWithItsRenderer])),
+                row("city.no_trap", .NoCrash),
+            ]
+            visit: CITY_IN_A_NAMED_RENDERER
+        })
     },
     values.Check {
         mode: .Scene
         rows: [
-            row("scene.muted", .Later("the log says XBE_MUTE within 60 s")),
-            row("scene.room_states", .Later("each state of TO_ROOM within its seconds")),
-            row("scene.draws_vulkan", .Later("the draws of the room (ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY)")),
-            row("scene.draws_d3d12", .Later("the draws of the room (ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY)")),
-            row("scene.picture", .Later("the picture rule")),
-            row("scene.renderer", .Later("the line of the renderer, no \"Renderer:\" line")),
-            row("scene.no_trap", .Later("no crash line during the walk")),
-            row("scene.named_d3d11", .Later("the same in d3d11")),
+            in_both(row("scene.host", .Host)),
+            in_both(row("scene.xbe_sha1", .Xbe)),
+            in_both(row("scene.program", PROGRAM_ON_WINDOWS)),
+            in_both(row("scene.prerequisites", .StageReady)),
+            in_both(row("scene.bridge", .BridgeAnswers(BRIDGE_S))),
+            in_both(row("scene.muted", MUTED)),
+            in_both(row("scene.room_states", .Walk("room"))),
+            in_vulkan(row("scene.draws_vulkan", DRAWS_OF_THE_ROOM)),
+            in_direct3d(row("scene.draws_d3d12", DRAWS_OF_THE_ROOM)),
+            in_both(row("scene.draws_in_time", .PictureInTime { picture: "room", within: ROOM_DRAWS_S })),
+            in_both(row("scene.picture", SCENE_PICTURE)),
+            in_both(row("scene.renderer", .DrawsWithItsRenderer)),
+            in_both(row("scene.no_trap", .NoCrash)),
         ]
+        visit: .Some(SCENE_IN_VULKAN)
+        later: [SCENE_IN_DIRECT3D_12]
+        named: .Some(values.Named {
+            rows: [
+                row("scene.host", .Host),
+                row("scene.xbe_sha1", .Xbe),
+                row("scene.program", PROGRAM_ON_WINDOWS),
+                row("scene.prerequisites", .StageReady),
+                row("scene.bridge", .BridgeAnswers(BRIDGE_S)),
+                row("scene.muted", MUTED),
+                row("scene.room_states", .Walk("room")),
+                row("scene.draws_in_time", .PictureInTime { picture: "room", within: ROOM_DRAWS_S }),
+                row("scene.named_d3d11", .All([DRAWS_OF_THE_ROOM, SCENE_PICTURE, .DrawsWithItsRenderer])),
+                row("scene.no_trap", .NoCrash),
+            ]
+            visit: SCENE_IN_A_NAMED_RENDERER
+        })
     },
     values.Check {
         mode: .Display
         rows: [
-            row("display.muted", .Later("the log says XBE_MUTE within 60 s")),
-            row("display.room_states", .Later("each state of TO_ROOM within its seconds")),
-            row("display.pages", .Later("Gender, Hair and names, as in city.pages")),
-            row("display.city_still_vulkan", .Later("as city.still and city.no_cutscene")),
-            row("display.city_still_d3d12", .Later("as city.still and city.no_cutscene")),
-            row("display.city_picture", .Later("the picture rule")),
-            row("display.renderer", .Later("the line of the renderer, no \"Renderer:\" line")),
-            row("display.settings_loaded", .Later("the log shows the 5 start values")),
-            row("display.hdr_no_effect_vulkan", .Later("the log says \"vulkan: hdr = on has no effect\"")),
-            row("display.start_box", .Later("the city fills 1280x960 (BOX_OFFSET_PX, BOX_SMALLER_PX)")),
-            row("display.panel_rows", .Later("the 5 display rows are drawn, and the log says the Ultrawide and HDR rows")),
-            row("display.hdr_row_vulkan", .Later("the HDR row says \"HDR is off: the hdr setting needs the Direct3D 12 renderer.\"")),
-            row("display.panel_picture_vulkan", .Later("a capture of the window with the panel exists")),
-            row("display.changes", .Later("17 changes, each with the window size and the box (BOX_OFFSET_PX, BOX_SMALLER_PX)")),
-            row("display.saved_toml", .Later("7 values after Save in Vulkan, 3 in Direct3D 12, with their types")),
-            row("display.no_trap", .Later("the game is alive and the log has no crash line at the end of the rows")),
-            values.Row { id: "display.hdr_move", judge: .Later("the window can be moved to the HDR display"), may_skip: .Some(.NoHdrDisplay) },
-            row("display.before_panel", .Later("the window picture before the panel opens does not look like the panel")),
-            values.Row { id: "display.hdr_log_lines", judge: .Later("6 steps on an HDR display, each with its swap chain line and white level"), may_skip: .Some(.NoHdrDisplay) },
-            values.Row { id: "display.hdr_row_says", judge: .Later("the HDR row says the state after each of the 4 steps with a picture"), may_skip: .Some(.NoHdrDisplay) },
-            values.Row { id: "display.hdr_pictures", judge: .Later("4 window pictures show the panel (PANEL_ONE_COLOUR)"), may_skip: .Some(.NoHdrDisplay) },
-            values.Row { id: "display.hdr_on_sdr_display", judge: .Later("without an HDR display: 3 steps, white at 80 nits, \"forced on\""), may_skip: .Some(.HasHdrDisplay) },
-            row("display.cursor", .Later("the cursor shows only while the panel is open, in time after each command (CURSOR_S)")),
-            row("display.icon_line", .Later("the log says \"icon: title image 128x128\"")),
-            row("display.window_icons", .Later("the window has a small and a big icon")),
-            row("display.quit_log", .Later("the log has \"Exit (0)\" after the panel command quit")),
-            row("display.quit_code_and_time", .Later("exit code 0, in time (QUIT_S)")),
+            in_both(row("display.host", .Host)),
+            in_both(row("display.xbe_sha1", .Xbe)),
+            in_both(row("display.program", PROGRAM_ON_WINDOWS)),
+            in_both(row("display.prerequisites", .StageReady)),
+            in_both(row("display.bridge", .BridgeAnswers(BRIDGE_S))),
+            in_both(row("display.muted", MUTED)),
+            in_both(row("display.room_states", .Walk("room"))),
+            in_both(row("display.pages", PAGES_AND_NAMES)),
+            in_vulkan(row("display.city_still_vulkan", CITY_STILL)),
+            in_direct3d(row("display.city_still_d3d12", CITY_STILL)),
+            in_both(row("display.city_picture", CITY_PICTURE)),
+            in_both(row("display.renderer", .DrawsWithItsRenderer)),
+            in_both(row("display.settings_loaded", .SettingsLoaded(LOADED_KEYS))),
+            in_vulkan(row("display.hdr_no_effect_vulkan", .Logged(values.LogLine { pattern: "^vulkan: hdr = on has no effect" }))),
+            in_vulkan(row("display.start_box", .Box { picture: "box 01-start", rule: BOX })),
+            in_both(row("display.panel_commands", .PanelTook(PANEL_S))),
+            in_both(row("display.panel_rows", .All([.PanelRows { wanted: ROWS_OF_THE_DISPLAY, never: [], within: PANEL_ROWS_S }, .PanelSays { row: "Ultrawide", says: ".+" }, .PanelSays { row: "HDR", says: ".+" }]))),
+            in_vulkan(row("display.hdr_row_vulkan", .PanelSays { row: "HDR", says: values.HDR_NEEDS_DIRECT3D })),
+            in_vulkan(row("display.panel_picture_vulkan", .PictureExists("panel"))),
+            in_vulkan(row("display.panel_picture_in_time", .PictureInTime { picture: "panel", within: PANEL_PICTURE_S })),
+            in_vulkan(row("display.changes", .Boxes(BOX))),
+            in_both(row("display.saved_toml", .All([
+                .InStart { start: VULKAN, of: [.SettingsSaved { when: "display", lines: SAVED_KEYS }] },
+                .InStart { start: DIRECT3D_12, of: [.SettingsSaved { when: "hdr", lines: SAVED_HDR_KEYS }] },
+            ]))),
+            in_both(row("display.no_trap", .NoCrash)),
+            on_hdr(row("display.hdr_move", .WindowOnHdrDisplay)),
+            in_direct3d(row("display.before_panel", .ShowsPanel { picture: "20-city", one_colour: CLOSED_PANEL_ONE_COLOUR, is_open: false })),
+            on_hdr(row("display.hdr_log_lines", .HdrLogged(HDR_LINE_S))),
+            on_hdr(row("display.hdr_row_says", .HdrRowSays)),
+            on_hdr(row("display.hdr_pictures", .HdrPictures(PANEL_ONE_COLOUR))),
+            on_sdr(row("display.hdr_on_sdr_display", .All([.HdrLogged(HDR_LINE_S), .HdrRowSays, .HdrPictures(PANEL_ONE_COLOUR)]))),
+            in_direct3d(row("display.cursor", .Cursor(CURSOR_S))),
+            in_direct3d(row("display.icon_line", .Icon)),
+            in_direct3d(row("display.window_icons", .WindowIcons)),
+            in_direct3d(row("display.quit_log", .Quit(.Log))),
+            in_direct3d(row("display.quit_code_and_time", .All([.Quit(.Time(QUIT_S)), .Quit(.Code)]))),
         ]
+        visit: .Some(DISPLAY_IN_VULKAN)
+        later: [DISPLAY_IN_DIRECT3D_12]
     },
     values.Check {
         mode: .Launcher
         rows: [
-            row("launcher.skin_files", .Later("launcher/skin.rcss exists, and launcher/ holds only .rcss, .ttf, .otf, .txt")),
-            row("launcher.muted", .Later("the log says XBE_MUTE in the time of the script (LAUNCHER_SCRIPT_S)")),
-            row("launcher.opens", .Later("a start without settings.toml logs \"launcher: open,\"")),
-            row("launcher.script", .Later("all 81 expect lines pass, and \"finished with 0 failures\"")),
-            row("launcher.script_time", .Later("the script ends in time (LAUNCHER_SCRIPT_S)")),
-            row("launcher.skin_log", .Later("the colours line and 3 picture lines with their sizes")),
-            row("launcher.rmlui_quiet", .Later("no \"launcher: rmlui:\" line")),
-            row("launcher.pictures_exist", .Later("8 pictures")),
-            row("launcher.pictures_colours", .Later("the colours in the picture of each page (LAUNCHER_COLOURS)")),
-            row("launcher.disc_look", .Later("the part of the home page that changes without the disc, same size (DISC_LOOK_PART)")),
-            row("launcher.play_line", .Later("a log line ends with \"launcher: PLAY\"")),
-            row("launcher.saved_toml", .Later("12 values in settings.toml after PLAY")),
-            row("launcher.saved_disc", .Later("disc in settings.toml is the assets folder of the stage")),
-            row("launcher.room_states", .Later("each state of TO_ROOM within its seconds")),
-            row("launcher.room_draws", .Later("the draws of the room (ROOM_DRAWS, ROOM_DRAWS_BELOW_THE_CITY)")),
-            row("launcher.room_picture", .Later("the picture rule")),
-            row("launcher.no_trap", .Later("no crash line during the walk")),
+            row("launcher.host", .Host),
+            row("launcher.xbe_sha1", .Xbe),
+            row("launcher.program", PROGRAM_ON_WINDOWS),
+            row("launcher.prerequisites", .StageReady),
+            row("launcher.skin_files", .SkinFiles([".rcss", ".ttf", ".otf", ".txt"])),
+            row("launcher.muted", .Logged(values.LogLine { pattern: "XBE_MUTE", within: .Some(LAUNCHER_SCRIPT_S) })),
+            row("launcher.opens", .Logged(values.LogLine { pattern: "^launcher: open," })),
+            row("launcher.script", .LauncherScript(LAUNCHER_SCRIPT_ON_WINDOWS)),
+            row("launcher.script_time", .Logged(SCRIPT_IS_DONE)),
+            row("launcher.skin_log", .All([
+                .Logged(values.LogLine { pattern: "^launcher skin: colours from the disc:" }),
+                drawn_from_the_disc("logo", "256 by 256"), drawn_from_the_disc("backdrop", "512 by 256"), drawn_from_the_disc("hero", "512 by 256"),
+            ])),
+            row("launcher.rmlui_quiet", .NotLogged { pattern: "launcher: rmlui:", before: .None }),
+            row("launcher.pictures_exist", pictures_exist(PICTURES_OF_THE_LAUNCHER)),
+            row("launcher.pictures_colours", .All([.Picture { picture: picture.clone(), rule: COLOURS_OF_A_PAGE, part: .Colours } for picture in PICTURES_OF_THE_LAUNCHER])),
+            row("launcher.disc_look", .LooksOther { first: "launcher-home", then: "launcher-nodisc", least: DISC_LOOK_PART }),
+            row("launcher.play_line", .Logged(PLAYED)),
+            row("launcher.saved_toml", .SettingsSaved { when: "play", lines: SAVED_BY_PLAY }),
+            row("launcher.saved_disc", .SavedDisc("play")),
+            row("launcher.bridge", .BridgeAnswers(BRIDGE_S)),
+            row("launcher.room_states", .Walk("room")),
+            row("launcher.room_draws", DRAWS_OF_THE_ROOM),
+            row("launcher.room_draws_in_time", .PictureInTime { picture: "room", within: ROOM_DRAWS_S }),
+            row("launcher.room_picture", .Picture { picture: "launcher-room", rule: PICTURE_ON_WINDOWS, part: .Whole }),
+            row("launcher.no_trap", .NoCrash),
         ]
+        visit: .Some(LAUNCHER_ON_WINDOWS)
     },
     values.Check {
         mode: .Speed
         rows: [
-            row("speed.muted", .Later("the log says XBE_MUTE within 60 s")),
-            row("speed.room_states", .Later("each state of TO_ROOM within its seconds")),
-            row("speed.pages", .Later("Gender, Hair and names, as in city.pages")),
-            row("speed.city_still", .Later("as city.still and city.no_cutscene")),
-            row("speed.hud_appears", .Later("the city HUD shows within 120 s")),
-            row("speed.limits_applied", .Later("the log shows the panel commands of each limit within 5 s")),
-            row("speed.hud_rate", .Later("at 7 limits near the rate at 60 fps (HUD_RATE)")),
-            row("speed.game_speed", .Later("at 7 limits each interval, the first one left out (GAME_SPEED)")),
-            row("speed.sound_rate", .Later("at 7 limits near the mean of min(fps, 60) (SOUND_RATE)")),
-            row("speed.camera_zoom", .Later("at 144 and 240 near the value at 60, and over 0 (CAMERA_FRAMES)")),
-            row("speed.camera_turn", .Later("at 144 and 240 near the value at 60, and over 0 (CAMERA_FRAMES)")),
-            row("speed.menu_moves", .Later("at 144 and 240 near the value at 60, and over 0 (MENU_MOVES)")),
+            row("speed.host", .Host),
+            row("speed.xbe_sha1", .Xbe),
+            row("speed.program", PROGRAM_ON_WINDOWS),
+            row("speed.prerequisites", .StageReady),
+            row("speed.bridge", .BridgeAnswers(BRIDGE_S)),
+            row("speed.muted", MUTED),
+            row("speed.renderer", .DrawsWithItsRenderer),
+            row("speed.room_states", .Walk("room")),
+            row("speed.pages", PAGES_AND_NAMES),
+            row("speed.city_still", CITY_STILL),
+            row("speed.no_trap", .NoCrash),
+            row("speed.hud_appears", .Walk("hud")),
+            row("speed.limits_applied", .Speed(.CapSet)),
+            row("speed.hud_clock_runs", .Speed(.HudClockRuns)),
+            row("speed.hud_rate", .Speed(.HudRate(HUD_RATE))),
+            row("speed.game_speed", .All([.Speed(.IntervalLogged), .Speed(.GameSpeed(GAME_SPEED))])),
+            row("speed.sound_rate", .Speed(.SoundRate(SOUND_RATE))),
+            row("speed.camera_steps", .Speed(.CameraSteps)),
+            row("speed.camera_motion", .Speed(.CameraMotion)),
+            row("speed.camera_zoom", .Speed(.CameraZoom(CAMERA_FRAMES))),
+            row("speed.camera_turn", .Speed(.CameraTurn(CAMERA_FRAMES))),
+            row("speed.menu_moves", .Speed(.CameraMenu(MENU_MOVES))),
+            row("speed.menu_hold_time", .Speed(.MenuHoldTime(MENU_HOLD_S))),
+            row("speed.camera_holds", .Speed(.CameraInterruptions(CAMERA_INTERRUPTIONS))),
         ]
+        visit: .Some(SPEED_ON_WINDOWS)
     },
     values.Check {
         mode: .Perf
         rows: [
-            row("perf.usage", .Later("no renderer or no label: usage on stderr, exit 2")),
-            row("perf.room_states", .Later("each state of TO_ROOM within its seconds")),
-            row("perf.pages", .Later("Gender, Hair and names, as in city.pages")),
-            row("perf.city_still", .Later("as city.still and city.no_cutscene")),
-            row("perf.renderer", .Later("the line of the renderer, no \"Renderer:\" line")),
-            values.Row { id: "perf.uncapped_line", judge: .Later("--uncapped: the log says that the frame cap and vsync are off within 10 s"), may_skip: .Some(.OptionNotGiven("--uncapped")) },
-            row("perf.min_draws", .Later("the draws in each of the 30 seconds (CITY_DRAWS)")),
-            row("perf.draws_steady", .Later("the draws of the seconds hold still (STILL_DRAWS)")),
-            values.Row { id: "perf.draws_option", judge: .Later("--draws N: the median near N (DRAWS_FROM_REFERENCE)"), may_skip: .Some(.OptionNotGiven("--draws")) },
-            row("perf.no_shader_built", .Later("0 shaders and pipelines in the measured seconds")),
-            row("perf.walk_done_first", .Later("the last button press is before the first measured second")),
-            row("perf.no_capture", .Later("no capture from 1.5 s before the first measured second to the last")),
-            row("perf.end_frame", .Later("the frame after the measurement is a picture of the city (CITY_DRAWS)")),
+            row("perf.host", .Host),
+            row("perf.xbe_sha1", .Xbe),
+            row("perf.program", PROGRAM_ON_WINDOWS),
+            row("perf.prerequisites", .StageReady),
+            row("perf.bridge", .BridgeAnswers(BRIDGE_S)),
+            row("perf.muted", MUTED),
+            row("perf.usage", .NamesItsRun),
+            row("perf.room_states", .Walk("room")),
+            row("perf.pages", PAGES_AND_NAMES),
+            row("perf.city_still", CITY_STILL),
+            row("perf.renderer", .DrawsWithItsRenderer),
+            row("perf.no_trap", .NoCrash),
+            with_option("--uncapped", row("perf.uncapped_line", .Logged(UNCAPPED))),
+            with_option("--uncapped", row("perf.uncapped_in_time", .UncappedInTime(UNCAPPED_S))),
+            row("perf.min_draws", .Perf(.LeastDraws(CITY_DRAWS))),
+            row("perf.draws_steady", .Perf(.DrawsHold(STILL_DRAWS))),
+            with_option("--draws", row("perf.draws_option", .Perf(.DrawsWanted(DRAWS_FROM_REFERENCE)))),
+            row("perf.no_shader_built", .Perf(.NoShaderBuilt)),
+            row("perf.walk_done_first", .Perf(.WalkDoneFirst)),
+            row("perf.no_capture", .Perf(.NoCapture)),
+            row("perf.end_frame", .Perf(.EndFrame { picture: "end", rule: PICTURE_ON_WINDOWS, least: CITY_DRAWS, screen: .None })),
         ]
+        visit: .Some(PERF_ON_WINDOWS)
     },
     values.Check {
         mode: .Ab
         rows: [
-            row("ab.usage", .Later("no renderer or no label: usage on stderr, exit 2")),
-            row("ab.room_states", .Later("each state of TO_ROOM within its seconds")),
-            row("ab.pages", .Later("Gender, Hair and names, as in city.pages")),
-            row("ab.city_still", .Later("as city.still and city.no_cutscene")),
-            row("ab.city_picture", .Later("the picture rule on the rooftop")),
-            row("ab.renderer", .Later("the line of the renderer, no \"Renderer:\" line")),
-            values.Row { id: "ab.pause_menu", judge: .Later("--still: within 20 tries two captures in a row are the same picture and list, of the city, no bars (CITY_DRAWS, CUTSCENE_BARS)"), may_skip: .Some(.OptionNotGiven("--still")) },
-            row("ab.scene_held", .Later("the city, and all seconds hold still (CITY_DRAWS, STILL_DRAWS)")),
-            row("ab.no_shader_built", .Later("0 shaders and pipelines in the measured seconds")),
-            row("ab.no_capture", .Later("no capture in a measured second (1.5 s before each window)")),
-            row("ab.switch_logged", .Later("the log shows each change of the switches within 10 s")),
-            values.Row { id: "ab.draws_near", judge: .Later("--draws N: the first capture and the median near N (DRAWS_FROM_REFERENCE_WINDOWS_AB)"), may_skip: .Some(.OptionNotGiven("--draws")) },
-            values.Row { id: "ab.scaled_medians", judge: .Later("medians of state and draw scaled to N draws"), may_skip: .Some(.OptionNotGiven("--draws")) },
-            row("ab.last_frame", .Later("the last frame is a picture of the city, by its draw and clear lines (CITY_DRAWS)")),
-            values.Row { id: "ab.still_pixels", judge: .Later("--still: the part of the pixels that changes (STILL_PIXELS)"), may_skip: .Some(.OptionNotGiven("--still")) },
-            values.Row { id: "ab.still_draw_lines", judge: .Later("--still: 0 changed draw lines"), may_skip: .Some(.OptionNotGiven("--still")) },
-            values.Row { id: "ab.then_uncapped", judge: .Later("--then-uncapped: the uncapped line within 10 s, then the same rules against the first frame"), may_skip: .Some(.OptionNotGiven("--then-uncapped")) },
-            values.Row { id: "ab.label_rule", judge: .Later("--then-uncapped with --uncapped or with the same label: FAIL"), may_skip: .Some(.OptionNotGiven("--then-uncapped")) },
+            row("ab.host", .Host),
+            row("ab.xbe_sha1", .Xbe),
+            row("ab.program", PROGRAM_ON_WINDOWS),
+            row("ab.prerequisites", .StageReady),
+            row("ab.bridge", .BridgeAnswers(BRIDGE_S)),
+            row("ab.muted", MUTED),
+            row("ab.usage", .NamesItsRun),
+            row("ab.room_states", .Walk("room")),
+            row("ab.pages", PAGES_AND_NAMES),
+            row("ab.city_still", CITY_STILL),
+            row("ab.city_picture", CITY_PICTURE),
+            row("ab.renderer", .DrawsWithItsRenderer),
+            row("ab.no_trap", .NoCrash),
+            with_option("--uncapped", row("ab.uncapped_line", .Logged(UNCAPPED))),
+            with_option("--uncapped", row("ab.uncapped_in_time", .UncappedInTime(UNCAPPED_S))),
+            with_option("--still", row("ab.pause_menu", .HoldsStill { first: "pause 1", then: "pause 2", draws: CITY_DRAWS, pixels: STILL_PIXELS, bars: CITY_BARS })),
+            row("ab.switch_logged", .All([.Ab(.Switched), .Ab(.Seconds)])),
+            row("ab.switches_in_time", .Ab(.SwitchedInTime(SWITCHED_S))),
+            row("ab.scene_held", .Ab(.DrawsHold { least: CITY_DRAWS, change: STILL_DRAWS })),
+            row("ab.no_shader_built", .Ab(.NoShaderBuilt)),
+            row("ab.no_capture", .Ab(.NoCapture)),
+            with_option("--draws", row("ab.draws_near", .Ab(.DrawsWanted(DRAWS_FROM_REFERENCE_WINDOWS_AB)))),
+            with_option("--draws", row("ab.scaled_medians", .Ab(.ScaledMedians))),
+            row("ab.last_frame", .All([.Ab(.LastFrame { rule: PICTURE_ON_WINDOWS, screen: .None }), .Ab(.LastFrameDraws(CITY_DRAWS))])),
+            with_option("--still", row("ab.still_pixels", .Ab(.StillPixels(STILL_PIXELS)))),
+            with_option("--still", row("ab.still_draw_lines", .Ab(.StillDrawLines))),
+            with_option("--then-uncapped", row("ab.then_uncapped", .All([
+                .AbUncapped(.Switched), .AbUncapped(.Seconds), .AbUncapped(.DrawsHold { least: CITY_DRAWS, change: STILL_DRAWS }), .AbUncapped(.NoShaderBuilt), .AbUncapped(.NoCapture),
+            ]))),
+            with_option("--then-uncapped", row("ab.then_uncapped_in_time", .All([.UncappedInTime(UNCAPPED_S), .AbUncapped(.SwitchedInTime(SWITCHED_S))]))),
+            with_option("--then-uncapped", row("ab.then_uncapped_last_frame", .All([.AbUncapped(.LastFrame { rule: PICTURE_ON_WINDOWS, screen: .None }), .AbUncapped(.LastFrameDraws(CITY_DRAWS))]))),
+            with_option("--draws --then-uncapped", row("ab.then_uncapped_draws", .AbUncapped(.DrawsWanted(DRAWS_FROM_REFERENCE_WINDOWS_AB)))),
+            with_option("--still --then-uncapped", row("ab.then_uncapped_still", .All([.AbUncapped(.StillPixels(STILL_PIXELS)), .AbUncapped(.StillDrawLines)]))),
+            with_option("--then-uncapped", row("ab.label_rule", .TwoLabels)),
         ]
+        visit: .Some(AB_ON_WINDOWS)
+    },
+    values.Check {
+        mode: .FirstStart
+        rows: [
+            row("firststart.host", .Host),
+            row("firststart.xbe_sha1", .Xbe),
+            row("firststart.program", PROGRAM_ON_WINDOWS),
+            row("firststart.prerequisites", .StageWithoutLibrary),
+            row("firststart.builds", .All([.Logged(COMPILES_ON_WINDOWS), .Logged(BUILT_ON_WINDOWS), .Logged(STARTS_ON_WINDOWS)])),
+            row("firststart.window", WINDOW_OF_THE_BUILD),
+            row("firststart.waits_for_a", WAITS_FOR_A_ON_WINDOWS),
+            row("firststart.files", .All([.Files { when: AT_THE_END, facts: [.HasLibrary, .HasStamp, .NoHalfWrittenFile] }, .CompiledEach(AT_THE_END)])),
+            in_start("again", row("firststart.again_builds_nothing", .All([BUILDS_NOTHING, objects("first", .Same), library("first", .Same)]))),
+            in_start("program", row("firststart.program_only_links", .All([.Compiles(.Exactly(0)), .Logged(BUILT_ON_WINDOWS), WINDOW_OF_THE_BUILD, objects("again", .Same), library("again", .NewerWithANewStamp)]))),
+            in_start("header", row("firststart.header_all_files", .All([.Compiles(.AsManyAs("first")), .Logged(BUILT_ON_WINDOWS), WINDOW_OF_THE_BUILD, objects("program", .EachNew("first")), library("program", .Newer)]))),
+            in_start("both", row("firststart.both_all_files", .All([.Compiles(.AsManyAs("first")), .Logged(BUILT_ON_WINDOWS), WINDOW_OF_THE_BUILD, objects("header", .EachNew("first")), library("header", .Newer)]))),
+            in_start("new time", row("firststart.new_time_builds_nothing", .All([BUILDS_NOTHING, objects("both", .Same), library("both", .Same)]))),
+            in_start("no compiler", row("firststart.no_compiler_starts", .All([BUILDS_NOTHING, library("new time", .Same)]))),
+            values.Row { starts: STARTS_OF_THE_FIRST_START, ..row("firststart.no_crash", .NoCrash) },
+        ]
+        visit: .Some(FIRST_START_ON_WINDOWS)
+        later: LATER_STARTS_ON_WINDOWS
     },
 ]
