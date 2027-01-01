@@ -1,0 +1,40 @@
+namespace own.hud_text
+
+priv struct Change { from: str, to: str }
+
+priv fn rendered(change: Option<Change>) -> core.Report needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { core.Problem, std.sys.IoError } {
+    let game = host.sdk.game_folder()?
+    let folder = std.r#test.TempDir.with_prefix("hud")?
+    let root = folder.path().clone()
+    let report = try {
+        host.files.copy("$game/src/common/hud.h", "$root/src/common/hud.h")?
+        let header = host.files.read_text("$game/$HEADER")?
+        if change is .Some(one) {
+            if header.split(one.from).len() != 2 { fail core.Problem { why: "$HEADER has `${one.from}` not once" } }
+            header = header.replace(one.from, one.to)
+        }
+        host.files.write("$root/$HEADER", header)?
+        check(root, "$root/out")?
+    }
+    folder.close()?
+    report?
+}
+
+priv fn a_wrong_text_fails() -> bool needs { std.sys.Env, std.sys.Fs, std.sys.Process } fails { core.Problem, std.sys.IoError } {
+    let right = rendered(.None)?
+    let wrong_name = rendered(.Some(Change { from: "\"A\",     \"B\", \"Left Stick\"", to: "\"A\",     \"Q\", \"Left Stick\"" }))?
+    let long = rendered(.Some(Change { from: "for (int dot = 0; dot < 3; dot++)", to: "for (int dot = 0; dot < 2; dot++)" }))?
+    right.exit_code() == 0 && wrong_name.exit_code() == 1 && wrong_name.text().contains("FAIL Urbz hud_text.texts: button 01: \"<BUTTON_01>\" gives ") && wrong_name.text().contains("PASS Urbz hud_text.buffers: 48 compared")
+        && long.exit_code() == 1 && long.text().contains("FAIL Urbz hud_text.buffers: a buffer of ")
+}
+
+@target(os: "macos")
+test "on macOS, a text that is rendered wrong fails, and the header of the game passes" { provide { std.sys.Host } { assert a_wrong_text_fails()? } }
+
+@target(os: "linux")
+test "on Linux, a text that is rendered wrong fails, and the header of the game passes" { provide { std.sys.Host } { assert a_wrong_text_fails()? } }
+
+test "a line of the probe with a run behind the end of its text is refused" {
+    assert read("5b415d2121 0 3 bf692a")? == Shown { body: "[A]!!", coloured: [("[A]", "bf692a")] } && read("")? == Shown { body: "" }
+    for line in ["5b41 0 3 bf692a", "5b41 0 1", "5b4", "5b41 a 1 bf692a"] { assert (try read(line)).is_err() }
+}

@@ -10,7 +10,7 @@
 #include "common/hud.h"
 
 // The game's marked-up dialogue text -> what the modern HUD shows. Apart from the game's memory, so
-// tools/test_hud_text.py can compile it alone.
+// tools/own/hud_text.blood can compile it alone.
 namespace hud {
 
 // one UTF-16 code unit appended as UTF-8; the game's strings are Latin text plus punctuation

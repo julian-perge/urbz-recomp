@@ -6,7 +6,7 @@ on. A number from the old SDK base says so. [sdk.md](sdk.md) has the two bases.
 ## Windows, current SDK
 
 PC with a Ryzen 9 3950X and an RTX 3090 Ti, release build, no frame cap and no vsync, measured
-with `tools/check_windows.sh ab --still --uncapped --draws N` at SDK commit `f6f205a`. The scene
+with `8027a87:tools/check_windows.sh ab --still --uncapped --draws N` at SDK commit `f6f205a`. The scene
 is the rooftop where the game starts, with the pause menu open.
 
 | Renderer | Frames per second | Draws per frame |
@@ -26,7 +26,7 @@ is 60 frames per second. In the Create-an-Urb room (585 draws per frame) a captu
 60th frame arrived every 1.05 to 1.1 s, and the write of a capture takes part of that time.
 
 Without captures, measured on 2026-12-07 at SDK commit `bbb84ab` with
-`tools/check_macos.sh ab --still --draws 743 --windows 3`: the rooftop where the game starts,
+`07f2705:tools/check_macos.sh ab --still --draws 743 --windows 3`: the rooftop where the game starts,
 with the pause menu open (741 to 742 draws per frame), on Vulkan over MoltenVK. The check runs
 the code from before the two speed-ups of
 [XboxXBERecomp#28](https://github.com/julian-perge/XboxXBERecomp/issues/28) and the code with
